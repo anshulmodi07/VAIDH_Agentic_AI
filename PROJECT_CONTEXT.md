@@ -80,12 +80,20 @@ All 4 templates include clear instructions, source references, metric definition
 ---
 
 ## 6. Active Blockers
-1. **LLM API config (`.env`):** **ONLY remaining blocker!** Waiting for user to populate `.env` (`LLM_PROVIDER`, key, `LLM_MODEL_FAST`, `LLM_MODEL_DEEP`).
-*(Previous `BGE-M3` download blocker is RESOLVED — verified cosine `1.0` on 4/4 examples.)*
+- **NO technical blockers remain!** Both **`BAAI/bge-m3`** (cosine `1.0`) and **Groq LLM** (`gpt-oss-20b`, `gpt-oss-120b`, plus spare `qwen/qwen3.8-27b`) are live and verified!
+- **Measured Groq free-tier quotas (all verified live, zero secrets logged):**
+  - `openai/gpt-oss-20b`: `100 RPD`, `8,000 TPM`, JSON ✅ (`1.50s`) — `T1_fast` default
+  - `openai/gpt-oss-120b`: `100 RPD`, `8,000 TPM`, JSON ✅ (`1.09s`) — `T2_deep` default
+  - `qwen/qwen3.8-27b`: `100 RPD`, `8,000 TPM`, JSON ✅ (`0.68s`) — spare pool (do NOT mix within controlled comparisons!)
+  - `allam-2-7b`: `100 RPD`, `6,000 TPM`, JSON ✅ (`0.97s`) — excluded (Arabic-centric)
+  - `openai/gpt-oss-safeguard-20b`: `400` strict JSON fail, `2,000 TPM` — excluded.
+- **Quota strategy:** Reserve fresh Dec 27 AM `200 RPD` (`20b` + `120b`) strictly for post-freeze `COMMON_36` + `final_heldout_01/02`.
 
 ---
 
-## 7. Exact Next Step
-1. Verify all 21 unit/security/failure-mode tests pass and commit updates.
-2. When `BGE-M3` download completes, record exact load time, per-query CPU latency, and cosine check.
-3. Once user populates `.env`, execute measured LLM API ping → refine 748-call budget → run **one complete live end-to-end vertical slice** printing the full execution trace (plan, discovery, retrieval, model calls, verification, persisted state, final response) → execute Task 1–5 dev experiments!
+## 7. Live Vertical Slice Results (`dev_run`) & Next Steps
+- **Slice 01 (`runs/vertical_slice_live_01/`):** `11.94s`, `5` calls, `7,244` in / `2,560` out. Caught *Gamdoor Singh* (`dispositive_order_only`, `overstated=true`, `rejected`) & found *NTPC v. Reshmi Constructions* via `cited_case` hop, but missed *Kalathia* in synthesis due to verbose query & missing `investigation_context` link.
+- **Slice 02 (`runs/vertical_slice_live_02/`):** `33.91s` (incl. cold `BGE-M3` load), `5` calls, **`6,836` in (−408 tok) / `2,891` out**.
+  - `evidence_ids`: `['sc-efbf193a24e75f12', 'sc-d49d61fc4803b680']` (*Kalathia* `court_holding` + *NTPC v. Reshmi Constructions* `petitioner_arg`!)
+  - `rejected_evidence_ids`: `['sc-012e230ed552c956', 'sc-4c4284c9c3e39208']` (*Gamdoor Singh* bare dispositive + off-topic `rag_metadata` arbitration hit!)
+  - **Next refinement (Q6 gold!):** Separate `valid_counter_evidence` (`stance=contradicts` on an unqualified claim!) from `rejected_irrelevant` (`irrelevant` / L1 failure) in `verifier.py`, build full `vaidh-story-1` replay runner (`E01–E16`), and run controlled Task 1–5 dev experiments within daily quota.
