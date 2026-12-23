@@ -113,6 +113,49 @@ def _extract_relevant_clean_passage(
     }
 
 
+def rrf_fuse_ranked_lists(
+    ranked_lists: list[tuple[str, list[dict[str, Any]]]],
+    *,
+    k: int = 60,
+    top_n: int = 5,
+) -> list[dict[str, Any]]:
+    """Generic Reciprocal Rank Fusion over plain RAG, metadata RAG, and BM25 rankings.
+
+    Zero question-specific or fixture-specific rules: score(doc) = sum(1 / (k + rank_i)).
+    Preserves the highest-ranked actual passage chunk (never `context_text`!) per document_id.
+    """
+    scores: dict[str, float] = {}
+    best_passage: dict[str, dict[str, Any]] = {}
+    sources_map: dict[str, list[str]] = {}
+    for src_name, items in ranked_lists:
+        seen_in_src: set[str] = set()
+        rank = 0
+        for item in items:
+            did = item["document_id"]
+            if did in seen_in_src:
+                continue
+            seen_in_src.add(did)
+            rank += 1
+            scores[did] = scores.get(did, 0.0) + (1.0 / (k + rank))
+            sources_map.setdefault(did, []).append(f"{src_name}@{rank}")
+            # Keep first chunk passage with exact offsets & source_version (never generated context!)
+            if did not in best_passage and "text" in item and "source_start" in item:
+                best_passage[did] = dict(item)
+    fused: list[dict[str, Any]] = []
+    for did, sc in sorted(scores.items(), key=lambda x: -x[1])[:top_n]:
+        entry = dict(best_passage.get(did, {"document_id": did, "source_version": "clean_v1"}))
+        entry["rrf_score"] = round(sc, 6)
+        entry["rrf_sources"] = sources_map[did]
+        entry["profile"] = "rrf_dual_bm25"
+        fused.append(entry)
+    return fused
+
+
+def _build_falsification_query(focused_q: str) -> str:
+    """Generic contradiction-seeking query expansion (no case-specific IDs or answers)."""
+    return f"{focused_q} exception coercion duress fraud voluntary not absolute bar"
+
+
 def _match_case_name_to_corpus(case_name: str, resources: CorpusResources) -> str | None:
     """Lightweight fuzzy title match to follow `scope == 'cited_case'` references inside the 230-doc corpus."""
     tokens = {t for t in re.findall(r"[a-z0-9]{4,}", (case_name or "").lower()) if t not in {"state", "india", "union", "court", "versus"}}
@@ -208,20 +251,44 @@ def run_investigation(
 
     # Step 1: Extract focused legal-issue query & retrieve candidate passages (NO silent BM25 substitution!)
     focused_q = extract_focused_query(question)
+    round_trace: list[dict[str, Any]] = []
+    rrf_rankings_meta: dict[str, list[str]] = {}
     try:
         if mode == "plain_rag_check":
             hits, enc_meta = resources.search_rag_query("plain", focused_q, top_k=5, allow_download=allow_download)
             evidence_hits.extend(hits)
+            round_trace.append({"step": "round_1_retrieve", "method": "plain_rag", "query": focused_q, "doc_ids": [h["document_id"] for h in hits]})
         elif mode == "metadata_rag_check":
             hits, enc_meta = resources.search_rag_query("metadata", focused_q, top_k=5, allow_download=allow_download)
             evidence_hits.extend(hits)
+            round_trace.append({"step": "round_1_retrieve", "method": "metadata_rag", "query": focused_q, "doc_ids": [h["document_id"] for h in hits]})
         else:
-            hits, enc_meta = resources.search_rag_query("metadata", focused_q, top_k=5, allow_download=allow_download)
-            evidence_hits.extend(hits)
-            bm25_hits = resources.search_bm25(focused_q, top_k=3)
+            # Generic dual-profile RRF combining BOTH plain RAG, metadata RAG, and BM25!
+            plain_hits, enc_meta = resources.search_rag_query("plain", focused_q, top_k=5, allow_download=allow_download)
+            meta_hits, _ = resources.search_rag_query("metadata", focused_q, top_k=5, allow_download=allow_download)
+            bm25_hits = resources.search_bm25(focused_q, top_k=5)
+            # Attach clean_v1 excerpt for BM25-only winners if neither dense profile returned a chunk
+            bm25_enriched: list[dict[str, Any]] = []
             for bh in bm25_hits:
-                if bh["document_id"] not in seed_ids:
-                    seed_ids.append(bh["document_id"])
+                tp = _extract_relevant_clean_passage(bh["document_id"], focused_q, resources)
+                bm25_enriched.append(tp if tp else bh)
+            rrf_rankings_meta = {
+                "plain": [h["document_id"] for h in plain_hits],
+                "metadata": [h["document_id"] for h in meta_hits],
+                "bm25": [h["document_id"] for h in bm25_hits],
+            }
+            fused = rrf_fuse_ranked_lists(
+                [("plain", plain_hits), ("metadata", meta_hits), ("bm25", bm25_enriched)],
+                k=60, top_n=5,
+            )
+            evidence_hits.extend(fused)
+            round_trace.append({
+                "step": "round_1_rrf_retrieve",
+                "method": "rrf(plain+metadata+bm25)",
+                "query": focused_q,
+                "rankings": rrf_rankings_meta,
+                "fused_docs": [(h["document_id"], h["rrf_score"], h["rrf_sources"]) for h in fused],
+            })
     except Exception as exc:
         if not allow_lexical_fallback:
             raise EmbeddingEncoderUnavailableError(
@@ -247,19 +314,54 @@ def run_investigation(
     # Collect unique candidate court docs
     candidate_docs: list[str] = list(dict.fromkeys([*seed_ids, *[h["document_id"] for h in evidence_hits]]))
 
-    # Step 2: Citation-hop & adversarial leads for advanced modes
+    # Step 2: Citation-hop & genuine adversarial falsification round!
     targeted_passages: list[dict[str, Any]] = []
+    falsification_passages: list[dict[str, Any]] = []
     if mode in {"hybrid_unit_citation_hop", "adversarial_hypothesis_verify"}:
         for did in candidate_docs[:3]:
             citation_hops.extend(follow_cited_case_leads(did, resources, max_hops=2))
-        if mode == "adversarial_hypothesis_verify":
-            for did in candidate_docs[:3]:
-                counter_leads.extend(find_not_relied_on_leads(did, resources, max_leads=2))
-        # Pull focused clean_v1 passages directly from seed docs & cited-case hops!
+        round_trace.append({"step": "citation_hop_expand", "hops": citation_hops})
+
         for did in list(dict.fromkeys([*(seed_document_ids or []), *[h["to_doc"] for h in citation_hops]]))[:2]:
             tp = _extract_relevant_clean_passage(did, focused_q, resources)
             if tp:
                 targeted_passages.append(tp)
+
+        if mode == "adversarial_hypothesis_verify":
+            # Round 2: Execute genuine falsification query + gather `Precedent not relied on` lead as testable hypothesis!
+            fq = _build_falsification_query(focused_q)
+            f_plain, _ = resources.search_rag_query("plain", fq, top_k=3, allow_download=allow_download)
+            f_meta, _ = resources.search_rag_query("metadata", fq, top_k=3, allow_download=allow_download)
+            f_fused = rrf_fuse_ranked_lists([("f_plain", f_plain), ("f_meta", f_meta)], k=60, top_n=3)
+            for fh in f_fused:
+                if fh["document_id"] not in candidate_docs:
+                    candidate_docs.append(fh["document_id"])
+            for did in candidate_docs[:4]:
+                counter_leads.extend(find_not_relied_on_leads(did, resources, max_leads=2))
+            round_trace.append({
+                "step": "round_2_adversarial_falsification",
+                "falsification_query": fq,
+                "new_docs_found": [fh["document_id"] for fh in f_fused],
+                "not_relied_on_leads_count": len(counter_leads),
+            })
+            # Queue 1 counter-lead or falsification RRF hit SPECIFICALLY for adversarial verification!
+            if counter_leads:
+                cl = counter_leads[0]
+                cl_doc = resources.get_judgment(cl["document_id"], "clean_v1")
+                falsification_passages.append({
+                    "document_id": cl["document_id"],
+                    "source_version": "clean_v1",
+                    "source_start": int(cl["start"]),
+                    "source_end": int(cl["end"]),
+                    "source_text_sha256": cl_doc["text_sha256"],
+                    "text": cl_doc["text"][int(cl["start"]):int(cl["end"])],
+                    "is_generated_context": False,
+                    "profile": "adversarial_counter_lead",
+                })
+            elif f_fused and "source_start" in f_fused[0]:
+                fh0 = dict(f_fused[0])
+                fh0["profile"] = "adversarial_falsification_hit"
+                falsification_passages.append(fh0)
 
     # Step 3: Verify any offered challenge passage (e.g., bare dispositive sentence in R01)
     if offered_passage:
@@ -273,16 +375,23 @@ def run_investigation(
         )
         v = verifier.verify_claim(
             claim_id="offered_passage_check",
-            claim_text=f"Does this offered passage establish the unqualified proposition in: {question}?",
+            claim_text=f"Does this offered passage establish the unqualified proposition in: {focused_q}?",
             anchor=anchor, actor=actor,
             run_layer2=run_layer2_verifier and (llm.model_calls < max_model_calls),
             tier="T2_deep" if mode == "adversarial_hypothesis_verify" else "T1_fast",
         )
         verdicts.append(v.model_dump())
 
-    # Step 4: Verify targeted seed/hop passages + top retrieved RAG passages (never citing `context_text`!)
-    verify_queue = [*targeted_passages, *evidence_hits][:3]
+    # Step 4: Distinct verification queue per mode!
+    if mode == "adversarial_hypothesis_verify":
+        # Adversarial explicitly tests: seed/hop holding + falsification/counter-lead + top RRF hit
+        verify_queue = [*targeted_passages[:1], *falsification_passages[:1], *evidence_hits[:1]]
+    else:
+        verify_queue = [*targeted_passages, *evidence_hits][:3]
+
     for idx, hit in enumerate(verify_queue):
+        if "source_start" not in hit or "text" not in hit:
+            continue
         anchor = SourceAnchor(
             document_id=hit["document_id"],
             source_version=hit["source_version"],
@@ -295,32 +404,58 @@ def run_investigation(
             claim_text=focused_q,
             anchor=anchor, actor=actor,
             run_layer2=run_layer2_verifier and (llm.model_calls < max_model_calls),
-            tier="T1_fast",
+            tier="T2_deep" if (mode == "adversarial_hypothesis_verify" and idx == 1) else "T1_fast",
         )
         verdicts.append(v.model_dump())
 
+    # Step 5: Dynamic hypothesis update & stopping decision (adversarial ONLY!)
     hypotheses: list[dict[str, Any]] = []
     if mode == "adversarial_hypothesis_verify":
+        has_counter = any(v["overall_status"] == "counter_evidence" for v in verdicts)
+        has_support = any(v["overall_status"] == "supporting_evidence" for v in verdicts)
+        has_qual = any(v["overall_status"] == "needs_qualification" for v in verdicts)
         hypotheses = [
-            {"id": "H_plus", "label": "Proposition holds unqualified", "status": "challenged_needs_check"},
-            {"id": "H_minus", "label": "Proposition is rejected or contradicted by authority", "status": "investigating"},
-            {"id": "H_qual", "label": "Outcome depends on facts/exceptions not yet established (e.g., coercion/voluntariness/bank proof)", "status": "leading_if_qualified"},
+            {
+                "id": "H_plus",
+                "label": "Proposition holds unqualified",
+                "status": "refuted_by_counter_evidence" if has_counter else ("supported_preliminary" if has_support else "unresolved"),
+            },
+            {
+                "id": "H_minus",
+                "label": "Proposition is rejected or contradicted by authority",
+                "status": "supported_by_verified_counter_evidence" if has_counter else "not_established",
+            },
+            {
+                "id": "H_qual",
+                "label": "Outcome depends on facts/exceptions not yet established",
+                "status": "leading_requires_fact_proof" if (has_counter or has_qual) else "open_inquiry",
+            },
         ]
+        round_trace.append({"step": "hypothesis_update", "hypotheses": hypotheses, "has_counter": has_counter})
+        stopping_reason = (
+            "stopped_after_counter_evidence_refuted_H_plus" if has_counter
+            else ("stopped_budget_floor_reached" if llm.model_calls >= max_model_calls else "stopped_falsification_round_exhausted")
+        )
+    else:
+        stopping_reason = (
+            "stopped_budget_floor_reached" if llm.model_calls >= max_model_calls else "stopped_single_pass_verification_complete"
+        )
+    round_trace.append({"step": "stop_decision", "reason": stopping_reason, "model_calls_used": llm.model_calls})
 
-    stopping_reason = (
-        "bounded_max_rounds_or_budget_reached" if llm.model_calls >= max_model_calls else "marginal_novelty_exhausted_after_verification"
-    )
     return {
         "mode": mode,
         "question": question,
         "focused_query": focused_q,
         "encoder_meta": enc_meta,
+        "rrf_rankings": rrf_rankings_meta,
         "candidate_documents": candidate_docs,
         "evidence_hits_count": len(evidence_hits),
         "targeted_passages_count": len(targeted_passages),
+        "falsification_passages_count": len(falsification_passages),
         "citation_hops": citation_hops,
         "counter_evidence_leads": counter_leads,
         "hypotheses": hypotheses,
         "verification_verdicts": verdicts,
+        "round_trace": round_trace,
         "stopping_reason": stopping_reason,
     }

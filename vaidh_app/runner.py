@@ -138,8 +138,9 @@ def run_common_case(
                 store.append_trace(TraceEvent(ts="", event_type="event_repeat_delivered", step_id=f"ev_{idx}", actor_id=actor.actor_id, outputs=ev))
 
         max_mc = int(case.get("limits", {}).get("max_model_calls", 20))
+        inc_pub = bool(case.get("enable_public_research", False))
         orch = Orchestrator(store=store, resources=resources, llm=llm, mode=mode)
-        out = orch.run(goal=case.get("goal", ""), actor=actor, max_model_calls=max_mc, include_public_research=False)
+        out = orch.run(goal=case.get("goal", ""), actor=actor, max_model_calls=max_mc, include_public_research=inc_pub)
         tool_calls += len(out.get("units_invoked", []))
 
         # Apply deferred `after_task_completed` events and re-run adaptation if budget remains

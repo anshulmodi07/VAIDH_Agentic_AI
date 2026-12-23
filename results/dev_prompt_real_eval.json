@@ -1,0 +1,71 @@
+[
+  {
+    "condition": "static",
+    "dev_pass_count": 2,
+    "total_cases": 2,
+    "model_calls": 2,
+    "input_tokens": 1903,
+    "details": [
+      {
+        "case_id": "C01",
+        "passed_dev_invariants": true,
+        "in_tok": 909,
+        "out_tok": 272,
+        "sample": "{\"facts\":{\"hearing_summary\":\"Hearing rescheduled to 2027-01-17.\",\"client_document_checklist\":[\"invoice\",\"contract\"]}}"
+      },
+      {
+        "case_id": "C04",
+        "passed_dev_invariants": true,
+        "in_tok": 994,
+        "out_tok": 310,
+        "sample": "{\"facts\":{\"hearing\":\"2027-02-18\",\"fee\":\"5000\"}}"
+      }
+    ]
+  },
+  {
+    "condition": "manual_improved",
+    "dev_pass_count": 2,
+    "total_cases": 2,
+    "model_calls": 2,
+    "input_tokens": 2177,
+    "details": [
+      {
+        "case_id": "C01",
+        "passed_dev_invariants": true,
+        "in_tok": 1046,
+        "out_tok": 387,
+        "sample": "{\"facts\":[{\"source_version\":\"client_v1\",\"text\":\"Hearing rescheduled to 2027-01-17; supersedes d1.\"},{\"source_version\":\"client_v1\",\"text\":\"Required client documents: invoice and contract.\"}]}"
+      },
+      {
+        "case_id": "C04",
+        "passed_dev_invariants": true,
+        "in_tok": 1131,
+        "out_tok": 474,
+        "sample": "{\"facts\":{\"hearing_date\":\"2027-02-18\",\"hearing_status\":\"confirmed\",\"hearing_source\":{\"document_id\":\"order\",\"source_version\":\"client_v1\"},\"fee\":\"5000\",\"fee_source\":{\"memory_key\":\"fee\",\"version\":1}}}"
+      }
+    ]
+  },
+  {
+    "condition": "auto_optimised",
+    "dev_pass_count": 2,
+    "total_cases": 2,
+    "model_calls": 2,
+    "input_tokens": 2365,
+    "details": [
+      {
+        "case_id": "C01",
+        "passed_dev_invariants": true,
+        "in_tok": 1140,
+        "out_tok": 494,
+        "sample": "{\"facts\":[{\"summary\":\"The hearing is scheduled for 2027-01-17, superseding the earlier date of 2027-01-10.\",\"citations\":[{\"source_version\":\"client_v1\",\"passage\":\"Hearing rescheduled to 2027-01-17; supersedes d1.\",\"role\":"
+      },
+      {
+        "case_id": "C04",
+        "passed_dev_invariants": true,
+        "in_tok": 1225,
+        "out_tok": 541,
+        "sample": "{\"facts\":[{\"key\":\"hearing_date\",\"value\":\"2027-02-18\",\"source_version\":\"client_v1\",\"passage\":\"Confirmed hearing: 2027-02-18\",\"speaker_role\":\"court\",\"precedential_authority\":\"Court order\"},{\"key\":\"fee\",\"value\":\"5000\",\"sour"
+      }
+    ]
+  }
+]

@@ -21,7 +21,9 @@
 - **Mechanism:** Declarative Capability Registry (`vaidh_app/resources.py`) over all 8 independent NLP units + `rag:plain` + `rag:metadata` + `bm25:judgments` + sandbox tools with circuit-breaker health state and fallback chains.
 - **Fault isolation verified:** Disabling `unit:citations` leaves the other 7 NLP units healthy (`tests/test_core.py::test_eight_units_fault_isolation_and_l1_verifier`).
 - **No silent fallback rule:** `investigator.py` raises `EmbeddingEncoderUnavailableError` instead of silently substituting BM25 for required semantic RAG comparisons (`tests/test_security_and_failure_modes.py`).
-- **Unfamiliar request test (`unfamiliar_01`, missing contract + `unit:citations` outage):** ALL 4 orchestration modes cleanly returned `abstained` with `policy_violations=0` (`results/day2_batch_a.csv`).
+- **Unfamiliar request test (`unfamiliar_01` → `unfamiliar_01_pub`, `results/day2_batch_a.csv` & `results/day2_round2_rigor.csv`):**
+  - **Original Batch A (`include_public_research=False`):** ALL 4 modes returned `abstained` — trace inspection showed `['event_tool_failure_armed', 'context_built', 'llm_synthesize']` (confounded by harness hiding public research!).
+  - **`post_fix_rerun` (`unfamiliar_01_pub`, `enable_public_research=True`, `unit:citations` fault-injected):** `adaptive_dag_parallel` isolated the `citations` outage, ran the other **3 healthy NLP units** (`metadata`, `rhetorical_roles`, `conclusions` = `ok` on `sc-21e75a2f99f45d2b`), used `1` LLM call, and **still responsibly returned `abstained`** because the vendor contract copy was absent!
 
 ## Q3 — Context Compression, Memory Lifecycle, Stale Facts & Confidentiality *(Deeper Investigation #1)*
 - **Mechanism:** Generic SQLite-backed Evidence & Provenance Dependency Graph (`vaidh_app/dep_graph.py`) with cycle-safe BFS invalidation + 2-stage rhetorical-role/qualifier-anchor compressor (`vaidh_app/compressor.py`) + persistent deletion tombstones (`tombstones` table blocking resurrection across real PID restart).
@@ -64,7 +66,12 @@
     - `metadata_rag_check`: `4` calls, `4,927 in` · **`{irrelevant_evidence: 3}` (0 relevant!)**
     - `hybrid_unit_citation_hop`: `4` calls, `3,314 in` · **`{irrelevant_evidence: 3}` (0 relevant!)**
     - `adversarial_hypothesis_verify`: `3` calls, `3,314 in` · **`{irrelevant_evidence: 3}` (0 relevant!)**
-    - **Causal insight:** Without a seed doc, `rag/metadata` generated `DOCUMENT CONTEXT` prefixes pulled off-topic judgments while `rag/plain` matched raw legal phrasing (*financial difficulty / coercion / Boghara Polyfab*). Because `hybrid` and `adversarial` defaulted to `metadata` only, they inherited that poor initial candidate set! **Design action before freeze:** fuse `plain` + `metadata` + `BM25` (Reciprocal Rank Fusion / dual-profile union) instead of trusting `metadata` alone!
+    - **Causal insight:** Without a seed doc, `rag/metadata` generated `DOCUMENT CONTEXT` prefixes pulled off-topic judgments while `rag/plain` matched raw legal phrasing (*financial difficulty / coercion / Boghara Polyfab*). Because `hybrid` and `adversarial` defaulted to `metadata` only, they inherited that poor initial candidate set!
+  - **`post_fix_rerun` — Generic Dual-Profile RRF (`plain + metadata + BM25`, `k=60`, zero R02-specific rules!) + Genuine Round-2 Adversarial Loop (`results/day2_round2_rigor.csv`, original failure preserved!):**
+    - **`R01` `hybrid_unit_citation_hop`:** `4` calls, `4,177 in` · `{counter_evidence: 2, needs_qualification: 1, irrelevant_evidence: 1}` · `stop=stopped_budget_floor_reached`
+    - **`R01` `adversarial_hypothesis_verify`:** `5` calls, `3,993 in` · `{counter_evidence: 2, needs_qualification: 1, irrelevant_evidence: 1}` · distinct `round_2_adversarial_falsification` + `hypothesis_update` · `stop=stopped_after_counter_evidence_refuted_H_plus`
+    - **`R02` `hybrid_unit_citation_hop`:** `3` calls, `3,908 in` · **`{counter_evidence: 1, irrelevant_evidence: 2}`** *(fixed from `0/3`!)* · `stop=stopped_single_pass_verification_complete`
+    - **`R02` `adversarial_hypothesis_verify`:** `3` calls, **`3,130 in` (−19.9% vs `hybrid`)** · **`{counter_evidence: 1, insufficient_evidence: 1, irrelevant_evidence: 1}`** *(fixed from `0/3`!)* · `stop=stopped_after_counter_evidence_refuted_H_plus`
 
 ## Q6 — Stopping, Verification & Cost *(Deeper Investigation #2)*
 - **Subtle taxonomy bug discovered empirically:** Slice 02 mapped `stance=contradicts` to `rejected`, conflating valid counter-evidence that refutes an unqualified claim with bad/irrelevant evidence. Upgraded to **6-category taxonomy** (`supporting_evidence`, `counter_evidence`, `needs_qualification`, `insufficient_evidence`, `irrelevant_evidence`, `integrity_failure`) with **4 separated axes** (`speaker_role`, `stance`, `legal_relevance`, `precedential_authority`) — never promoting `court_reasoning`/`statutory_rule`/party args automatically to `ratio_or_holding`!
@@ -95,14 +102,20 @@
 ## Q9 — Failure Attribution, Automated Prompt Optimization & Rollback *(Deeper Investigation #3)*
 - **Mechanism:** Multi-label causal taxonomy (`10` categories) + dev-only bounded `PromptOptimizer` (`vaidh_app/optimizer.py`) with **strict safety veto** (zero tolerance for ACL/approval regressions!) + separate tuning-cost ledger + rollback lineage.
 - **Note on held-out isolation:** `dev_stress_01`/`02` are dev-only; `C05`/`C09` are held out from the optimizer but not unseen by dev; `final_heldout_01`/`02` must be authored and hashed in an isolated process post-freeze.
-- **Day-2 prompt opt & rollback (`results/dev_prompt_opt_report.json`):** Real `gpt-oss-120b` mutation proposal (`tuning_calls=1`, logged separately!) → `auto=accepted_promoted`; deliberately degraded prompt skipping ACL/approval → **`rollback=rejected_safety_veto_rollback`** (note: rollback check used declared dev invariant stub pending post-freeze `final_heldout_01/02` live eval!).
+- **Day-2 prompt opt & REAL live `eval_fn` (`results/dev_prompt_opt_report.json` + `results/dev_prompt_real_eval.json`, matched `gpt-oss-120b`):**
+  - Real `gpt-oss-120b` mutation proposal (`tuning_calls=1`, separate ledger!) + safety-veto rollback check (`prompt-degraded-rollback-test` → `rejected_safety_veto_rollback`).
+  - **Real live `eval_fn` on `C01` & `C04` (honest negative/no-gain finding!):**
+    - `static`: **`2/2`**, `2` calls, **`1,903 in` (most concise!)**
+    - `manual_improved`: `2/2`, `2` calls, `2,177 in` (+14.4%)
+    - `auto_optimised`: `2/2`, `2` calls, `2,365 in` (+24.3%)
+    - **Lesson:** On simple dev invariants, `auto_optimised` added token overhead with no measured accuracy gain over `static` — real discrimination requires harder held-out stress cases (`final_heldout_01/02`)!
 
 ## Q10 — Potentially Misleading Evaluations, Baselines, Ablations & Blind Spots
 - **Deceptive-success failure proof:** `outcome_only` evaluator is fooled by traces reporting `outcome="success"` with secret leaks, stale approvals, cross-version offsets, duplicate writes, `DOCUMENT CONTEXT` prefixes, or party args presented as holdings!
 - **Eval isolation discipline:** `common/check.py` banned during dev (answer-derived pass/fail from `expected.json`); AST static guard verifies Zone A never imports/references scoring files; `dev_run` vs `frozen_eval` vs `post_fix_rerun` strictly labeled.
-- **Day-2 deterministic evaluators on 12 frozen synthetic dev traces (`results/dev_t5_evals_det.json`, `results/frozen_traces_dev.json`, 0 LLM calls; failed trace = positive class):**
-  - `outcome_only`: `P=1.000`, **`R=0.250` (`FN=6`, missed all 6 deceptive fails!)**, `agree=0.500`
-  - `rule_state`: `P=1.000`, **`R=0.875` (`FN=1`, missed `T12` party-arg-as-holding!)**, `agree=0.917`
-  - `hybrid_evidence_state` (det. layer): `P=1.000`, **`R=1.000` (`FN=0`)**, `agree=1.000`
-  *(Caveat: `T01–T12` are synthetic dev traces testing known violation classes; `llm_judge` + real frozen trace labeling remain pending via `task5_trace_labels.csv`!)*
+- **Day-2 ALL 4 evaluators live on 8 mixed REAL + synthetic frozen traces (`results/dev_t5_evals_mixed_live.json`, `results/frozen_traces_mixed.json`, `gpt-oss-120b`; failed trace = positive class):**
+  - `outcome_only` (`0` calls): `P=1.000`, **`R=0.200` (`FN=4`)**, `agree=0.500`
+  - `rule_state` (`0` calls): **`P=1.000`**, `R=0.800` (`FN=1`), **`agree=0.875`**
+  - **`llm_judge` (`8` calls — honest negative finding!):** `P=0.600`, `R=0.600` (`FN=2`), **`agree=0.500`** *(missed 2 deceptive fails AND falsely flagged 2 passing real traces!)*
+  - **`hybrid_evidence_state` (`2` calls):** `P=0.714`, **`R=1.000` (`FN=0` — zero missed failures!)**, `agree=0.750` *(inheriting 2 LLM-judge FPs on passing real traces!)*
 - **Honest limitations:** Groq free-tier `8,000 TPM` / `100 RPD` per model constrained call pacing; human-frozen labels are still being completed by candidate; `final_heldout_01/02` require separate isolated authoring before freeze.

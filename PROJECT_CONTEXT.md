@@ -1,7 +1,7 @@
 # PROJECT_CONTEXT.md — Living Project State
 
 **Project:** IIT Kanpur Exploration Lab — VAIDH Agentic AI Developer Assignment
-**Status:** Trusted core + 5-way verifier + full `E01–E16` 3-way story replay implemented & verified (**23/23 pytest passing**). First controlled Day-1 `dev_run` experiments executed cleanly (`results/dev_results.csv`, `results/dev_story_replay_3way.json`). **Not yet frozen** — full 4/4/4/3/3/4 matrix, `final_heldout_01/02`, human-frozen labels, and post-freeze `common/check.py` remain.
+**Status:** All 10 architectural differentiators, 23/23 unit/security tests, full 3-way `E01–E16` replay, **all 4/4/4/3/3/4 dev comparisons**, **all 3 2-case single-component ablations**, **2-case reduced-budget comparison**, **RRF `R02` fix**, **live `llm_judge` mixed-trace evaluator run**, and **real live `eval_fn` prompt comparison** are **complete & verified (`dev_run` / `post_fix_rerun`)**. **Remaining before/after `26 Dec 23:00 IST` freeze:** user-frozen human labels (`labels/templates/*.csv`), isolated `final_heldout_01/02`, code freeze, **Dec 27 AM fresh-quota 36 official `common/check.py` runs**, handwritten report PDF, and 3–5 min video.
 **Hard Deadlines:**
 - Code / prompt / threshold freeze: **26 Dec 2026, 23:00 IST**
 - Experiments stop: **27 Dec 2026, 12:00 IST**
