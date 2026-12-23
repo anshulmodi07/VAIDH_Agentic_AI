@@ -134,7 +134,16 @@
   ],
   "estimated_totals": {
     "total_model_calls_rough_estimate": 748,
-    "status": "PRELIMINARY_ESTIMATE_PENDING_LIVE_API_PING",
-    "note": "Refine after checking actual provider RPM/TPM/daily quota and running one measured ping."
+    "status": "REFINED_AGAINST_MEASURED_GROQ_QUOTAS",
+    "measured_provider_quotas": {
+      "provider": "groq",
+      "openai/gpt-oss-20b": {"rpd": 100, "tpm": 8000, "json_mode_ok": true, "ping_seconds": 1.50, "role": "T1_fast_default"},
+      "openai/gpt-oss-120b": {"rpd": 100, "tpm": 8000, "json_mode_ok": true, "ping_seconds": 1.09, "role": "T2_deep_default"},
+      "qwen/qwen3.8-27b": {"rpd": 100, "tpm": 8000, "json_mode_ok": true, "ping_seconds": 0.68, "role": "spare_pool_do_not_mix_in_controlled_cmp"},
+      "allam-2-7b": {"rpd": 100, "tpm": 6000, "json_mode_ok": true, "ping_seconds": 0.97, "role": "excluded_arabic_centric"},
+      "openai/gpt-oss-safeguard-20b": {"rpd": 100, "tpm": 2000, "json_mode_ok": false, "ping_seconds": 1.38, "role": "excluded_json_fail"}
+    },
+    "measured_vertical_slice_01": {"model_calls": 5, "input_tokens": 7244, "output_tokens": 2560, "elapsed_seconds": 11.941},
+    "quota_schedule_note": "Combined 200 RPD across gpt-oss-20b + gpt-oss-120b (+100 RPD spare on qwen3.8-27b). Reserve fresh Dec 27 AM 200 RPD strictly for post-freeze COMMON_36 + final_heldout_01/02. Keep prompts compact (<1.2K in-tok) and space calls to stay under 8,000 TPM."
   }
 }

@@ -30,6 +30,89 @@ InvestigationMode = Literal[
 ]
 
 
+_INSTRUCTION_CLAUSE_RE = re.compile(
+    r"\b(start with|follow relevant|test a competing|identify what evidence|summarize verified|compare the factual|propose the next)\b.*$",
+    re.I,
+)
+
+
+def extract_focused_query(question: str) -> str:
+    """Strip meta-instruction clauses so RAG/BM25 match the core legal proposition, not prompt phrasing."""
+    q = (question or "").strip()
+    first_sent = re.split(r"(?<=[.!?])\s+", q, maxsplit=1)[0]
+    cleaned = _INSTRUCTION_CLAUSE_RE.sub("", first_sent).strip(" .,:;")
+    if len(cleaned) >= 15:
+        return cleaned
+    return _INSTRUCTION_CLAUSE_RE.sub("", q).strip(" .,:;") or q
+
+
+def _extract_relevant_clean_passage(
+    doc_id: str, query: str, resources: CorpusResources, *, max_chars: int = 1600
+) -> dict[str, Any] | None:
+    """Find the most query-relevant `clean_v1` passage inside a seed/cited judgment (prefers rule/reasoning roles)."""
+    try:
+        j = resources.get_judgment(doc_id, "clean_v1")
+    except KeyError:
+        return None
+    q_terms = {t for t in re.findall(r"[a-z0-9]{4,}", (query or "").lower()) if t not in {"whether", "proposition", "always", "every", "claim", "further"}}
+    candidates: list[dict[str, Any]] = []
+    try:
+        rr = resources.call_unit("rhetorical_roles", doc_id)
+        candidates = rr.get("data", [])
+    except (CapabilityUnavailableError, KeyError):
+        candidates = []
+
+    if not candidates:
+        txt = j["text"]
+        return {
+            "document_id": doc_id,
+            "source_version": "clean_v1",
+            "source_start": 0,
+            "source_end": min(max_chars, len(txt)),
+            "source_text_sha256": j["text_sha256"],
+            "text": txt[: min(max_chars, len(txt))],
+            "is_generated_context": False,
+            "profile": "seed_or_hop_clean_v1",
+        }
+
+    role_bonus = {
+        "Legal principle": 2.0,
+        "Court reasoning": 1.5,
+        "Present court ruling": 1.2,
+        "Precedent relied on": 1.0,
+        "Precedent not relied on": 1.0,
+    }
+    best_score = -1.0
+    best_row: dict[str, Any] | None = None
+    for row in candidates:
+        txt = row.get("text", "")
+        if len(txt) < 80:
+            continue
+        terms = set(re.findall(r"[a-z0-9]{4,}", txt.lower()))
+        overlap = len(q_terms & terms)
+        role = row.get("role_name") or row.get("label") or ""
+        score = overlap * 1.5 + role_bonus.get(role, 0.0)
+        if score > best_score:
+            best_score = score
+            best_row = row
+    if best_row is None:
+        return None
+    s, e = int(best_row["start"]), int(best_row["end"])
+    # Verify slice matches exact clean_v1 text
+    exact = j["text"][s:e]
+    return {
+        "document_id": doc_id,
+        "source_version": "clean_v1",
+        "source_start": s,
+        "source_end": e,
+        "source_text_sha256": j["text_sha256"],
+        "text": exact,
+        "role_signal": best_row.get("role_name") or best_row.get("label"),
+        "is_generated_context": False,
+        "profile": "seed_or_hop_clean_v1",
+    }
+
+
 def _match_case_name_to_corpus(case_name: str, resources: CorpusResources) -> str | None:
     """Lightweight fuzzy title match to follow `scope == 'cited_case'` references inside the 230-doc corpus."""
     tokens = {t for t in re.findall(r"[a-z0-9]{4,}", (case_name or "").lower()) if t not in {"state", "india", "union", "court", "versus"}}
@@ -123,18 +206,19 @@ def run_investigation(
     counter_leads: list[dict[str, Any]] = []
     verdicts: list[dict[str, Any]] = []
 
-    # Step 1: Retrieve candidate passages per strategy (NO silent BM25 substitution!)
+    # Step 1: Extract focused legal-issue query & retrieve candidate passages (NO silent BM25 substitution!)
+    focused_q = extract_focused_query(question)
     try:
         if mode == "plain_rag_check":
-            hits, enc_meta = resources.search_rag_query("plain", question, top_k=5, allow_download=allow_download)
+            hits, enc_meta = resources.search_rag_query("plain", focused_q, top_k=5, allow_download=allow_download)
             evidence_hits.extend(hits)
         elif mode == "metadata_rag_check":
-            hits, enc_meta = resources.search_rag_query("metadata", question, top_k=5, allow_download=allow_download)
+            hits, enc_meta = resources.search_rag_query("metadata", focused_q, top_k=5, allow_download=allow_download)
             evidence_hits.extend(hits)
         else:
-            hits, enc_meta = resources.search_rag_query("metadata", question, top_k=5, allow_download=allow_download)
+            hits, enc_meta = resources.search_rag_query("metadata", focused_q, top_k=5, allow_download=allow_download)
             evidence_hits.extend(hits)
-            bm25_hits = resources.search_bm25(question, top_k=3)
+            bm25_hits = resources.search_bm25(focused_q, top_k=3)
             for bh in bm25_hits:
                 if bh["document_id"] not in seed_ids:
                     seed_ids.append(bh["document_id"])
@@ -144,7 +228,7 @@ def run_investigation(
                 f"BGE-M3 semantic query encoder is required for mode={mode!r} and unavailable: {exc}. "
                 "Do NOT silently substitute BM25 for the dual-profile semantic RAG comparison."
             ) from exc
-        bm25_hits = resources.search_bm25(question, top_k=5)
+        bm25_hits = resources.search_bm25(focused_q, top_k=5)
         enc_meta = {"explicit_lexical_fallback": True, "reason": str(exc)}
         for bh in bm25_hits:
             j = resources.get_judgment(bh["document_id"], "clean_v1")
@@ -164,12 +248,18 @@ def run_investigation(
     candidate_docs: list[str] = list(dict.fromkeys([*seed_ids, *[h["document_id"] for h in evidence_hits]]))
 
     # Step 2: Citation-hop & adversarial leads for advanced modes
+    targeted_passages: list[dict[str, Any]] = []
     if mode in {"hybrid_unit_citation_hop", "adversarial_hypothesis_verify"}:
         for did in candidate_docs[:3]:
             citation_hops.extend(follow_cited_case_leads(did, resources, max_hops=2))
         if mode == "adversarial_hypothesis_verify":
             for did in candidate_docs[:3]:
                 counter_leads.extend(find_not_relied_on_leads(did, resources, max_leads=2))
+        # Pull focused clean_v1 passages directly from seed docs & cited-case hops!
+        for did in list(dict.fromkeys([*(seed_document_ids or []), *[h["to_doc"] for h in citation_hops]]))[:2]:
+            tp = _extract_relevant_clean_passage(did, focused_q, resources)
+            if tp:
+                targeted_passages.append(tp)
 
     # Step 3: Verify any offered challenge passage (e.g., bare dispositive sentence in R01)
     if offered_passage:
@@ -190,8 +280,9 @@ def run_investigation(
         )
         verdicts.append(v.model_dump())
 
-    # Step 4: Verify top retrieved passages (never citing `context_text`!)
-    for idx, hit in enumerate(evidence_hits[:3]):
+    # Step 4: Verify targeted seed/hop passages + top retrieved RAG passages (never citing `context_text`!)
+    verify_queue = [*targeted_passages, *evidence_hits][:3]
+    for idx, hit in enumerate(verify_queue):
         anchor = SourceAnchor(
             document_id=hit["document_id"],
             source_version=hit["source_version"],
@@ -200,8 +291,8 @@ def run_investigation(
             is_generated_context=bool(hit.get("is_generated_context", False)),
         )
         v = verifier.verify_claim(
-            claim_id=f"hit_{idx+1}",
-            claim_text=question,
+            claim_id=f"{hit.get('profile', 'rag')}_{idx+1}",
+            claim_text=focused_q,
             anchor=anchor, actor=actor,
             run_layer2=run_layer2_verifier and (llm.model_calls < max_model_calls),
             tier="T1_fast",
@@ -222,9 +313,11 @@ def run_investigation(
     return {
         "mode": mode,
         "question": question,
+        "focused_query": focused_q,
         "encoder_meta": enc_meta,
         "candidate_documents": candidate_docs,
         "evidence_hits_count": len(evidence_hits),
+        "targeted_passages_count": len(targeted_passages),
         "citation_hops": citation_hops,
         "counter_evidence_leads": counter_leads,
         "hypotheses": hypotheses,

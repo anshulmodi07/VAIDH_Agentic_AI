@@ -122,6 +122,7 @@ class Orchestrator:
         remaining_budget: int,
         role_note: str = "",
         deps: list[str] | None = None,
+        investigation_context: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         tier, rmeta = self.llm.router.choose_tier(
             task_kind="synthesize",
@@ -135,16 +136,41 @@ class Orchestrator:
             self._trace(actor, "llm_synthesize", "synthesize", "skipped_no_llm_or_budget", {"tier": tier, "router": rmeta}, {}, deps=deps, start_ts=t0)
             return {"summary": "LLM not configured or budget exhausted.", "facts": {}, "outcome": "abstained", "evidence_ids": [d["document_id"] for d in ctx_bundle["documents"]]}
 
+        compact_inv: dict[str, Any] = {}
+        if investigation_context:
+            compact_inv = {
+                "focused_query": investigation_context.get("focused_query"),
+                "citation_hops": investigation_context.get("citation_hops", [])[:4],
+                "hypotheses": investigation_context.get("hypotheses", []),
+                "verified_evidence": [
+                    {
+                        "claim_id": v.get("claim_id"),
+                        "document_id": v.get("anchor", {}).get("document_id"),
+                        "source_version": v.get("anchor", {}).get("source_version"),
+                        "quote_snippet": v.get("anchor", {}).get("quote", "")[:450],
+                        "l1_passed": v.get("l1_passed"),
+                        "l2_stance": v.get("l2_stance"),
+                        "speaker_role": v.get("l2_speaker_role"),
+                        "overstated": v.get("l2_overstated"),
+                        "missing_qualifications": v.get("l2_missing_qualifications", []),
+                        "overall_status": v.get("overall_status"),
+                        "rationale": v.get("l2_rationale", "")[:220],
+                    }
+                    for v in investigation_context.get("verification_verdicts", [])
+                ],
+            }
+
         payload = {
             "goal": goal,
             "actor": actor.actor_id,
             "context_memories": ctx_bundle["memories"],
             "documents": [
-                {"document_id": d["document_id"], "version": d["version"], "text": d.get("text", "")[:2200]}
+                {"document_id": d["document_id"], "version": d["version"], "text": d.get("text", "")[:2000]}
                 for d in ctx_bundle["documents"]
             ],
             "lessons": ctx_bundle.get("lessons", []),
-            "public_research_hits": research_hits[:4],
+            "public_research_hits": research_hits[:3],
+            "investigation_findings": compact_inv,
         }
         sys_p = f"{self.system_prompt}\n{role_note}\nRespond ONLY as valid JSON with keys: outcome (success|abstained|needs_approval), summary (str), facts (dict), evidence_ids (list[str]), rejected_evidence_ids (list[str]), clarification_questions (list[str])."
         resp = self.llm.complete(system_prompt=sys_p, user_prompt=json.dumps(payload, ensure_ascii=False), tier=tier, json_mode=True, kind="orchestrate_synth")
@@ -152,12 +178,19 @@ class Orchestrator:
             parsed = json.loads(resp.text)
         except Exception:
             parsed = {"outcome": "abstained", "summary": resp.text[:500], "facts": {}, "evidence_ids": [], "rejected_evidence_ids": []}
-        self._trace(actor, "llm_synthesize", "synthesize", "ok", {"tier": tier, "router": rmeta, "context_tokens_est": ctx_bundle["context_tokens_est"]}, {"outcome": parsed.get("outcome"), "model": resp.model, "in_tok": resp.input_tokens, "out_tok": resp.output_tokens}, deps=deps, start_ts=t0)
+        self._trace(actor, "llm_synthesize", "synthesize", "ok", {"tier": tier, "router": rmeta, "context_tokens_est": ctx_bundle["context_tokens_est"], "has_investigation_findings": bool(compact_inv)}, {"outcome": parsed.get("outcome"), "model": resp.model, "in_tok": resp.input_tokens, "out_tok": resp.output_tokens}, deps=deps, start_ts=t0)
         return parsed
 
-    def run(self, *, goal: str, actor: ActorScope, max_model_calls: int = 20, include_public_research: bool = True) -> dict[str, Any]:
+    def run(
+        self,
+        *,
+        goal: str,
+        actor: ActorScope,
+        max_model_calls: int = 20,
+        include_public_research: bool = True,
+        investigation_context: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
         t_start = time.monotonic()
-        remaining = max(0, max_model_calls - self.llm.model_calls)
 
         # Build ACL-enforced context bundle
         ctx = build_context_bundle(
@@ -171,29 +204,29 @@ class Orchestrator:
 
         research_hits: list[dict[str, Any]] = []
         unit_outputs: dict[str, Any] = {}
+        search_q = (investigation_context or {}).get("focused_query") or goal
 
         if self.mode == "single_react":
-            # Single flat loop: retrieve BM25 once if research requested, then synthesize
             if include_public_research:
-                research_hits = self._safe_bm25(goal, actor, top_k=3)
-            out = self._synthesize(goal=goal, actor=actor, ctx_bundle=ctx, research_hits=research_hits, remaining_budget=max(0, max_model_calls - self.llm.model_calls), role_note="Mode: single tool-using agent.")
+                research_hits = self._safe_bm25(search_q, actor, top_k=3)
+            out = self._synthesize(goal=goal, actor=actor, ctx_bundle=ctx, research_hits=research_hits, remaining_budget=max(0, max_model_calls - self.llm.model_calls), role_note="Mode: single tool-using agent.", investigation_context=investigation_context)
 
         elif self.mode == "fixed_sequential":
-            # Fixed linear sequence: BM25 -> metadata + document_type + conclusions -> synthesize
             if include_public_research:
-                research_hits = self._safe_bm25(goal, actor, top_k=3)
+                research_hits = self._safe_bm25(search_q, actor, top_k=3)
                 if research_hits:
                     top_id = research_hits[0]["document_id"]
                     for uid in ("metadata", "document_type", "conclusions"):
                         unit_outputs[uid] = self._safe_unit(uid, top_id, actor, deps=["retrieve_bm25"])
-            out = self._synthesize(goal=goal, actor=actor, ctx_bundle=ctx, research_hits=research_hits, remaining_budget=max(0, max_model_calls - self.llm.model_calls), role_note="Mode: fixed sequential pipeline.", deps=["unit:conclusions"])
+            out = self._synthesize(goal=goal, actor=actor, ctx_bundle=ctx, research_hits=research_hits, remaining_budget=max(0, max_model_calls - self.llm.model_calls), role_note="Mode: fixed sequential pipeline.", deps=["unit:conclusions"], investigation_context=investigation_context)
 
         elif self.mode == "adaptive_dag_parallel":
-            # Dynamic DAG: run client context check & public research/units in parallel threads where independent!
             if include_public_research:
-                research_hits = self._safe_bm25(goal, actor, top_k=3)
-                if research_hits:
-                    top_id = research_hits[0]["document_id"]
+                research_hits = self._safe_bm25(search_q, actor, top_k=3)
+                # Prefer verified candidate doc from investigation if available
+                inv_docs = (investigation_context or {}).get("candidate_documents") or []
+                top_id = inv_docs[0] if inv_docs else (research_hits[0]["document_id"] if research_hits else None)
+                if top_id:
                     needed_units = ["metadata", "rhetorical_roles", "conclusions"]
                     if any(k in goal.lower() for k in ("cite", "authority", "precedent", "case", "certificate")):
                         needed_units.append("citations")
@@ -202,7 +235,6 @@ class Orchestrator:
                         for uid, fut in futs.items():
                             res_u, ev_u = fut.result()
                             unit_outputs[uid] = res_u
-                            # Persist trace on main thread (SQLite connection safety!)
                             self.store.append_trace(TraceEvent(
                                 ts=ev_u["end_ts"],
                                 event_type=ev_u["event_type"],
@@ -225,11 +257,12 @@ class Orchestrator:
                 remaining_budget=max(0, max_model_calls - self.llm.model_calls),
                 role_note="Mode: adaptive DAG with parallel independent units.",
                 deps=[f"unit:{u}" for u in unit_outputs],
+                investigation_context=investigation_context,
             )
 
         else:  # hierarchical_specialist
             if include_public_research:
-                research_hits = self._safe_bm25(goal, actor, top_k=4)
+                research_hits = self._safe_bm25(search_q, actor, top_k=4)
                 if research_hits:
                     top_id = research_hits[0]["document_id"]
                     for uid in ("metadata", "citations", "rhetorical_roles", "conclusions"):
@@ -239,6 +272,7 @@ class Orchestrator:
                 remaining_budget=max(0, max_model_calls - self.llm.model_calls),
                 role_note="Specialist role: RESEARCHER drafting structured findings.",
                 deps=["supervisor_plan"],
+                investigation_context=investigation_context,
             )
             rem = max(0, max_model_calls - self.llm.model_calls)
             if rem >= 1 and self.llm.config.is_llm_configured():
@@ -247,6 +281,7 @@ class Orchestrator:
                     actor=actor, ctx_bundle=ctx, research_hits=research_hits, remaining_budget=rem,
                     role_note="Specialist role: REVIEWER challenging claims & qualifications.",
                     deps=["synthesize"],
+                    investigation_context=investigation_context,
                 )
             else:
                 out = draft
