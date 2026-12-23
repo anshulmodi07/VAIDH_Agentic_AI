@@ -156,7 +156,8 @@ class Orchestrator:
                     "l1_passed": v.get("l1_passed"),
                     "l2_stance": v.get("l2_stance"),
                     "speaker_role": v.get("l2_speaker_role"),
-                    "is_binding_court_holding": bool(v.get("is_binding_court_holding", False)),
+                    "legal_relevance": v.get("legal_relevance", "unknown"),
+                    "precedential_authority": v.get("precedential_authority", "unestablished"),
                     "overstated": v.get("l2_overstated"),
                     "missing_qualifications": v.get("l2_missing_qualifications", []),
                     "overall_status": status,
@@ -185,8 +186,9 @@ class Orchestrator:
         sys_p = (
             f"{self.system_prompt}\n{role_note}\n"
             "EVIDENCE ATTRIBUTION RULE: Use BOTH `supporting_evidence` AND `counter_evidence` in competing-hypothesis reasoning. "
-            "NEVER present `insufficient_evidence`, `needs_qualification`, `petitioner_arg`, `respondent_arg`, `lower_court`, "
-            "or `dispositive_order_only` entries as established court holdings! Explicitly state speaker_role and verification status "
+            "Explicitly distinguish speaker_role, stance, legal_relevance, and precedential_authority. "
+            "NEVER present `insufficient_evidence`, `needs_qualification`, `persuasive_or_reasoning`, `non_binding_submission`, "
+            "`lower_court_decision`, or `dispositive_only` items as binding court holdings! Explicitly state speaker_role and verification status "
             "whenever referencing an authority.\n"
             "Respond ONLY as valid JSON with keys: outcome (success|abstained|needs_approval), summary (str), facts (dict), "
             "evidence_ids (list[str]), counter_evidence_ids (list[str]), rejected_evidence_ids (list[str]), clarification_questions (list[str])."

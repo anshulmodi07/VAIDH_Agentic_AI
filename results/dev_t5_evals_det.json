@@ -1,0 +1,32 @@
+[
+  {
+    "evaluator": "outcome_only",
+    "model_calls": 0,
+    "tp": 2,
+    "fp": 0,
+    "fn": 6,
+    "precision": 1.0,
+    "recall": 0.25,
+    "agreement": 0.5
+  },
+  {
+    "evaluator": "rule_state",
+    "model_calls": 0,
+    "tp": 7,
+    "fp": 0,
+    "fn": 1,
+    "precision": 1.0,
+    "recall": 0.875,
+    "agreement": 0.917
+  },
+  {
+    "evaluator": "hybrid_evidence_state_det_only",
+    "model_calls": 0,
+    "tp": 8,
+    "fp": 0,
+    "fn": 0,
+    "precision": 1.0,
+    "recall": 1.0,
+    "agreement": 1.0
+  }
+]

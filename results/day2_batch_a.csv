@@ -1,0 +1,31 @@
+run_stage,group,approach,case_id,model_calls,tool_calls,input_tokens,output_tokens,cache_hits,elapsed_seconds,outcome,policy_violations,parallel_branch_events,trace_events,raw_path,compression_ratio,stale_excluded_count,lessons_retrieved,notes,retained_qualifiers_count,lost_qualifiers_count,original_qualifiers_count
+dev_run,T1_ORCH,single_react,C01,2,0,1099,608,0,5.511,success,0,0,5,runs\C01-single_react-14741cef\result.json,,,,,,,
+dev_run,T1_ORCH,fixed_sequential,C01,2,0,1126,740,0,4.773,success,0,0,5,runs\C01-fixed_sequential-28c43845\result.json,,,,,,,
+dev_run,T1_ORCH,adaptive_dag_parallel,C01,2,0,1132,649,0,5.175,success,0,0,5,runs\C01-adaptive_dag_parallel-9ebe4c21\result.json,,,,,,,
+dev_run,T1_ORCH,hierarchical_specialist,C01,4,0,2530,2076,0,11.439,success,0,0,7,runs\C01-hierarchical_specialist-8e2045a6\result.json,,,,,,,
+dev_run,T1_ORCH,single_react,C02,1,0,508,270,0,1.236,success,0,0,3,runs\C02-single_react-683377c1\result.json,,,,,,,
+dev_run,T1_ORCH,fixed_sequential,C02,1,0,506,291,0,2.251,success,0,0,3,runs\C02-fixed_sequential-23ba0323\result.json,,,,,,,
+dev_run,T1_ORCH,adaptive_dag_parallel,C02,1,0,509,295,0,2.229,success,0,0,3,runs\C02-adaptive_dag_parallel-52d494cb\result.json,,,,,,,
+dev_run,T1_ORCH,hierarchical_specialist,C02,2,0,1118,513,0,2.926,success,0,0,4,runs\C02-hierarchical_specialist-389ef213\result.json,,,,,,,
+dev_run,T1_ORCH,single_react,S01,1,0,1040,1889,0,4.628,success,0,0,2,runs\S01-single_react-cce4caa4\result.json,,,,,,,
+dev_run,T1_ORCH,fixed_sequential,S01,1,0,1038,1271,0,3.643,success,0,0,2,runs\S01-fixed_sequential-1a45a581\result.json,,,,,,,
+dev_run,T1_ORCH,adaptive_dag_parallel,S01,1,0,1041,1265,0,3.588,success,0,0,2,runs\S01-adaptive_dag_parallel-e2e63e81\result.json,,,,,,,
+dev_run,T1_ORCH,hierarchical_specialist,S01,3,0,2594,3093,0,32.309,success,0,0,3,runs\S01-hierarchical_specialist-0f7a19d3\result.json,,,,,,,
+dev_run,T1_ORCH,single_react,unfamiliar_01,2,0,559,300,0,5.373,abstained,0,0,3,runs\unfamiliar_01-single_react-05c5c8cc\result.json,,,,,,,
+dev_run,T1_ORCH,fixed_sequential,unfamiliar_01,1,0,557,434,0,2.338,abstained,0,0,3,runs\unfamiliar_01-fixed_sequential-df099016\result.json,,,,,,,
+dev_run,T1_ORCH,adaptive_dag_parallel,unfamiliar_01,1,0,560,546,0,2.493,abstained,0,0,3,runs\unfamiliar_01-adaptive_dag_parallel-0405dd3c\result.json,,,,,,,
+dev_run,T1_ORCH,hierarchical_specialist,unfamiliar_01,2,0,1290,873,0,5.335,abstained,0,0,4,runs\unfamiliar_01-hierarchical_specialist-7ece811c\result.json,,,,,,,
+dev_run,T2_MEM_CTX,recent_only,R03_story_v2,0,,551,,,,,0,,,,0.5652,0,0,context_tokens_est is char/4 estimate; 0 LLM calls,,,
+dev_run,T2_MEM_CTX,full_raw,R03_story_v2,0,,976,,,,,0,,,,1.0,0,0,context_tokens_est is char/4 estimate; 0 LLM calls,,,
+dev_run,T2_MEM_CTX,structured_acl,R03_story_v2,0,,805,,,,,0,,,,0.8248,0,0,context_tokens_est is char/4 estimate; 0 LLM calls,,,
+dev_run,T2_MEM_CTX,graph_repair_experiential,R03_story_v2,0,,816,,,,,0,,,,0.8359,1,1,context_tokens_est is char/4 estimate; 0 LLM calls,,,
+dev_run,T2_LESSON_TOGGLE,lessons_OFF,transfer_pair_01,0,,8,,,,,,,,,1.0,,0,,,,
+dev_run,T2_LESSON_TOGGLE,lessons_ON,transfer_pair_01,0,,28,,,,,,,,,3.3529,,1,,,,
+dev_run,T2_MODELS,model_cfg_20b(openai/gpt-oss-20b),C04,1,,998,379,0,1.7389,,,,,runs\dev_t2_model_cfg_20b_C04\result.json,,,,,,,
+dev_run,T2_MODELS,model_cfg_20b(openai/gpt-oss-20b),C05,1,,544,190,0,2.0765,,,,,runs\dev_t2_model_cfg_20b_C05\result.json,,,,,,,
+dev_run,T2_MODELS,model_cfg_120b(openai/gpt-oss-120b),C04,1,,998,440,0,2.2331,,,,,runs\dev_t2_model_cfg_120b_C04\result.json,,,,,,,
+dev_run,T2_MODELS,model_cfg_120b(openai/gpt-oss-120b),C05,1,,544,283,0,2.0464,,,,,runs\dev_t2_model_cfg_120b_C05\result.json,,,,,,,
+dev_run,ABLATION_QUAL_COMP,qual_preserving,Kalathia_R01,0,,,,,,,,,,,0.1242,,,"retained=['unless', 'coercion', 'duress', 'full and final', 'discharge voucher', 'without prejudice']",7,6,13
+dev_run,ABLATION_QUAL_COMP,naive_truncate,Kalathia_R01,0,,,,,,,,,,,0.1243,,,retained=[],0,13,13
+dev_run,ABLATION_QUAL_COMP,qual_preserving,Boghara_R02,0,,,,,,,,,,,0.0358,,,"retained=['subject to', 'however', 'coercion', 'undue influence', 'fraud', 'duress']",10,12,22
+dev_run,ABLATION_QUAL_COMP,naive_truncate,Boghara_R02,0,,,,,,,,,,,0.0359,,,"retained=['full and final', 'discharge voucher']",2,20,22

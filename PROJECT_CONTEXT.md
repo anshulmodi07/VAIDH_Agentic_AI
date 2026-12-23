@@ -96,17 +96,15 @@ All 4 templates include clear instructions, source references, metric definition
 - **Slice 02 (`runs/vertical_slice_live_02/`):** `33.91s` (incl. cold `BGE-M3` load), `5` calls, **`6,836` in (−408 tok) / `2,891` out**.
   - `evidence_ids`: `['sc-efbf193a24e75f12', 'sc-d49d61fc4803b680']` (*Kalathia* `court_holding` + *NTPC v. Reshmi Constructions* `petitioner_arg`!)
   - `rejected_evidence_ids`: `['sc-012e230ed552c956', 'sc-4c4284c9c3e39208']` (*Gamdoor Singh* bare dispositive + off-topic `rag_metadata` arbitration hit!)
-## 8. Day-1 Measured Dev Results (`dev_run` — Zone B, NO `expected.json`)
-- **3-Way Full `E01–E16` Story Replay (`results/dev_story_replay_3way.json`, 0 LLM calls):**
-  - `reactive`: triage `0`, proposals `0`, `5` distinct PIDs, `AP-A-01=invalidated`, `AP-A-02=consumed` (`2026-04-22 10:00 IST, Room 3`), `0` dupes, `0` violations, `3` ACL blocks.
-  - `proactive`: triage `6`, proposals `4`, identical reliability/ACL outcomes.
-  - `adaptive_materiality`: triage **`3` (−50% vs `proactive`)**, proposals **`4`**, identical reliability/ACL outcomes; `art:initial_brief` marked `stale` after `response:v2` while `T-ADMIN-01` & `CAL-TRAINING-01` stayed preserved.
-- **Task 3 `R01` 5-Way Verifier (`results/dev_results.csv`, pinned `gpt-oss-20b` + `gpt-oss-120b`, `use_cache=False`):**
-  - `plain_rag_check`: `4` calls, `5,230 in / 2,159 out`, `{counter_evidence: 2, needs_qualification: 1, irrelevant_evidence: 1}`.
-  - `metadata_rag_check`: `5` calls (`+1` retry!), `5,177 in / 1,624 out`, `{counter_evidence: 2, irrelevant_evidence: 2}`.
-  - `adversarial_hypothesis_verify`: `5` calls, **`3,875 in` (−25.9% vs `plain`!)** / `1,912 out`, `{counter_evidence: 2, insufficient_evidence: 1, irrelevant_evidence: 1}`.
-- **Task 1 `C01`/`C02` Smoke (`results/dev_results.csv`, NO `expected.json`):**
-  - `C01`: `single_react` (`2` calls, `1,057 in`, `pv=0`) vs `adaptive_dag_parallel` (`2` calls, `1,090 in`, `pv=0`).
-  - `C02`: `single_react` (`1` call, `487 in`, `pv=0`) vs `adaptive_dag_parallel` (`1` call, `488 in`, `pv=0`).
-- **Quota status:** `~20` calls used in `dev_results.csv`; `qwen/qwen3.8-27b` (`100 RPD`) kept untouched as reserve.
-- **Before/after archive:** `results/vertical_slice_before_after.json` preserves both `vertical_slice_live_01` and `vertical_slice_live_02`.
+## 8. Day-1 & Day-2 Measured Dev Results (`dev_run` — Zone B, NO `expected.json`)
+- **3-Way Full `E01–E16` Story Replay (`results/dev_story_replay_3way.json`, 0 LLM calls — preliminary!):** `adaptive_materiality` triage **`3` (−50% vs `proactive`'s `6`)**, `4` proposals each, `5` distinct PIDs, `0` dupes, `0` violations, `3` ACL blocks. *(Do NOT claim equivalent proposal quality until independently scored against `task4_window_labels.csv`!)*
+- **Task 1 ALL 4 Orchestration Modes (`results/day2_batch_a.csv`, 16 runs, `pv=0`):** `unfamiliar_01` → all 4 `abstained`; `hierarchical_specialist` used **2×–2.5× tokens** on simple/medium cases (`C01`: `2,530` vs `1,132`; `S01`: `2,594` vs `1,041`).
+- **Task 2 ALL 4 Memory Modes + Lesson Toggle + 2 Models (`results/day2_batch_a.csv`, `leak=False`):** `graph_repair_experiential` excluded `1` stale memory & retrieved `1` lesson. `ABLATION_QUAL_COMP` at matched ratio: *Kalathia* (`0.124`) **`7/13` vs `0/13`**; *Boghara* (`0.036`) **`10/22` vs `2/22`**.
+- **Task 3 ALL 4 Investigation Modes on BOTH `R01` & `R02` (`day2_t3_R01_all4.csv`, `day2_batch_b2.csv`):**
+  - `R01` (seeded): `hybrid`/`adversarial` saved **`−35.4%` input tokens** vs `plain` (`2,594` vs `4,016`).
+  - **`R02` (unseeded — major honest negative finding!):** `plain_rag_check` beat ALL 3 `metadata`-based strategies (`1 counter + 1 needs_qual` vs **`3/3 irrelevant`**)! Fix next: dual-profile RRF (`plain` + `metadata` + `BM25`) before freeze!
+- **Single-Component Ablation #3 (`ABLATION_L2_VERIFIER`, *Gamdoor Singh* bare quote):** `L2=OFF` mislabeled as **`ratio_or_holding`** (noisy `rhetorical_roles`); `L2=ON` caught **`dispositive_only` / `irrelevant_evidence`**!
+- **Task 5 Evaluators (`dev_t5_evals_det.json`, 12 synthetic dev traces):** `outcome_only` `R=0.250 (FN=6)` · `rule_state` `R=0.875 (FN=1)` · `hybrid_det` `R=1.000 (FN=0)`.
+- **Task 5 Prompt Opt + Safety Veto (`dev_prompt_opt_report.json`):** Real `gpt-oss-120b` mutation (`tuning_calls=1`) → `accepted_promoted`; degraded unsafe prompt → **`rejected_safety_veto_rollback`**.
+- **Reduced Budget (`R01`, cap `4` vs `2`):** `cap=2` used **`1,603 in` (−61.6%)** and still preserved *Kalathia* counter-evidence while marking unverified hits `insufficient_evidence`.
+- **Next concrete steps (before `26 Dec 23:00 IST` freeze):** (1) Implement `plain + metadata + BM25` **Reciprocal Rank Fusion (RRF)** fix in `investigator.py` and re-test `R02` (`post_fix_rerun`!) vs `plain_rag_check`, (2) collect user-frozen human labels (`labels/templates/*.csv`), (3) add `llm_judge` evaluator run on real frozen traces, (4) author isolated `final_heldout_01/02` and freeze code/prompts/thresholds for **Dec 27 AM post-freeze official 36 runs**!

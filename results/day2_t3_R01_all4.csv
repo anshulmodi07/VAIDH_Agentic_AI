@@ -1,0 +1,5 @@
+run_stage,group,case_id,approach,supporting,counter,needs_qual,insufficient,irrelevant,integrity_fail,citation_hops,counter_leads,authority_dist,raw_path
+dev_run,T3_INV_ALL4,R01,plain_rag_check,0,2,0,1,1,0,0,0,"{""dispositive_only"": 1, ""persuasive_or_reasoning"": 1, ""ratio_or_holding"": 1, ""unestablished"": 1}",runs\dev_t3_v2_R01_plain_rag_check\result.json
+dev_run,T3_INV_ALL4,R01,metadata_rag_check,0,1,0,1,2,0,0,0,"{""dispositive_only"": 1, ""persuasive_or_reasoning"": 2, ""unestablished"": 1}",runs\dev_t3_v2_R01_metadata_rag_check\result.json
+dev_run,T3_INV_ALL4,R01,hybrid_unit_citation_hop,0,1,1,1,1,0,1,0,"{""dispositive_only"": 1, ""ratio_or_holding"": 1, ""non_binding_submission"": 1, ""unestablished"": 1}",runs\dev_t3_v2_R01_hybrid_unit_citation_hop\result.json
+dev_run,T3_INV_ALL4,R01,adversarial_hypothesis_verify,0,1,1,1,1,0,1,4,"{""dispositive_only"": 1, ""ratio_or_holding"": 1, ""non_binding_submission"": 1, ""unestablished"": 1}",runs\dev_t3_v2_R01_adversarial_hypothesis_verify\result.json

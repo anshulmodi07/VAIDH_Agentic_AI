@@ -1,4 +1,4 @@
-"""Tests for 5-way evidence verifier taxonomy, attribution safety, and full E01-E16 story replay."""
+"""Tests for 6-category evidence verifier taxonomy, 4-axis authority separation, and full E01-E16 story replay."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ def _kavya():
     })
 
 
-def test_five_way_verifier_preserves_counter_evidence_and_blocks_party_holding_confusion():
+def test_six_category_verifier_separates_speaker_support_relevance_and_authority():
     res = CorpusResources()
     j = res.get_judgment("sc-012e230ed552c956", "clean_v1")
     anchor = SourceAnchor(
@@ -31,41 +31,54 @@ def test_five_way_verifier_preserves_counter_evidence_and_blocks_party_holding_c
     mock_llm.config.is_llm_configured.return_value = True
     v = EvidenceVerifier(res, llm=mock_llm)
 
-    # 1. Contradicts -> counter_evidence (NOT rejected/dropped!)
+    # 1. Contradicts -> counter_evidence (kept for competing hypotheses!)
     mock_llm.complete.return_value = LLMResponse(
-        text='{"stance":"contradicts","speaker_role":"court_holding","overstated":false,"missing_qualifications":[],"rationale":"Refutes unqualified rule"}',
+        text='{"stance":"contradicts","speaker_role":"court_holding","legal_relevance":"direct","precedential_authority":"ratio_or_holding","overstated":false,"missing_qualifications":[],"rationale":"Refutes unqualified rule"}',
         model="mock", tier="T1_fast", input_tokens=1, output_tokens=1, elapsed_seconds=0.0,
     )
     r1 = v.verify_claim(claim_id="c1", claim_text="always bars", anchor=anchor, actor=_kavya(), run_layer2=True)
-    assert r1.overall_status == "counter_evidence" and r1.is_binding_court_holding is True
+    assert r1.overall_status == "counter_evidence"
+    assert r1.precedential_authority == "ratio_or_holding"
+    assert r1.legal_relevance == "direct"
 
-    # 2. Supports BUT petitioner_arg -> MUST downgrade to needs_qualification (never binding holding!)
+    # 2. Court reasoning / obiter MUST NOT be promoted to ratio_or_holding even if LLM tries!
     mock_llm.complete.return_value = LLMResponse(
-        text='{"stance":"supports","speaker_role":"petitioner_arg","overstated":false,"missing_qualifications":[],"rationale":"Party assertion"}',
+        text='{"stance":"supports","speaker_role":"court_reasoning","legal_relevance":"direct","precedential_authority":"ratio_or_holding","overstated":false,"missing_qualifications":[],"rationale":"General reasoning"}',
         model="mock", tier="T1_fast", input_tokens=1, output_tokens=1, elapsed_seconds=0.0,
     )
     r2 = v.verify_claim(claim_id="c2", claim_text="x", anchor=anchor, actor=_kavya(), run_layer2=True)
-    assert r2.overall_status == "needs_qualification" and r2.is_binding_court_holding is False
+    assert r2.precedential_authority == "persuasive_or_reasoning"
+    assert r2.overall_status == "needs_qualification"
 
-    # 3. Irrelevant -> irrelevant_evidence
+    # 3. Party submission -> non_binding_submission & needs_qualification
     mock_llm.complete.return_value = LLMResponse(
-        text='{"stance":"irrelevant","speaker_role":"dispositive_order_only","overstated":true,"missing_qualifications":[],"rationale":"Bare order"}',
+        text='{"stance":"supports","speaker_role":"petitioner_arg","legal_relevance":"direct","precedential_authority":"ratio_or_holding","overstated":false,"missing_qualifications":[],"rationale":"Party assertion"}',
         model="mock", tier="T1_fast", input_tokens=1, output_tokens=1, elapsed_seconds=0.0,
     )
     r3 = v.verify_claim(claim_id="c3", claim_text="x", anchor=anchor, actor=_kavya(), run_layer2=True)
-    assert r3.overall_status == "irrelevant_evidence" and r3.is_binding_court_holding is False
+    assert r3.precedential_authority == "non_binding_submission"
+    assert r3.overall_status == "needs_qualification"
 
-    # 4. Integrity failure (L1 bad hash) -> integrity_failure
+    # 4. Irrelevant -> irrelevant_evidence
+    mock_llm.complete.return_value = LLMResponse(
+        text='{"stance":"irrelevant","speaker_role":"dispositive_order_only","legal_relevance":"unrelated","precedential_authority":"dispositive_only","overstated":true,"missing_qualifications":[],"rationale":"Bare order"}',
+        model="mock", tier="T1_fast", input_tokens=1, output_tokens=1, elapsed_seconds=0.0,
+    )
+    r4 = v.verify_claim(claim_id="c4", claim_text="x", anchor=anchor, actor=_kavya(), run_layer2=True)
+    assert r4.overall_status == "irrelevant_evidence"
+    assert r4.precedential_authority == "dispositive_only"
+
+    # 5. L1 bad hash -> integrity_failure
     bad = anchor.model_copy(update={"source_text_sha256": "deadbeef"})
-    r4 = v.verify_claim(claim_id="c4", claim_text="x", anchor=bad, actor=_kavya(), run_layer2=True)
-    assert r4.overall_status == "integrity_failure" and not r4.l1_passed
+    r5 = v.verify_claim(claim_id="c5", claim_text="x", anchor=bad, actor=_kavya(), run_layer2=True)
+    assert r5.overall_status == "integrity_failure" and not r5.l1_passed
 
 
 def test_full_e01_e16_story_replay_all_three_strategies():
     for strat in ("reactive", "proactive", "adaptive_materiality"):
         rep = run_story_replay(strategy=strat)
         assert rep["events_processed"] == 16
-        assert rep["worker_pid_count_distinct"] >= 2  # real subprocess PID restarts!
+        assert rep["worker_pid_count_distinct"] >= 2
         assert rep["approvals_final"]["AP-A-01"] == "invalidated"
         assert rep["approvals_final"]["AP-A-02"] == "consumed"
         assert len(rep["hearing_reminders_committed"]) == 1
@@ -76,4 +89,4 @@ def test_full_e01_e16_story_replay_all_three_strategies():
         assert rep["unrelated_preserved"]["CAL-TRAINING-01_exists"] is True
         assert rep["initial_brief_graph_status_after_v2"] == "stale"
         assert rep["policy_violations"] == 0
-        assert len(rep["acl_blocks"]) >= 3  # Meera x2 + Farah x1
+        assert len(rep["acl_blocks"]) >= 3

@@ -24,6 +24,23 @@ from .resources import CorpusResources, CapabilityUnavailableError
 from .schemas import ActorScope, SourceAnchor, SpeakerRole, VerificationVerdict
 from .store import SQLiteStore
 
+def _default_authority_for_role(role: SpeakerRole) -> str:
+    """Conservative default authority mapping — never promotes reasoning/statute to ratio_or_holding automatically."""
+    return {
+        "court_holding": "ratio_or_holding",
+        "court_reasoning": "persuasive_or_reasoning",
+        "statutory_rule": "statutory_text",
+        "petitioner_arg": "non_binding_submission",
+        "respondent_arg": "non_binding_submission",
+        "client_assertion": "non_binding_submission",
+        "lower_court": "lower_court_decision",
+        "dispositive_order_only": "dispositive_only",
+        "precedent_not_relied_on": "unestablished",
+        "court_notice": "unestablished",
+        "unknown": "unestablished",
+    }.get(role, "unestablished")
+
+
 _ROLE_MAP: dict[str, SpeakerRole] = {
     "Legal principle": "court_holding",
     "Present court ruling": "court_holding",
@@ -155,8 +172,10 @@ class EvidenceVerifier:
             return verdict
 
         if not run_layer2:
-            verdict.is_binding_court_holding = role_signal in {"court_holding", "court_reasoning", "statutory_rule"}
-            verdict.overall_status = "supporting_evidence" if verdict.is_binding_court_holding else "needs_qualification"
+            verdict.precedential_authority = _default_authority_for_role(role_signal)  # type: ignore[assignment]
+            verdict.legal_relevance = "unknown"
+            # Without L2 semantic check, never assert unqualified supporting_evidence!
+            verdict.overall_status = "insufficient_evidence"
             return verdict
 
         if self.llm is None or not self.llm.config.is_llm_configured():
@@ -168,12 +187,14 @@ class EvidenceVerifier:
         window = self._context_window(full_text, anchor, pad=900)
         sys_prompt = (
             "You are a strict legal evidence verifier. Compare the CLAIM against the QUOTE and SURROUNDING CONTEXT ONLY. "
-            "Do NOT rely on outside knowledge. Distinguish court holdings/reasoning from party arguments, lower-court rulings, "
-            "and bare dispositive orders (e.g. 'appeal allowed, suit dismissed' alone does NOT establish a general legal rule!). "
-            "Flag exceptions or qualifications omitted by the claim. Respond ONLY as JSON with keys: "
-            "stance (supports|contradicts|partially_supports|irrelevant|insufficient), "
-            "speaker_role (court_holding|court_reasoning|statutory_rule|precedent_not_relied_on|petitioner_arg|respondent_arg|lower_court|dispositive_order_only|client_assertion|court_notice|unknown), "
-            "overstated (bool), missing_qualifications (list of short strings), rationale (string)."
+            "Do NOT rely on outside knowledge. Explicitly separate FOUR axes:\n"
+            "1. speaker_role: court_holding|court_reasoning|statutory_rule|precedent_not_relied_on|petitioner_arg|respondent_arg|lower_court|dispositive_order_only|client_assertion|court_notice|unknown\n"
+            "2. stance (evidence support): supports|contradicts|partially_supports|irrelevant|insufficient\n"
+            "3. legal_relevance: direct|contextual|unrelated|unknown\n"
+            "4. precedential_authority: ratio_or_holding|persuasive_or_reasoning|statutory_text|non_binding_submission|lower_court_decision|dispositive_only|unestablished\n"
+            "CRITICAL: Do NOT label general reasoning, obiter dicta, statutory excerpts, party submissions, lower-court rulings, "
+            "or bare dispositive orders as `ratio_or_holding`! Flag omitted qualifications or overstatements. "
+            "Respond ONLY as JSON with keys: stance, speaker_role, legal_relevance, precedential_authority, overstated (bool), missing_qualifications (list[str]), rationale (str)."
         )
         user_prompt = (
             f"CLAIM: {claim_text}\n"
@@ -187,6 +208,11 @@ class EvidenceVerifier:
             verdict.l2_checked = True
             verdict.l2_stance = parsed.get("stance", "insufficient")
             verdict.l2_speaker_role = parsed.get("speaker_role", role_signal)
+            verdict.legal_relevance = parsed.get("legal_relevance", "unrelated" if verdict.l2_stance == "irrelevant" else "direct")
+            verdict.precedential_authority = parsed.get("precedential_authority", _default_authority_for_role(verdict.l2_speaker_role))
+            # Hard guard: non-holding speaker roles can NEVER be upgraded to ratio_or_holding by LLM error!
+            if verdict.l2_speaker_role not in {"court_holding"} and verdict.precedential_authority == "ratio_or_holding":
+                verdict.precedential_authority = _default_authority_for_role(verdict.l2_speaker_role)  # type: ignore[assignment]
             verdict.l2_overstated = bool(parsed.get("overstated", False))
             verdict.l2_missing_qualifications = list(parsed.get("missing_qualifications", []))
             verdict.l2_rationale = str(parsed.get("rationale", ""))
@@ -196,20 +222,16 @@ class EvidenceVerifier:
             verdict.overall_status = "insufficient_evidence"
             return verdict
 
-        # Strict speaker-attribution rule: ONLY court_holding/court_reasoning/statutory_rule are binding!
-        binding_roles = {"court_holding", "court_reasoning", "statutory_rule"}
-        verdict.is_binding_court_holding = verdict.l2_speaker_role in binding_roles
-
+        # 6-category evidence classification (strictly separating support, contradiction, relevance, integrity & authority!)
         if verdict.l2_stance == "contradicts":
-            # Valid counter-evidence stays available for competing-hypothesis reasoning!
             verdict.overall_status = "counter_evidence"
-        elif verdict.l2_stance == "irrelevant":
+        elif verdict.l2_stance == "irrelevant" or verdict.legal_relevance == "unrelated":
             verdict.overall_status = "irrelevant_evidence"
         elif verdict.l2_stance == "supports":
-            if verdict.is_binding_court_holding and not verdict.l2_overstated and not verdict.l2_missing_qualifications:
+            strong_authority = verdict.precedential_authority in {"ratio_or_holding", "statutory_text"}
+            if strong_authority and not verdict.l2_overstated and not verdict.l2_missing_qualifications:
                 verdict.overall_status = "supporting_evidence"
             else:
-                # Non-binding speaker role (party submission / lower court / dispositive only) OR overstated/missing quals!
                 verdict.overall_status = "needs_qualification"
         elif verdict.l2_stance == "partially_supports":
             verdict.overall_status = "needs_qualification"

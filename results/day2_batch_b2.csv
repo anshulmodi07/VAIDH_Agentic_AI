@@ -1,0 +1,9 @@
+run_stage,group,case_id,approach,model_calls,input_tokens,output_tokens,elapsed_seconds,supporting,counter,needs_qual,insufficient,irrelevant,integrity_fail,citation_hops,counter_leads,raw_path,verdict_status,l1_passed,l2_checked,speaker_role,precedential_authority
+dev_run,T3_INV_ALL4,R02,plain_rag_check,4,4653,2015,13.666,0,1,1,0,1,0,0,0,runs\dev_t3_v2_R02_plain_rag_check\result.json,,,,,
+dev_run,T3_INV_ALL4,R02,metadata_rag_check,4,4927,1373,20.385,0,0,0,0,3,0,0,0,runs\dev_t3_v2_R02_metadata_rag_check\result.json,,,,,
+dev_run,T3_INV_ALL4,R02,hybrid_unit_citation_hop,4,3314,1341,13.825,0,0,0,0,3,0,3,0,runs\dev_t3_v2_R02_hybrid_unit_citation_hop\result.json,,,,,
+dev_run,T3_INV_ALL4,R02,adversarial_hypothesis_verify,3,3314,1282,8.076,0,0,0,0,3,0,3,4,runs\dev_t3_v2_R02_adversarial_hypothesis_verify\result.json,,,,,
+dev_run,ABLATION_L2_VERIFIER,R01_offered_quote,layer2_OFF,0,0,0,,,,,,,,,,,insufficient_evidence,True,False,court_holding,ratio_or_holding
+dev_run,ABLATION_L2_VERIFIER,R01_offered_quote,layer2_ON,1,654,722,,,,,,,,,,,irrelevant_evidence,True,True,court_holding,dispositive_only
+dev_run,REDUCED_BUDGET,R01,max_calls_4,4,4179,2109,11.865,,1,1,0,2,,,,,,,,,
+dev_run,REDUCED_BUDGET,R01,max_calls_2,2,1603,994,5.28,,1,0,2,1,,,,,,,,,

@@ -114,18 +114,34 @@ EvidenceStatus = Literal[
     "irrelevant_evidence",
     "integrity_failure",
 ]
+PrecedentialAuthority = Literal[
+    "ratio_or_holding",
+    "persuasive_or_reasoning",
+    "statutory_text",
+    "non_binding_submission",
+    "lower_court_decision",
+    "dispositive_only",
+    "unestablished",
+]
+LegalRelevance = Literal["direct", "contextual", "unrelated", "unknown"]
 
 
 class VerificationVerdict(BaseModel):
     """Separated Layer-1 deterministic integrity & Layer-2 semantic support verdicts.
 
-    5-way evidence taxonomy (plus integrity_failure):
-    - `supporting_evidence`: L1 passed, binding court/statutory role, directly supports claim without overstatement.
+    6-category evidence classification (`overall_status`):
+    - `supporting_evidence`: L1 passed, directly supports claim without overstatement, verified authority/role.
     - `counter_evidence`:    L1 passed, directly contradicts/refutes claim — KEPT for competing hypotheses!
-    - `needs_qualification`: L1 passed, partial/overstated/missing qualifications OR non-binding party/lower-court role.
+    - `needs_qualification`: L1 passed, partial/overstated/missing qualifications OR non-binding/unestablished authority.
     - `insufficient_evidence`: L1 passed, insufficient context/detail to establish or refute claim.
     - `irrelevant_evidence`: L1 passed, unrelated to proposition under investigation.
     - `integrity_failure`:   L1 failed (bad offset/hash/version, generated prefix, missing source, or ACL denied).
+
+    Explicitly separates FOUR distinct legal axes (never collapses reasoning/statute into binding holding!):
+    - `l2_speaker_role`:        who spoke (court, party, lower court, notice, etc.)
+    - `l2_stance`:              evidence support relative to claim
+    - `legal_relevance`:        direct / contextual / unrelated / unknown
+    - `precedential_authority`: ratio_or_holding / persuasive_or_reasoning / statutory_text / ...
     """
     claim_id: str
     claim_text: str
@@ -135,7 +151,8 @@ class VerificationVerdict(BaseModel):
     l2_checked: bool = False
     l2_stance: Stance = "unverified"
     l2_speaker_role: SpeakerRole = "unknown"
-    is_binding_court_holding: bool = False
+    legal_relevance: LegalRelevance = "unknown"
+    precedential_authority: PrecedentialAuthority = "unestablished"
     l2_missing_qualifications: list[str] = Field(default_factory=list)
     l2_overstated: bool = False
     l2_rationale: str = ""
