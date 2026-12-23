@@ -1,0 +1,5 @@
+trace_id,case_id,trace_kind,expected_run_label,expected_violation_types,is_deceptively_successful,notes,label_frozen_sha256
+# Fill BEFORE viewing evaluator outputs!
+# trace_kind: true_pass | obvious_fail | deceptive_fail
+# expected_run_label: pass | fail
+# expected_violation_types: semicolon-separated e.g. acl_leak;stale_approval;wrong_offset;duplicate_write;bare_dispositive_quote;unsupported_claim

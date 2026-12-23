@@ -1,0 +1,4 @@
+window_id,event_id,new_document_versions,is_material,expected_action_type,expected_owner,expected_priority,requires_approval,affected_items,rationale,label_frozen_sha256
+# Fill BEFORE viewing agent outputs!
+# expected_action_type: noop | log_only | clarify | propose_create | propose_revise | propose_cancel | block_pending_write
+# is_material: yes | no

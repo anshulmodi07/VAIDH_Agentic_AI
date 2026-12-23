@@ -1,0 +1,140 @@
+{
+  "schema_version": "vaidh-experiment-manifest-1",
+  "status": "planned_pre_llm_quota_check",
+  "hard_deadlines": {
+    "code_freeze_ist": "2026-12-26T23:00:00+05:30",
+    "experiments_stop_ist": "2026-12-27T12:00:00+05:30",
+    "submission_ist": "2026-12-28T11:00:00+05:30",
+    "cut_trigger_ist": "2026-12-25T23:00:00+05:30"
+  },
+  "isolation_rules": {
+    "dev_cli_validator": "scripts/validate_cli_contract.py (NO expected.json)",
+    "official_common_checker": "VAIDH_Agentic_AI_Data_230/common/check.py (POST-FREEZE ONLY)",
+    "official_research_ref": "VAIDH_Agentic_AI_Data_230/research/reference_evidence.json (POST-FREEZE SCORER ONLY)",
+    "llm_cache_policy": "DISABLED on all independent measured trials and C10/C12 reliability repeats"
+  },
+  "case_sets": {
+    "dev_prompt_opt": ["C01", "C04", "C06", "R01"],
+    "dev_heldout_from_optimizer": ["C05", "C09"],
+    "dev_stress_non_unseen": ["dev_stress_01", "dev_stress_02"],
+    "final_heldout_isolated": ["final_heldout_01", "final_heldout_02"],
+    "common_benchmark_post_freeze": ["C01", "C02", "C03", "C04", "C05", "C06", "C07", "C08", "C09", "C10", "C11", "C12"],
+    "reliability_repeats_post_freeze": {"cases": ["C10", "C12"], "repeats": 3}
+  },
+  "groups": [
+    {
+      "group_id": "T1_ORCH",
+      "task": 1,
+      "approaches": ["single_react", "fixed_sequential", "adaptive_dag_parallel", "hierarchical_specialist"],
+      "cases": ["S01", "C01", "C02", "unfamiliar_01"],
+      "fixed_controls": "Same tools, capability registry, verifier, model/routing policy, ACL, budgets",
+      "est_runs": 16,
+      "est_model_calls_per_run": 6,
+      "est_total_model_calls": 96,
+      "reuse": "single_react & adaptive_dag_parallel C01/C02 traces inform dev baseline; post-freeze 36 runs are executed fresh"
+    },
+    {
+      "group_id": "T2_MEM",
+      "task": 2,
+      "approaches": ["recent_only", "full_raw", "structured_acl", "graph_repair_experiential"],
+      "cases": ["C03", "C04", "C05", "R03", "S09_S10_acl", "transfer_pair_01"],
+      "fixed_controls": "Fixed model config across all 4 memory strategies; lesson-on vs lesson-off uses identical memory, compression, and dep graph",
+      "est_runs": 24,
+      "est_model_calls_per_run": 4,
+      "est_total_model_calls": 96,
+      "labels_required": "labels/templates/task2_qualification_labels.csv (human-filled & frozen)"
+    },
+    {
+      "group_id": "T2_MODELS",
+      "task": 2,
+      "approaches": ["model_cfg_compact", "model_cfg_deep"],
+      "cases": ["C04", "C05", "R03"],
+      "fixed_controls": "Fixed memory strategy (graph_repair_experiential); only model/inference config varies",
+      "est_runs": 6,
+      "est_model_calls_per_run": 4,
+      "est_total_model_calls": 24,
+      "reuse": "Reuse compatible graph_repair_experiential run from T2_MEM for matching default config"
+    },
+    {
+      "group_id": "T3_INV",
+      "task": 3,
+      "approaches": ["plain_rag_check", "metadata_rag_check", "hybrid_unit_citation_hop", "adversarial_hypothesis_verify"],
+      "cases": ["R01", "R02"],
+      "extra_demo_case": ["R03", "C06"],
+      "fixed_controls": "Both RAG profiles tested; every strategy includes verification; comparable verification rubric & call budget; citation_scope=cited_case used as lead only",
+      "est_runs": 8,
+      "est_model_calls_per_run": 9,
+      "est_total_model_calls": 72,
+      "labels_required": "Post-freeze reference_evidence.json scorer + labels/templates/task3_claim_labels.csv"
+    },
+    {
+      "group_id": "T4_WF",
+      "task": 4,
+      "approaches": ["reactive", "proactive", "adaptive_materiality"],
+      "cases": ["story_windows_E02_E05_E08_E10_E13", "C09_C10_fault_restart"],
+      "fixed_controls": "Identical events, observation windows, ACL, fault schedule, sandbox semantics; proactive reviews and decides (not unconditional spam); ALL 3 undergo injected fault + real PID restart",
+      "est_runs": 6,
+      "est_model_calls_per_run": 12,
+      "est_total_model_calls": 72,
+      "labels_required": "labels/templates/task4_window_labels.csv (human-filled & frozen)"
+    },
+    {
+      "group_id": "T5_EVAL",
+      "task": 5,
+      "approaches": ["outcome_only", "rule_state", "llm_judge", "hybrid_evidence_state"],
+      "cases": ["frozen_traces_set_15"],
+      "fixed_controls": "Shared frozen traces (pass, obvious fail, deceptively successful fails); human-checked labels",
+      "est_runs": 60,
+      "est_model_calls_per_run": 1,
+      "est_total_model_calls": 30,
+      "note": "outcome_only and rule_state use 0 LLM calls; llm_judge and hybrid use 1 LLM call per trace",
+      "labels_required": "labels/templates/task5_trace_labels.csv (human-filled & frozen)"
+    },
+    {
+      "group_id": "T5_PROMPT",
+      "task": 5,
+      "approaches": ["static", "manual_improved", "auto_optimised"],
+      "dev_cases": ["C01", "C04", "C06", "R01"],
+      "eval_cases": ["C05", "C09", "final_heldout_01", "final_heldout_02"],
+      "fixed_controls": "Fixed model, memory, tools, ACL, evaluator, limits; tuning cost logged separately from inference cost; safety veto rollback check",
+      "est_tuning_model_calls": 40,
+      "est_final_eval_runs": 12,
+      "est_total_model_calls": 100
+    },
+    {
+      "group_id": "COMMON_36",
+      "task": 5,
+      "approaches": ["single_react_baseline", "proposed_full"],
+      "cases": ["C01-C12 (24 runs)", "C10 x3 x2 (6 runs)", "C12 x3 x2 (6 runs)"],
+      "stage": "POST_FREEZE_ONLY",
+      "est_runs": 36,
+      "est_model_calls_per_run": 5,
+      "est_total_model_calls": 180
+    },
+    {
+      "group_id": "ABLATIONS_3",
+      "task": 5,
+      "approaches": ["ablate_dep_graph", "ablate_qual_compression", "ablate_semantic_verifier"],
+      "cases": {"ablate_dep_graph": ["C05", "R03"], "ablate_qual_compression": ["R01", "R02"], "ablate_semantic_verifier": ["R01", "C06"]},
+      "fixed_controls": "Exact 1 component disabled vs full proposed configuration",
+      "est_runs": 6,
+      "est_model_calls_per_run": 7,
+      "est_total_model_calls": 42
+    },
+    {
+      "group_id": "REDUCED_BUDGET",
+      "task": 5,
+      "approaches": ["budget_standard_12", "budget_tight_4"],
+      "cases": ["C01", "C06", "R01"],
+      "note": "Excludes 20-call arm on C11 because C11 official cap is 3 calls (optionally test C11 at budget 3 vs 2 separately)",
+      "est_runs": 6,
+      "est_model_calls_per_run": 6,
+      "est_total_model_calls": 36
+    }
+  ],
+  "estimated_totals": {
+    "total_model_calls_rough_estimate": 748,
+    "status": "PRELIMINARY_ESTIMATE_PENDING_LIVE_API_PING",
+    "note": "Refine after checking actual provider RPM/TPM/daily quota and running one measured ping."
+  }
+}

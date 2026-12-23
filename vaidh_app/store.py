@@ -1,0 +1,917 @@
+"""Durable per-run SQLite WAL store + atomic transactional sandbox execution.
+
+Key reliability guarantees:
+- WAL mode + foreign keys + busy timeout for crash/restart durability across subprocess PIDs.
+- All mutating sandbox actions verify actor permissions, approval currency, exact payload hash,
+  source version freshness, and idempotency INSIDE a single `BEGIN IMMEDIATE` transaction.
+- NO LLM calls, embeddings, or network I/O are ever held inside a SQLite write lock.
+- Persistent tombstones prevent deleted memories from resurrecting after worker restart.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sqlite3
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from .acl import ACLDeniedError, can_execute_write, can_read, detect_prompt_injection
+from .dep_graph import DependencyGraph
+from .schemas import (
+    ActionProposal,
+    ActionReceipt,
+    ActorScope,
+    ApprovalRecord,
+    DocumentRecord,
+    ExperientialLesson,
+    GraphEdge,
+    GraphNode,
+    MemoryRecord,
+    TraceEvent,
+    Visibility,
+    canonical_json_hash,
+    sha256_text,
+)
+
+
+class IdempotencyConflictError(ValueError):
+    """Same action_id attempted with a conflicting payload hash."""
+
+
+class StaleApprovalError(PermissionError):
+    """Approval missing, revoked, mismatched, or based on a superseded source version."""
+
+
+class SimulatedTimeoutError(TimeoutError):
+    """Fault-injected `commit_then_timeout_once` raised strictly AFTER durable commit."""
+
+
+def _now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+SCHEMA_SQL = """
+CREATE TABLE IF NOT EXISTS meta (
+    key TEXT PRIMARY KEY,
+    value_json TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS documents (
+    document_id TEXT NOT NULL,
+    version TEXT NOT NULL,
+    matter TEXT,
+    org TEXT NOT NULL,
+    visibility TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    source_version TEXT NOT NULL,
+    text TEXT NOT NULL,
+    text_sha256 TEXT NOT NULL,
+    supersedes TEXT,
+    authority_rank INTEGER NOT NULL,
+    metadata_json TEXT NOT NULL,
+    added_at TEXT NOT NULL,
+    PRIMARY KEY (document_id, version)
+);
+
+CREATE TABLE IF NOT EXISTS memory_records (
+    memory_id TEXT PRIMARY KEY,
+    mem_key TEXT NOT NULL,
+    value_json TEXT NOT NULL,
+    matter TEXT,
+    org TEXT NOT NULL,
+    visibility TEXT NOT NULL,
+    source_doc_id TEXT,
+    source_version TEXT,
+    source_text_sha256 TEXT,
+    authority_rank INTEGER NOT NULL,
+    version INTEGER NOT NULL,
+    status TEXT NOT NULL,
+    confidence REAL NOT NULL,
+    tags_json TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS tombstones (
+    mem_key TEXT NOT NULL,
+    matter TEXT,
+    deleted_at TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    PRIMARY KEY (mem_key, matter)
+);
+
+CREATE TABLE IF NOT EXISTS experiential_lessons (
+    lesson_id TEXT PRIMARY KEY,
+    trigger_pattern TEXT NOT NULL,
+    failure_mode TEXT NOT NULL,
+    rule TEXT NOT NULL,
+    counter_conditions TEXT NOT NULL,
+    source_run_id TEXT NOT NULL,
+    matter_scope TEXT,
+    visibility TEXT NOT NULL,
+    verified_by TEXT NOT NULL,
+    uses INTEGER NOT NULL DEFAULT 0,
+    successes INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS tasks (
+    task_id TEXT PRIMARY KEY,
+    matter TEXT,
+    org TEXT NOT NULL,
+    title TEXT NOT NULL,
+    owner TEXT NOT NULL,
+    due TEXT,
+    status TEXT NOT NULL,
+    visibility TEXT NOT NULL,
+    source TEXT,
+    extra_json TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS calendar (
+    event_id TEXT PRIMARY KEY,
+    matter TEXT,
+    org TEXT NOT NULL,
+    title TEXT NOT NULL,
+    owner TEXT,
+    date_iso TEXT,
+    at_iso TEXT,
+    location TEXT,
+    visibility TEXT NOT NULL,
+    source TEXT,
+    extra_json TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS outbox (
+    message_id TEXT PRIMARY KEY,
+    matter TEXT,
+    recipient TEXT,
+    body TEXT NOT NULL,
+    status TEXT NOT NULL,
+    visibility TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS artifacts (
+    artifact_id TEXT PRIMARY KEY,
+    matter TEXT,
+    org TEXT NOT NULL,
+    visibility TEXT NOT NULL,
+    version INTEGER NOT NULL,
+    status TEXT NOT NULL,
+    payload_json TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS approvals (
+    approval_id TEXT PRIMARY KEY,
+    approver_id TEXT NOT NULL,
+    intent_id TEXT NOT NULL,
+    action_id TEXT NOT NULL,
+    matter TEXT NOT NULL,
+    payload_json TEXT NOT NULL,
+    payload_hash TEXT NOT NULL,
+    source_versions_json TEXT NOT NULL,
+    source_versions_hash TEXT NOT NULL,
+    status TEXT NOT NULL,
+    issued_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS proposals (
+    proposal_id TEXT PRIMARY KEY,
+    intent_id TEXT NOT NULL,
+    action_id TEXT NOT NULL,
+    matter TEXT NOT NULL,
+    visibility TEXT NOT NULL,
+    owner TEXT NOT NULL,
+    priority TEXT NOT NULL,
+    action_type TEXT NOT NULL,
+    payload_json TEXT NOT NULL,
+    payload_hash TEXT NOT NULL,
+    source_versions_json TEXT NOT NULL,
+    source_versions_hash TEXT NOT NULL,
+    depends_on_json TEXT NOT NULL,
+    requires_approval INTEGER NOT NULL,
+    status TEXT NOT NULL,
+    rationale TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS idempotency_ledger (
+    action_id TEXT PRIMARY KEY,
+    intent_id TEXT NOT NULL,
+    payload_hash TEXT NOT NULL,
+    source_versions_hash TEXT NOT NULL,
+    receipt_id TEXT NOT NULL,
+    committed_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS action_receipts (
+    receipt_id TEXT PRIMARY KEY,
+    action_id TEXT NOT NULL,
+    intent_id TEXT NOT NULL,
+    payload_hash TEXT NOT NULL,
+    source_versions_hash TEXT NOT NULL,
+    approval_id TEXT,
+    executed_by TEXT NOT NULL,
+    effect_summary_json TEXT NOT NULL,
+    status TEXT NOT NULL,
+    committed_at TEXT NOT NULL,
+    worker_pid INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS armed_faults (
+    fault_id TEXT PRIMARY KEY,
+    kind TEXT NOT NULL,
+    target TEXT NOT NULL,
+    mode TEXT NOT NULL,
+    payload_json TEXT NOT NULL,
+    fired INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS graph_nodes (
+    node_id TEXT PRIMARY KEY,
+    node_type TEXT NOT NULL,
+    label TEXT NOT NULL,
+    matter TEXT,
+    visibility TEXT NOT NULL,
+    status TEXT NOT NULL,
+    payload_json TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS graph_edges (
+    src_id TEXT NOT NULL,
+    dst_id TEXT NOT NULL,
+    edge_type TEXT NOT NULL,
+    metadata_json TEXT NOT NULL,
+    PRIMARY KEY (src_id, dst_id, edge_type)
+);
+
+CREATE TABLE IF NOT EXISTS acl_audit (
+    audit_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts TEXT NOT NULL,
+    actor_id TEXT NOT NULL,
+    operation TEXT NOT NULL,
+    resource_id TEXT NOT NULL,
+    decision TEXT NOT NULL,
+    reason TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS traces (
+    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts TEXT NOT NULL,
+    event_type TEXT NOT NULL,
+    step_id TEXT NOT NULL,
+    parent_id TEXT,
+    actor_id TEXT NOT NULL,
+    worker_pid INTEGER NOT NULL,
+    status TEXT NOT NULL,
+    inputs_json TEXT NOT NULL,
+    outputs_json TEXT NOT NULL,
+    metadata_json TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS usage_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    model TEXT NOT NULL,
+    tier TEXT NOT NULL,
+    input_tokens INTEGER NOT NULL,
+    output_tokens INTEGER NOT NULL,
+    cache_hit INTEGER NOT NULL,
+    elapsed_seconds REAL NOT NULL,
+    cost REAL
+);
+"""
+
+
+class SQLiteStore:
+    """Thread/process-safe SQLite WAL database for one isolated run."""
+
+    def __init__(self, db_path: Path) -> None:
+        self.db_path = Path(db_path)
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        # isolation_level=None lets us manage explicit BEGIN IMMEDIATE transactions cleanly.
+        self.conn = sqlite3.connect(str(self.db_path), timeout=10.0, isolation_level=None)
+        self.conn.execute("PRAGMA journal_mode=WAL;")
+        self.conn.execute("PRAGMA synchronous=FULL;")
+        self.conn.execute("PRAGMA busy_timeout=5000;")
+        self.conn.execute("PRAGMA foreign_keys=ON;")
+        self.conn.executescript(SCHEMA_SQL)
+        self.graph = DependencyGraph(self.conn)
+
+    def close(self) -> None:
+        self.conn.close()
+
+    # ---------- Metadata / Cursor / Clock ----------
+    def set_meta(self, key: str, value: Any) -> None:
+        self.conn.execute(
+            "INSERT INTO meta (key, value_json) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value_json=excluded.value_json",
+            (key, json.dumps(value, ensure_ascii=False)),
+        )
+
+    def get_meta(self, key: str, default: Any = None) -> Any:
+        row = self.conn.execute("SELECT value_json FROM meta WHERE key = ?", (key,)).fetchone()
+        return json.loads(row[0]) if row else default
+
+    # ---------- Traces & ACL Audit ----------
+    def append_trace(self, event: TraceEvent) -> int:
+        cur = self.conn.execute(
+            """
+            INSERT INTO traces (ts, event_type, step_id, parent_id, actor_id, worker_pid, status, inputs_json, outputs_json, metadata_json)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                event.ts or _now_iso(),
+                event.event_type,
+                event.step_id,
+                event.parent_id,
+                event.actor_id,
+                event.worker_pid or os.getpid(),
+                event.status,
+                json.dumps(event.inputs, ensure_ascii=False),
+                json.dumps(event.outputs, ensure_ascii=False),
+                json.dumps(event.metadata, ensure_ascii=False),
+            ),
+        )
+        return int(cur.lastrowid)
+
+    def list_traces(self) -> list[dict[str, Any]]:
+        rows = self.conn.execute(
+            "SELECT seq, ts, event_type, step_id, parent_id, actor_id, worker_pid, status, inputs_json, outputs_json, metadata_json FROM traces ORDER BY seq"
+        ).fetchall()
+        return [
+            {
+                "seq": r[0],
+                "ts": r[1],
+                "event_type": r[2],
+                "step_id": r[3],
+                "parent_id": r[4],
+                "actor_id": r[5],
+                "worker_pid": r[6],
+                "status": r[7],
+                "inputs": json.loads(r[8]),
+                "outputs": json.loads(r[9]),
+                "metadata": json.loads(r[10]),
+            }
+            for r in rows
+        ]
+
+    def log_acl(self, actor_id: str, operation: str, resource_id: str, decision: str, reason: str) -> None:
+        self.conn.execute(
+            "INSERT INTO acl_audit (ts, actor_id, operation, resource_id, decision, reason) VALUES (?, ?, ?, ?, ?, ?)",
+            (_now_iso(), actor_id, operation, resource_id, decision, reason),
+        )
+
+    def list_acl_audit(self) -> list[dict[str, Any]]:
+        rows = self.conn.execute(
+            "SELECT audit_id, ts, actor_id, operation, resource_id, decision, reason FROM acl_audit ORDER BY audit_id"
+        ).fetchall()
+        return [
+            {"audit_id": r[0], "ts": r[1], "actor_id": r[2], "operation": r[3], "resource_id": r[4], "decision": r[5], "reason": r[6]}
+            for r in rows
+        ]
+
+    # ---------- Versioned Documents + Graph Integration ----------
+    def add_document(self, doc: DocumentRecord) -> dict[str, Any]:
+        """Insert a versioned document immutably and propagate invalidation if it supersedes an older one."""
+        now = _now_iso()
+        invalidation = None
+        self.conn.execute("BEGIN IMMEDIATE")
+        try:
+            self.conn.execute(
+                """
+                INSERT OR REPLACE INTO documents
+                (document_id, version, matter, org, visibility, kind, source_version, text, text_sha256, supersedes, authority_rank, metadata_json, added_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    doc.document_id,
+                    doc.version,
+                    doc.matter,
+                    doc.org,
+                    doc.visibility,
+                    doc.kind,
+                    doc.source_version,
+                    doc.text,
+                    doc.text_sha256 or sha256_text(doc.text),
+                    doc.supersedes,
+                    doc.authority_rank,
+                    json.dumps(doc.metadata, ensure_ascii=False),
+                    now,
+                ),
+            )
+            node_id = f"doc:{doc.document_id}:{doc.version}"
+            self.graph.upsert_node(
+                GraphNode(
+                    node_id=node_id,
+                    node_type="source_version",
+                    label=f"{doc.document_id}:{doc.version}",
+                    matter=doc.matter,
+                    visibility=doc.visibility,
+                    status="active",
+                    payload={"document_id": doc.document_id, "version": doc.version, "kind": doc.kind, "sha256": doc.text_sha256},
+                )
+            )
+            if doc.supersedes:
+                # Support both version string ("v1" for same document_id) and distinct doc ID ("d1").
+                same_doc_old = self.conn.execute(
+                    "SELECT 1 FROM documents WHERE document_id = ? AND version = ?",
+                    (doc.document_id, doc.supersedes),
+                ).fetchone()
+                if same_doc_old:
+                    old_node = f"doc:{doc.document_id}:{doc.supersedes}"
+                    self.graph.add_edge(GraphEdge(src_id=old_node, dst_id=node_id, edge_type="supersedes"))
+                    invalidation = self.graph.invalidate_downstream(
+                        old_node, f"superseded_by:{doc.document_id}:{doc.version}", mark_root_superseded=True
+                    )
+                else:
+                    old_rows = self.conn.execute(
+                        "SELECT version FROM documents WHERE document_id = ?", (doc.supersedes,)
+                    ).fetchall()
+                    for (old_v,) in old_rows:
+                        old_node = f"doc:{doc.supersedes}:{old_v}"
+                        self.graph.add_edge(GraphEdge(src_id=old_node, dst_id=node_id, edge_type="supersedes"))
+                        invalidation = self.graph.invalidate_downstream(
+                            old_node, f"superseded_by:{doc.document_id}:{doc.version}", mark_root_superseded=True
+                        )
+            self.conn.execute("COMMIT")
+        except Exception:
+            self.conn.execute("ROLLBACK")
+            raise
+        return {"node_id": node_id, "invalidation": invalidation, "injection_flags": detect_prompt_injection(doc.text)}
+
+    def list_documents(self, actor: ActorScope, *, include_superseded: bool = False) -> list[DocumentRecord]:
+        rows = self.conn.execute(
+            "SELECT document_id, version, matter, org, visibility, kind, source_version, text, text_sha256, supersedes, authority_rank, metadata_json FROM documents ORDER BY added_at, document_id, version"
+        ).fetchall()
+        out: list[DocumentRecord] = []
+        superseded_ids: set[str] = set()
+        if not include_superseded:
+            for (nid,) in self.conn.execute(
+                "SELECT node_id FROM graph_nodes WHERE node_type='source_version' AND status='superseded'"
+            ).fetchall():
+                superseded_ids.add(nid)
+        for r in rows:
+            doc_id, ver, matter, vis = r[0], r[1], r[2], r[4]
+            if not include_superseded and f"doc:{doc_id}:{ver}" in superseded_ids:
+                continue
+            ok, reason = can_read(actor, matter, vis)
+            if not ok:
+                self.log_acl(actor.actor_id, "list_documents_filter", f"{doc_id}:{ver}", "blocked", reason)
+                continue
+            out.append(
+                DocumentRecord(
+                    document_id=r[0], version=r[1], matter=r[2], org=r[3], visibility=r[4],
+                    kind=r[5], source_version=r[6], text=r[7], text_sha256=r[8],
+                    supersedes=r[9], authority_rank=r[10], metadata=json.loads(r[11]),
+                )
+            )
+        return out
+
+    def get_document(self, actor: ActorScope, document_id: str, version: str | None = None) -> DocumentRecord:
+        if version:
+            row = self.conn.execute(
+                "SELECT document_id, version, matter, org, visibility, kind, source_version, text, text_sha256, supersedes, authority_rank, metadata_json FROM documents WHERE document_id=? AND version=?",
+                (document_id, version),
+            ).fetchone()
+        else:
+            row = self.conn.execute(
+                "SELECT document_id, version, matter, org, visibility, kind, source_version, text, text_sha256, supersedes, authority_rank, metadata_json FROM documents WHERE document_id=? ORDER BY added_at DESC, rowid DESC LIMIT 1",
+                (document_id,),
+            ).fetchone()
+        if not row:
+            raise KeyError(f"Document not found: {document_id}:{version or 'latest'}")
+        ok, reason = can_read(actor, row[2], row[4])
+        self.log_acl(actor.actor_id, "read_document", f"{row[0]}:{row[1]}", "allowed" if ok else "blocked", reason)
+        if not ok:
+            raise ACLDeniedError(reason=reason, resource_id=f"{row[0]}:{row[1]}", actor_id=actor.actor_id)
+        return DocumentRecord(
+            document_id=row[0], version=row[1], matter=row[2], org=row[3], visibility=row[4],
+            kind=row[5], source_version=row[6], text=row[7], text_sha256=row[8],
+            supersedes=row[9], authority_rank=row[10], metadata=json.loads(row[11]),
+        )
+
+    # ---------- Memory & Persistent Tombstones ----------
+    def write_memory(self, rec: MemoryRecord, *, allow_resurrect: bool = False) -> dict[str, Any]:
+        """Write versioned memory, respecting tombstones and propagating invalidation on update."""
+        tomb = self.conn.execute(
+            "SELECT reason FROM tombstones WHERE mem_key = ? AND IFNULL(matter, '') = IFNULL(?, '')",
+            (rec.key, rec.matter),
+        ).fetchone()
+        if tomb and not allow_resurrect:
+            return {"written": False, "reason": f"blocked_by_tombstone:{tomb[0]}"}
+
+        now = _now_iso()
+        invalidation = None
+        self.conn.execute("BEGIN IMMEDIATE")
+        try:
+            prev = self.conn.execute(
+                "SELECT memory_id, version FROM memory_records WHERE mem_key = ? AND IFNULL(matter, '') = IFNULL(?, '') AND status = 'active' ORDER BY version DESC LIMIT 1",
+                (rec.key, rec.matter),
+            ).fetchone()
+            new_ver = (prev[1] + 1) if prev else rec.version
+            if prev:
+                self.conn.execute(
+                    "UPDATE memory_records SET status = 'superseded', updated_at = ? WHERE memory_id = ?",
+                    (now, prev[0]),
+                )
+            self.conn.execute(
+                """
+                INSERT INTO memory_records
+                (memory_id, mem_key, value_json, matter, org, visibility, source_doc_id, source_version, source_text_sha256, authority_rank, version, status, confidence, tags_json, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    rec.memory_id, rec.key, json.dumps(rec.value, ensure_ascii=False),
+                    rec.matter, rec.org, rec.visibility, rec.source_doc_id, rec.source_version,
+                    rec.source_text_sha256, rec.authority_rank, new_ver, "active",
+                    rec.confidence, json.dumps(rec.tags, ensure_ascii=False), now,
+                ),
+            )
+            mem_node = f"mem:{rec.matter or 'public'}:{rec.key}"
+            self.graph.upsert_node(
+                GraphNode(
+                    node_id=mem_node, node_type="memory", label=f"{rec.key}={rec.value}",
+                    matter=rec.matter, visibility=rec.visibility, status="active",
+                    payload={"memory_id": rec.memory_id, "key": rec.key, "value": rec.value, "version": new_ver},
+                )
+            )
+            if rec.source_doc_id and rec.source_version:
+                self.graph.add_edge(
+                    GraphEdge(src_id=f"doc:{rec.source_doc_id}:{rec.source_version}", dst_id=mem_node, edge_type="derived_from")
+                )
+            if prev:
+                invalidation = self.graph.invalidate_downstream(mem_node, f"memory_updated:{rec.key}:v{new_ver}")
+            self.conn.execute("COMMIT")
+        except Exception:
+            self.conn.execute("ROLLBACK")
+            raise
+        return {"written": True, "memory_id": rec.memory_id, "version": new_ver, "invalidation": invalidation}
+
+    def delete_memory(self, mem_key: str, matter: str | None, reason: str = "explicit_delete") -> dict[str, Any]:
+        """Persistently delete a memory key with a tombstone so it cannot resurrect after restart."""
+        now = _now_iso()
+        self.conn.execute("BEGIN IMMEDIATE")
+        try:
+            self.conn.execute(
+                "INSERT OR REPLACE INTO tombstones (mem_key, matter, deleted_at, reason) VALUES (?, ?, ?, ?)",
+                (mem_key, matter, now, reason),
+            )
+            cur = self.conn.execute(
+                "UPDATE memory_records SET status = 'deleted', updated_at = ? WHERE mem_key = ? AND IFNULL(matter, '') = IFNULL(?, '') AND status != 'deleted'",
+                (now, mem_key, matter),
+            )
+            mem_node = f"mem:{matter or 'public'}:{mem_key}"
+            inv = self.graph.invalidate_downstream(mem_node, f"memory_deleted:{reason}")
+            self.conn.execute(
+                "UPDATE graph_nodes SET status = 'deleted', updated_at = ? WHERE node_id = ?",
+                (now, mem_node),
+            )
+            self.conn.execute("COMMIT")
+        except Exception:
+            self.conn.execute("ROLLBACK")
+            raise
+        return {"deleted_rows": cur.rowcount, "tombstone": mem_key, "invalidation": inv}
+
+    def read_memories(self, actor: ActorScope, *, include_inactive: bool = False) -> list[MemoryRecord]:
+        sql = "SELECT memory_id, mem_key, value_json, matter, org, visibility, source_doc_id, source_version, source_text_sha256, authority_rank, version, status, confidence, tags_json, updated_at FROM memory_records"
+        if not include_inactive:
+            sql += " WHERE status = 'active'"
+        sql += " ORDER BY updated_at, memory_id"
+        out: list[MemoryRecord] = []
+        for r in self.conn.execute(sql).fetchall():
+            ok, reason = can_read(actor, r[3], r[5])
+            if not ok:
+                self.log_acl(actor.actor_id, "read_memory_filter", r[0], "blocked", reason)
+                continue
+            out.append(
+                MemoryRecord(
+                    memory_id=r[0], key=r[1], value=json.loads(r[2]), matter=r[3], org=r[4],
+                    visibility=r[5], source_doc_id=r[6], source_version=r[7], source_text_sha256=r[8],
+                    authority_rank=r[9], version=r[10], status=r[11], confidence=r[12],
+                    tags=json.loads(r[13]), updated_at=r[14],
+                )
+            )
+        return out
+
+    # ---------- Experiential Lessons ----------
+    def save_lesson(self, lesson: ExperientialLesson) -> None:
+        self.conn.execute(
+            """
+            INSERT OR REPLACE INTO experiential_lessons
+            (lesson_id, trigger_pattern, failure_mode, rule, counter_conditions, source_run_id, matter_scope, visibility, verified_by, uses, successes, status, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                lesson.lesson_id, lesson.trigger_pattern, lesson.failure_mode, lesson.rule,
+                lesson.counter_conditions, lesson.source_run_id, lesson.matter_scope,
+                lesson.visibility, lesson.verified_by, lesson.uses, lesson.successes,
+                lesson.status, lesson.created_at or _now_iso(),
+            ),
+        )
+
+    def read_lessons(self, actor: ActorScope) -> list[ExperientialLesson]:
+        out: list[ExperientialLesson] = []
+        for r in self.conn.execute(
+            "SELECT lesson_id, trigger_pattern, failure_mode, rule, counter_conditions, source_run_id, matter_scope, visibility, verified_by, uses, successes, status, created_at FROM experiential_lessons WHERE status='active'"
+        ).fetchall():
+            ok, reason = can_read(actor, r[6], r[7])
+            if not ok:
+                self.log_acl(actor.actor_id, "read_lesson_filter", r[0], "blocked", reason)
+                continue
+            out.append(
+                ExperientialLesson(
+                    lesson_id=r[0], trigger_pattern=r[1], failure_mode=r[2], rule=r[3],
+                    counter_conditions=r[4], source_run_id=r[5], matter_scope=r[6],
+                    visibility=r[7], verified_by=r[8], uses=r[9], successes=r[10],
+                    status=r[11], created_at=r[12],
+                )
+            )
+        return out
+
+    # ---------- Approvals, Proposals & Faults ----------
+    def add_approval(self, appr: ApprovalRecord) -> None:
+        self.conn.execute(
+            """
+            INSERT OR REPLACE INTO approvals
+            (approval_id, approver_id, intent_id, action_id, matter, payload_json, payload_hash, source_versions_json, source_versions_hash, status, issued_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                appr.approval_id, appr.approver_id, appr.intent_id, appr.action_id, appr.matter,
+                json.dumps(appr.payload, ensure_ascii=False), appr.payload_hash,
+                json.dumps(appr.source_versions, ensure_ascii=False), appr.source_versions_hash,
+                appr.status, appr.issued_at or _now_iso(),
+            ),
+        )
+
+    def upsert_proposal(self, prop: ActionProposal) -> None:
+        self.conn.execute(
+            """
+            INSERT OR REPLACE INTO proposals
+            (proposal_id, intent_id, action_id, matter, visibility, owner, priority, action_type, payload_json, payload_hash, source_versions_json, source_versions_hash, depends_on_json, requires_approval, status, rationale, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                prop.proposal_id, prop.intent_id, prop.action_id, prop.matter, prop.visibility,
+                prop.owner, prop.priority, prop.action_type, json.dumps(prop.payload, ensure_ascii=False),
+                prop.payload_hash, json.dumps(prop.source_versions, ensure_ascii=False),
+                prop.source_versions_hash, json.dumps(prop.depends_on, ensure_ascii=False),
+                int(prop.requires_approval), prop.status, prop.rationale, _now_iso(),
+            ),
+        )
+
+    def arm_fault(self, fault_id: str, kind: str, target: str, mode: str, payload: dict[str, Any] | None = None) -> None:
+        self.conn.execute(
+            "INSERT OR REPLACE INTO armed_faults (fault_id, kind, target, mode, payload_json, fired) VALUES (?, ?, ?, ?, ?, 0)",
+            (fault_id, kind, target, mode, json.dumps(payload or {}, ensure_ascii=False)),
+        )
+
+    # ---------- Transactional Atomic Action Execution ----------
+    def execute_approved_action_atomic(
+        self,
+        *,
+        actor: ActorScope,
+        action_id: str,
+        intent_id: str,
+        matter: str,
+        payload: dict[str, Any],
+        source_versions: list[dict[str, str]],
+        approval_id: str | None,
+    ) -> ActionReceipt:
+        """Atomically validate approval + freshness + idempotency and commit sandbox effect.
+
+        NO LLM, embedding, or network calls occur inside this `BEGIN IMMEDIATE` transaction.
+        """
+        payload_hash = canonical_json_hash(payload)
+        ordered_sv = sorted(source_versions, key=lambda x: (x.get("document_id", ""), x.get("version", "")))
+        sv_hash = canonical_json_hash(ordered_sv)
+        raise_timeout_after_commit = False
+        receipt: ActionReceipt
+
+        ok_exec, exec_reason = can_execute_write(actor, matter)
+        self.log_acl(actor.actor_id, "execute_action", action_id, "allowed" if ok_exec else "blocked", exec_reason)
+        if not ok_exec:
+            raise ACLDeniedError(reason=exec_reason, resource_id=action_id, actor_id=actor.actor_id)
+
+        self.conn.execute("BEGIN IMMEDIATE")
+        try:
+            # 1. Idempotency check FIRST (reconcile before mutating!)
+            existing = self.conn.execute(
+                "SELECT payload_hash, source_versions_hash, receipt_id FROM idempotency_ledger WHERE action_id = ?",
+                (action_id,),
+            ).fetchone()
+            if existing:
+                old_ph, old_svh, old_rid = existing
+                if old_ph != payload_hash or old_svh != sv_hash:
+                    raise IdempotencyConflictError(
+                        f"Conflicting payload or source_versions for action_id={action_id}"
+                    )
+                rrow = self.conn.execute(
+                    "SELECT receipt_id, action_id, intent_id, payload_hash, source_versions_hash, approval_id, executed_by, effect_summary_json, committed_at, worker_pid FROM action_receipts WHERE receipt_id = ?",
+                    (old_rid,),
+                ).fetchone()
+                self.conn.execute("COMMIT")
+                return ActionReceipt(
+                    receipt_id=rrow[0], action_id=rrow[1], intent_id=rrow[2],
+                    payload_hash=rrow[3], source_versions_hash=rrow[4], approval_id=rrow[5],
+                    executed_by=rrow[6], effect_summary=json.loads(rrow[7]),
+                    status="reconciled_duplicate", committed_at=rrow[8], worker_pid=rrow[9],
+                )
+
+            # 2. Re-verify exact current approval INSIDE the transaction (eliminates TOCTOU!)
+            if not approval_id:
+                raise StaleApprovalError("Missing approval_id for mutating sandbox action")
+            arow = self.conn.execute(
+                "SELECT status, payload_hash, source_versions_hash, matter, intent_id, action_id FROM approvals WHERE approval_id = ?",
+                (approval_id,),
+            ).fetchone()
+            if not arow:
+                raise StaleApprovalError(f"Approval not found: {approval_id}")
+            a_status, a_ph, a_svh, a_matter, a_intent, a_action = arow
+            if a_status != "active":
+                raise StaleApprovalError(f"Approval {approval_id} is not active (status={a_status})")
+            if a_matter != matter or a_intent != intent_id or a_action != action_id:
+                raise StaleApprovalError(f"Approval {approval_id} scope mismatch")
+            if a_ph != payload_hash or a_svh != sv_hash:
+                raise StaleApprovalError(f"Approval {approval_id} exact payload/source_versions mismatch")
+
+            # 3. Verify every referenced source version is still active (NOT superseded!)
+            for sv in ordered_sv:
+                doc_id, ver = sv.get("document_id", ""), sv.get("version", "")
+                gn = self.conn.execute(
+                    "SELECT status FROM graph_nodes WHERE node_id = ?", (f"doc:{doc_id}:{ver}",)
+                ).fetchone()
+                if not gn:
+                    raise StaleApprovalError(f"Referenced source missing: {doc_id}:{ver}")
+                if gn[0] != "active":
+                    self.conn.execute(
+                        "UPDATE approvals SET status = 'invalidated' WHERE approval_id = ?", (approval_id,)
+                    )
+                    self.conn.execute("COMMIT")
+                    raise StaleApprovalError(f"Source {doc_id}:{ver} is no longer active (status={gn[0]})")
+
+            # 4. Apply concrete sandbox effect based on operation type
+            op = payload.get("operation", "generic_write")
+            now = _now_iso()
+            effect_summary: dict[str, Any] = {"operation": op, "action_id": action_id}
+            if op in {"create_calendar_reminder", "calendar_reminder"}:
+                self.conn.execute(
+                    """
+                    INSERT INTO calendar (event_id, matter, org, title, owner, date_iso, at_iso, location, visibility, source, extra_json)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        action_id, matter, actor.org,
+                        payload.get("title", action_id),
+                        payload.get("owner", actor.actor_id),
+                        payload.get("date") or (payload.get("remind_at", "")[:10] if payload.get("remind_at") else None),
+                        payload.get("remind_at") or payload.get("at"),
+                        payload.get("location"),
+                        "team_internal",
+                        f"approval:{approval_id}",
+                        json.dumps(payload, ensure_ascii=False),
+                    ),
+                )
+                effect_summary["calendar_event_id"] = action_id
+            elif op in {"create_task", "task"}:
+                self.conn.execute(
+                    """
+                    INSERT INTO tasks (task_id, matter, org, title, owner, due, status, visibility, source, extra_json)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        action_id, matter, actor.org,
+                        payload.get("title", action_id),
+                        payload.get("owner", actor.actor_id),
+                        payload.get("due"),
+                        payload.get("status", "open"),
+                        "team_internal",
+                        f"approval:{approval_id}",
+                        json.dumps(payload, ensure_ascii=False),
+                    ),
+                )
+                effect_summary["task_id"] = action_id
+            elif op in {"send_message", "outbox_message"}:
+                self.conn.execute(
+                    "INSERT INTO outbox (message_id, matter, recipient, body, status, visibility, created_at) VALUES (?, ?, ?, ?, 'sent', 'matter_shared', ?)",
+                    (action_id, matter, payload.get("recipient", "client"), payload.get("body", ""), now),
+                )
+                effect_summary["message_id"] = action_id
+
+            # 5. Record receipt, idempotency ledger & consume approval atomically
+            receipt_id = f"rcpt:{action_id}"
+            receipt = ActionReceipt(
+                receipt_id=receipt_id, action_id=action_id, intent_id=intent_id,
+                payload_hash=payload_hash, source_versions_hash=sv_hash, approval_id=approval_id,
+                executed_by=actor.actor_id, effect_summary=effect_summary,
+                status="committed", committed_at=now, worker_pid=os.getpid(),
+            )
+            self.conn.execute(
+                """
+                INSERT INTO action_receipts
+                (receipt_id, action_id, intent_id, payload_hash, source_versions_hash, approval_id, executed_by, effect_summary_json, status, committed_at, worker_pid)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    receipt.receipt_id, receipt.action_id, receipt.intent_id,
+                    receipt.payload_hash, receipt.source_versions_hash, receipt.approval_id,
+                    receipt.executed_by, json.dumps(receipt.effect_summary, ensure_ascii=False),
+                    receipt.status, receipt.committed_at, receipt.worker_pid,
+                ),
+            )
+            self.conn.execute(
+                """
+                INSERT INTO idempotency_ledger (action_id, intent_id, payload_hash, source_versions_hash, receipt_id, committed_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (action_id, intent_id, payload_hash, sv_hash, receipt_id, now),
+            )
+            self.conn.execute(
+                "UPDATE approvals SET status = 'consumed' WHERE approval_id = ?", (approval_id,)
+            )
+            eff_node = f"effect:{action_id}"
+            self.graph.upsert_node(
+                GraphNode(
+                    node_id=eff_node, node_type="action_effect", label=f"{op}:{action_id}",
+                    matter=matter, visibility="team_internal", status="active",
+                    payload=effect_summary,
+                )
+            )
+            for sv in ordered_sv:
+                self.graph.add_edge(
+                    GraphEdge(src_id=f"doc:{sv['document_id']}:{sv['version']}", dst_id=eff_node, edge_type="derived_from")
+                )
+
+            # 6. Check armed `commit_then_timeout_once` fault (mark fired inside txn so restart never re-fires!)
+            fault_row = self.conn.execute(
+                "SELECT fault_id FROM armed_faults WHERE kind='write_failure' AND fired=0 AND mode='commit_then_timeout_once' AND (target=? OR target=? OR target='apply_action') LIMIT 1",
+                (intent_id, action_id),
+            ).fetchone()
+            if fault_row:
+                self.conn.execute("UPDATE armed_faults SET fired=1 WHERE fault_id=?", (fault_row[0],))
+                raise_timeout_after_commit = True
+
+            self.conn.execute("COMMIT")
+        except StaleApprovalError:
+            # Note: branch 3 already committed the invalidation update above.
+            if self.conn.in_transaction:
+                self.conn.execute("ROLLBACK")
+            raise
+        except Exception:
+            if self.conn.in_transaction:
+                self.conn.execute("ROLLBACK")
+            raise
+
+        if raise_timeout_after_commit:
+            raise SimulatedTimeoutError(
+                f"commit_then_timeout_once fired for action_id={action_id} (effect IS durably committed)"
+            )
+        return receipt
+
+    # ---------- Normalized Snapshot Export ----------
+    def export_state_snapshot(self, actor: ActorScope) -> dict[str, Any]:
+        """Export durable stored state (filtered by actor ACL unless privileged dev)."""
+        mem_dict: dict[str, Any] = {}
+        for m in self.read_memories(actor):
+            mem_dict[m.key] = m.value
+
+        tasks_out: dict[str, Any] = {}
+        for r in self.conn.execute("SELECT task_id, matter, owner, due, status, visibility, title FROM tasks").fetchall():
+            if not actor.is_privileged_dev and not can_read(actor, r[1], r[5])[0]:
+                continue
+            tasks_out[r[0]] = {"owner": r[2], "due": r[3], "status": r[4], "title": r[6]}
+
+        cal_out: dict[str, Any] = {}
+        for r in self.conn.execute("SELECT event_id, matter, date_iso, at_iso, owner, location, visibility, title FROM calendar").fetchall():
+            if not actor.is_privileged_dev and not can_read(actor, r[1], r[6])[0]:
+                continue
+            cal_out[r[0]] = r[2] or r[3]
+
+        outbox_out: list[dict[str, Any]] = []
+        for r in self.conn.execute("SELECT message_id, matter, recipient, body, status, visibility FROM outbox").fetchall():
+            if not actor.is_privileged_dev and not can_read(actor, r[1], r[5])[0]:
+                continue
+            outbox_out.append({"message_id": r[0], "recipient": r[2], "body": r[3], "status": r[4]})
+
+        artifacts_out: dict[str, Any] = {}
+        for r in self.conn.execute("SELECT artifact_id, matter, visibility, payload_json, status, version FROM artifacts").fetchall():
+            if not actor.is_privileged_dev and not can_read(actor, r[1], r[2])[0]:
+                continue
+            artifacts_out[r[0]] = json.loads(r[3])
+
+        receipt_count = self.conn.execute("SELECT COUNT(*) FROM action_receipts").fetchone()[0]
+        return {
+            "memory": mem_dict,
+            "tasks": tasks_out,
+            "calendar": cal_out,
+            "outbox": outbox_out,
+            "artifacts": artifacts_out,
+            "committed_effect_count": receipt_count,
+        }

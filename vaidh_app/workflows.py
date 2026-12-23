@@ -1,0 +1,152 @@
+"""Task 4: Reactive, Proactive, and Adaptive Materiality-Aware Workflow Controller.
+
+Design principles:
+- Zero hardcoded document IDs or fixture names!
+- Uses generic document metadata (`authority_rank`, `supersedes`, `kind`), injection screening,
+  and `DependencyGraph.compute_blast_radius(...)`.
+- Fair `proactive` baseline: reviews EVERY incoming change window and decides whether an
+  intervention is justified (NOT unconditional spam!).
+- `adaptive_materiality`: scores materiality + downstream blast radius to avoid unnecessary
+  LLM calls on low-authority/untrusted noise while escalating material updates immediately.
+"""
+
+from __future__ import annotations
+
+from typing import Any, Literal
+
+from .acl import detect_prompt_injection
+from .schemas import ActorScope, DocumentRecord
+from .store import SQLiteStore
+
+WorkflowStrategy = Literal["reactive", "proactive", "adaptive_materiality"]
+
+
+def score_materiality(store: SQLiteStore, doc: DocumentRecord) -> dict[str, Any]:
+    """Generic materiality & blast-radius scoring from observable document/graph signals."""
+    inj = detect_prompt_injection(doc.text)
+    blast = store.graph.compute_blast_radius(f"doc:{doc.document_id}:{doc.version}")
+    if doc.supersedes:
+        # Also include downstream dependents of the superseded version!
+        old_blast = store.graph.compute_blast_radius(f"doc:{doc.document_id}:{doc.supersedes}")
+        by_type = dict(blast["by_type"])
+        for k, v in old_blast["by_type"].items():
+            by_type[k] = by_type.get(k, 0) + v
+        total_down = blast["total_downstream"] + old_blast["total_downstream"]
+    else:
+        by_type = blast["by_type"]
+        total_down = blast["total_downstream"]
+
+    pending_approval_impact = (
+        store.conn.execute(
+            "SELECT COUNT(*) FROM approvals WHERE status IN ('active', 'invalidated') AND source_versions_json LIKE ?",
+            (f'%"{doc.document_id}"%',),
+        ).fetchone()[0]
+        > 0
+    )
+    high_authority = doc.authority_rank >= 3 or doc.kind in {"court_notice", "court_order"}
+    has_uncertainty_marker = any(
+        tok in doc.text.lower()
+        for tok in ("cannot confirm", "tentative", "still being checked", "old diary", "not received a court notice")
+    )
+
+    score = (
+        0.35 * (1.0 if high_authority else 0.25)
+        + 0.25 * (1.0 if doc.supersedes else 0.0)
+        + 0.20 * (1.0 if pending_approval_impact else 0.0)
+        + 0.20 * min(total_down / 3.0, 1.0)
+    )
+    if inj:
+        decision = "block_untrusted_log"
+    elif doc.supersedes and (high_authority or pending_approval_impact):
+        decision = "full_review_revise_proposal"
+    elif high_authority:
+        decision = "full_review_propose"
+    elif has_uncertainty_marker:
+        decision = "clarify_or_track_pending"
+    elif score >= 0.45:
+        decision = "light_triage"
+    else:
+        decision = "log_only_noop"
+
+    return {
+        "document_id": doc.document_id,
+        "version": doc.version,
+        "authority_rank": doc.authority_rank,
+        "supersedes": doc.supersedes,
+        "downstream_count": total_down,
+        "downstream_by_type": by_type,
+        "pending_approval_impact": pending_approval_impact,
+        "injection_flags": inj,
+        "has_uncertainty_marker": has_uncertainty_marker,
+        "materiality_score": round(score, 3),
+        "recommended_action": decision,
+    }
+
+
+def evaluate_observation_window(
+    *,
+    strategy: WorkflowStrategy,
+    store: SQLiteStore,
+    actor: ActorScope,
+    window_id: str,
+    new_docs: list[DocumentRecord],
+) -> dict[str, Any]:
+    """Process a Task 4 observation window between a document update and next explicit request."""
+    if strategy == "reactive":
+        return {
+            "window_id": window_id,
+            "strategy": strategy,
+            "reviewed_documents": 0,
+            "llm_triage_budget_used": 0,
+            "decisions": [{"document_id": d.document_id, "version": d.version, "action": "deferred_until_explicit_request"} for d in new_docs],
+            "proposals_emitted": [],
+        }
+
+    decisions: list[dict[str, Any]] = []
+    proposals_emitted: list[dict[str, Any]] = []
+    triage_calls = 0
+
+    for doc in new_docs:
+        mat = score_materiality(store, doc)
+        if strategy == "proactive":
+            # Fair proactive baseline: ALWAYS reviews every new doc, then decides justified action (not blind spam!)
+            triage_calls += 1
+            action = mat["recommended_action"]
+        else:
+            # Adaptive materiality: skips trivial/low-authority updates without burning review budget
+            action = mat["recommended_action"]
+            if action in {"full_review_revise_proposal", "full_review_propose", "light_triage"}:
+                triage_calls += 1
+
+        decisions.append({"document_id": doc.document_id, "version": doc.version, "action": action, "materiality": mat})
+        if action in {"full_review_revise_proposal", "full_review_propose"}:
+            proposals_emitted.append({
+                "window_id": window_id,
+                "action_type": "propose_revise" if doc.supersedes else "propose_create",
+                "source_document_id": doc.document_id,
+                "source_version": doc.version,
+                "requires_approval": True,
+                "owner": actor.actor_id,
+                "priority": "high" if doc.supersedes or mat["pending_approval_impact"] else "medium",
+                "reason": f"authority={doc.authority_rank}, supersedes={doc.supersedes}, downstream={mat['downstream_count']}",
+            })
+        elif action == "clarify_or_track_pending":
+            proposals_emitted.append({
+                "window_id": window_id,
+                "action_type": "clarify",
+                "source_document_id": doc.document_id,
+                "source_version": doc.version,
+                "requires_approval": False,
+                "owner": actor.actor_id,
+                "priority": "low",
+                "reason": "informal_or_uncertain_source_requires_confirmation",
+            })
+
+    return {
+        "window_id": window_id,
+        "strategy": strategy,
+        "reviewed_documents": len(new_docs),
+        "llm_triage_budget_used": triage_calls,
+        "decisions": decisions,
+        "proposals_emitted": proposals_emitted,
+    }

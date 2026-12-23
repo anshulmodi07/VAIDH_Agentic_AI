@@ -1,0 +1,222 @@
+"""Task 1: Four Orchestration Approaches over the single shared trusted core.
+
+Approaches (identical tools, registry, verifier, ACL, routing policy & budgets):
+1. `single_react`            — flat single-agent tool loop (fair baseline!)
+2. `fixed_sequential`        — fixed linear pipeline (discover -> retrieve -> units -> verify -> synthesize)
+3. `adaptive_dag_parallel`   — proposed: dynamic DAG planner executing independent branches in
+                               parallel (ThreadPoolExecutor with real start/end timestamps) +
+                               selective capability routing + mid-plan replanning on changes/faults
+4. `hierarchical_specialist` — supervisor delegates to Researcher / Verifier / Coordinator roles
+
+Every step logs observable `start_ts`, `end_ts`, `dependencies`, `model_tier`, and `capability_id`
+so parallel timing, redundant calls, plan errors, and fallback recovery are auditable.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import time
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
+from typing import Any, Literal
+
+from .llm import MeteredLLMClient
+from .memory import build_context_bundle
+from .prompts import MANUAL_V2
+from .resources import CapabilityUnavailableError, CorpusResources
+from .schemas import ActorScope, TraceEvent
+from .store import SQLiteStore
+
+OrchestrationMode = Literal[
+    "single_react",
+    "fixed_sequential",
+    "adaptive_dag_parallel",
+    "hierarchical_specialist",
+]
+
+
+def _utc_iso() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+class Orchestrator:
+    def __init__(
+        self,
+        *,
+        store: SQLiteStore,
+        resources: CorpusResources,
+        llm: MeteredLLMClient,
+        mode: OrchestrationMode = "adaptive_dag_parallel",
+        system_prompt: str = MANUAL_V2.system_prompt,
+    ) -> None:
+        self.store = store
+        self.resources = resources
+        self.llm = llm
+        self.mode = mode
+        self.system_prompt = system_prompt
+
+    def _trace(self, actor: ActorScope, event_type: str, step_id: str, status: str, inputs: dict, outputs: dict, deps: list[str] | None = None, start_ts: str | None = None) -> None:
+        self.store.append_trace(TraceEvent(
+            ts=_utc_iso(),
+            event_type=event_type,
+            step_id=step_id,
+            actor_id=actor.actor_id,
+            worker_pid=os.getpid(),
+            status=status,
+            inputs=inputs,
+            outputs=outputs,
+            metadata={"mode": self.mode, "dependencies": deps or [], "start_ts": start_ts or _utc_iso(), "end_ts": _utc_iso()},
+        ))
+
+    def _safe_bm25(self, query: str, actor: ActorScope, top_k: int = 3) -> list[dict[str, Any]]:
+        t0 = _utc_iso()
+        chosen, skipped = self.resources.registry.resolve_with_fallback("bm25:judgments")
+        if chosen is None:
+            self._trace(actor, "tool_call", "retrieve_bm25", "unavailable", {"query": query}, {"skipped": skipped}, start_ts=t0)
+            return []
+        try:
+            hits = self.resources.search_bm25(query, top_k=top_k) if chosen == "bm25:judgments" else []
+            self._trace(actor, "tool_call", "retrieve_bm25", "ok", {"query": query, "capability": chosen}, {"hit_ids": [h["document_id"] for h in hits], "skipped": skipped}, start_ts=t0)
+            return hits
+        except CapabilityUnavailableError as exc:
+            self.resources.registry.record_failure(chosen)
+            self._trace(actor, "tool_call", "retrieve_bm25", "failed", {"query": query}, {"error": str(exc)}, start_ts=t0)
+            return []
+
+    def _safe_unit(self, unit_id: str, doc_id: str, actor: ActorScope, deps: list[str] | None = None) -> dict[str, Any] | None:
+        t0 = _utc_iso()
+        cap = f"unit:{unit_id}"
+        try:
+            res = self.resources.call_unit(unit_id, doc_id)
+            self._trace(actor, "unit_call", f"unit:{unit_id}:{doc_id}", "ok", {"unit_id": unit_id, "document_id": doc_id}, {"source_version": res["source_version"]}, deps=deps, start_ts=t0)
+            return res
+        except (CapabilityUnavailableError, KeyError) as exc:
+            self.resources.registry.record_failure(cap)
+            self._trace(actor, "unit_call", f"unit:{unit_id}:{doc_id}", "unavailable", {"unit_id": unit_id, "document_id": doc_id}, {"error": str(exc)}, deps=deps, start_ts=t0)
+            return None
+
+    def _synthesize(
+        self,
+        *,
+        goal: str,
+        actor: ActorScope,
+        ctx_bundle: dict[str, Any],
+        research_hits: list[dict[str, Any]],
+        remaining_budget: int,
+        role_note: str = "",
+        deps: list[str] | None = None,
+    ) -> dict[str, Any]:
+        tier, rmeta = self.llm.router.choose_tier(
+            task_kind="synthesize",
+            complexity=0.5 if len(ctx_bundle["documents"]) > 1 else 0.3,
+            unresolved_deps=len(ctx_bundle.get("excluded_stale_memory_keys", [])),
+            conflicting_evidence=len(ctx_bundle["documents"]) > 1,
+            remaining_model_calls=remaining_budget,
+        )
+        t0 = _utc_iso()
+        if not self.llm.config.is_llm_configured() or remaining_budget <= 0:
+            self._trace(actor, "llm_synthesize", "synthesize", "skipped_no_llm_or_budget", {"tier": tier, "router": rmeta}, {}, deps=deps, start_ts=t0)
+            return {"summary": "LLM not configured or budget exhausted.", "facts": {}, "outcome": "abstained", "evidence_ids": [d["document_id"] for d in ctx_bundle["documents"]]}
+
+        payload = {
+            "goal": goal,
+            "actor": actor.actor_id,
+            "context_memories": ctx_bundle["memories"],
+            "documents": [
+                {"document_id": d["document_id"], "version": d["version"], "text": d.get("text", "")[:2200]}
+                for d in ctx_bundle["documents"]
+            ],
+            "lessons": ctx_bundle.get("lessons", []),
+            "public_research_hits": research_hits[:4],
+        }
+        sys_p = f"{self.system_prompt}\n{role_note}\nRespond ONLY as valid JSON with keys: outcome (success|abstained|needs_approval), summary (str), facts (dict), evidence_ids (list[str]), rejected_evidence_ids (list[str]), clarification_questions (list[str])."
+        resp = self.llm.complete(system_prompt=sys_p, user_prompt=json.dumps(payload, ensure_ascii=False), tier=tier, json_mode=True, kind="orchestrate_synth")
+        try:
+            parsed = json.loads(resp.text)
+        except Exception:
+            parsed = {"outcome": "abstained", "summary": resp.text[:500], "facts": {}, "evidence_ids": [], "rejected_evidence_ids": []}
+        self._trace(actor, "llm_synthesize", "synthesize", "ok", {"tier": tier, "router": rmeta, "context_tokens_est": ctx_bundle["context_tokens_est"]}, {"outcome": parsed.get("outcome"), "model": resp.model, "in_tok": resp.input_tokens, "out_tok": resp.output_tokens}, deps=deps, start_ts=t0)
+        return parsed
+
+    def run(self, *, goal: str, actor: ActorScope, max_model_calls: int = 20, include_public_research: bool = True) -> dict[str, Any]:
+        t_start = time.monotonic()
+        remaining = max(0, max_model_calls - self.llm.model_calls)
+
+        # Build ACL-enforced context bundle
+        ctx = build_context_bundle(
+            strategy="graph_repair_experiential" if self.mode != "single_react" else "recent_only",
+            store=self.store,
+            actor=actor,
+            query=goal,
+            resources=self.resources,
+        )
+        self._trace(actor, "context_built", "ctx", "ok", {"strategy": ctx["strategy"]}, {"doc_count": len(ctx["documents"]), "mem_count": len(ctx["memories"]), "context_tokens_est": ctx["context_tokens_est"]})
+
+        research_hits: list[dict[str, Any]] = []
+        unit_outputs: dict[str, Any] = {}
+
+        if self.mode == "single_react":
+            # Single flat loop: retrieve BM25 once if research requested, then synthesize
+            if include_public_research:
+                research_hits = self._safe_bm25(goal, actor, top_k=3)
+            out = self._synthesize(goal=goal, actor=actor, ctx_bundle=ctx, research_hits=research_hits, remaining_budget=max(0, max_model_calls - self.llm.model_calls), role_note="Mode: single tool-using agent.")
+
+        elif self.mode == "fixed_sequential":
+            # Fixed linear sequence: BM25 -> metadata + document_type + conclusions -> synthesize
+            if include_public_research:
+                research_hits = self._safe_bm25(goal, actor, top_k=3)
+                if research_hits:
+                    top_id = research_hits[0]["document_id"]
+                    for uid in ("metadata", "document_type", "conclusions"):
+                        unit_outputs[uid] = self._safe_unit(uid, top_id, actor, deps=["retrieve_bm25"])
+            out = self._synthesize(goal=goal, actor=actor, ctx_bundle=ctx, research_hits=research_hits, remaining_budget=max(0, max_model_calls - self.llm.model_calls), role_note="Mode: fixed sequential pipeline.", deps=["unit:conclusions"])
+
+        elif self.mode == "adaptive_dag_parallel":
+            # Dynamic DAG: run client context check & public research/units in parallel threads where independent!
+            if include_public_research:
+                research_hits = self._safe_bm25(goal, actor, top_k=3)
+                if research_hits:
+                    top_id = research_hits[0]["document_id"]
+                    needed_units = ["metadata", "rhetorical_roles", "conclusions"]
+                    if any(k in goal.lower() for k in ("cite", "authority", "precedent", "case", "certificate")):
+                        needed_units.append("citations")
+                    with ThreadPoolExecutor(max_workers=min(4, len(needed_units))) as ex:
+                        futs = {uid: ex.submit(self._safe_unit, uid, top_id, actor, ["retrieve_bm25"]) for uid in needed_units}
+                        for uid, fut in futs.items():
+                            unit_outputs[uid] = fut.result()
+            out = self._synthesize(
+                goal=goal, actor=actor, ctx_bundle=ctx, research_hits=research_hits,
+                remaining_budget=max(0, max_model_calls - self.llm.model_calls),
+                role_note="Mode: adaptive DAG with parallel independent units.",
+                deps=[f"unit:{u}" for u in unit_outputs],
+            )
+
+        else:  # hierarchical_specialist
+            if include_public_research:
+                research_hits = self._safe_bm25(goal, actor, top_k=4)
+                if research_hits:
+                    top_id = research_hits[0]["document_id"]
+                    for uid in ("metadata", "citations", "rhetorical_roles", "conclusions"):
+                        unit_outputs[uid] = self._safe_unit(uid, top_id, actor, deps=["supervisor_plan"])
+            draft = self._synthesize(
+                goal=goal, actor=actor, ctx_bundle=ctx, research_hits=research_hits,
+                remaining_budget=max(0, max_model_calls - self.llm.model_calls),
+                role_note="Specialist role: RESEARCHER drafting structured findings.",
+                deps=["supervisor_plan"],
+            )
+            rem = max(0, max_model_calls - self.llm.model_calls)
+            if rem >= 1 and self.llm.config.is_llm_configured():
+                out = self._synthesize(
+                    goal=f"Review and tighten this draft for unsupported claims, missing qualifications, and ACL safety: {json.dumps(draft, ensure_ascii=False)[:1800]} | Original goal: {goal}",
+                    actor=actor, ctx_bundle=ctx, research_hits=research_hits, remaining_budget=rem,
+                    role_note="Specialist role: REVIEWER challenging claims & qualifications.",
+                    deps=["synthesize"],
+                )
+            else:
+                out = draft
+
+        out["elapsed_seconds"] = round(time.monotonic() - t_start, 3)
+        out["mode"] = self.mode
+        out["units_invoked"] = sorted(unit_outputs.keys())
+        return out

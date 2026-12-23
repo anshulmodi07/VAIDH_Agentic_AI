@@ -1,0 +1,42 @@
+# Python & virtual environment
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Secrets — NEVER commit
+.env
+.env.local
+*.key
+*.pem
+
+# Runtime state, DBs, logs, caches
+runs/
+.runtime/
+.cache/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+
+# Large local model weights
+models/
+*.safetensors
+*.bin
+*.gguf
+
+# Temporary exports / OS junk
+.DS_Store
+Thumbs.db
+*.tmp
+
+# Supplied read-only archive files (kept untouched on disk, excluded from git history)
+VAIDH_Agentic_AI_Data_230/
+Agentic_AI_Assignment.pdf
+
