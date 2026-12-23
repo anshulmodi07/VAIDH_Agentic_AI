@@ -1,2 +1,2 @@
 claim_id,question_id,claim_text,expected_label,expected_reason,required_source_doc_id,required_source_version,notes,label_frozen_sha256
-# Fill BEFORE viewing agent outputs! expected_label: supported | unsupported | partially_supported_needs_qualification | insufficient_evidence
+EXAMPLE_ONLY,SYNTH_DEMO,"A bare dispositive sentence 'appeal allowed' proves an unqualified general rule",unsupported,"Dispositive order alone omits facts, issues, and legal reasoning",demo-judgment,clean_v1,"Illustrative synthetic row — delete or filter EXAMPLE_ONLY before scoring",

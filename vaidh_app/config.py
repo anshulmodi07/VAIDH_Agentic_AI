@@ -58,8 +58,14 @@ class RuntimeConfig:
     llm_min_interval_seconds: float = field(default_factory=lambda: float(os.getenv("LLM_MIN_INTERVAL_SECONDS", "0.5")))
     llm_response_cache_enabled: bool = field(default_factory=lambda: _bool_env("LLM_RESPONSE_CACHE_ENABLED", False))
     bge_m3_device: str = field(default_factory=lambda: os.getenv("BGE_M3_DEVICE", "cpu").strip())
+    bge_m3_local_dir: Path | None = field(
+        default_factory=lambda: Path(os.getenv("BGE_M3_LOCAL_DIR", "").strip()) if os.getenv("BGE_M3_LOCAL_DIR", "").strip() else Path("D:/hf_cache/local_bge_m3")
+    )
     embedding_cache_dir: Path = field(
         default_factory=lambda: Path(os.getenv("EMBEDDING_CACHE_DIR", str(EMBEDDING_CACHE_DIR)))
+    )
+    enable_dev_inspector: bool = field(
+        default_factory=lambda: _bool_env("VAIDH_ENABLE_DEV_INSPECTOR", False)
     )
 
     def get_api_key(self) -> str | None:
@@ -116,6 +122,7 @@ class RuntimeConfig:
             "bge_m3_device": self.bge_m3_device,
             "bge_m3_model_id": BGE_M3_MODEL_ID,
             "bge_m3_revision": BGE_M3_REVISION,
+            "enable_dev_inspector": self.enable_dev_inspector,
         }
 
 

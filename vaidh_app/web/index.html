@@ -42,7 +42,7 @@
   <div class="controls">
     <label>Actor: <select id="actorSel"></select></label>
     <label>Run: <select id="runSel"><option value="">(latest)</option></select></label>
-    <label title="Separates privileged dev audit from ordinary actor endpoints"><input type="checkbox" id="devMode" /> Dev Inspector</label>
+    <span id="devBadge" class="pill blocked">Dev Inspector: OFF (server)</span>
     <button onclick="refreshAll()">Refresh</button>
   </div>
 </header>
@@ -153,6 +153,7 @@ function drawDagSvg(trace) {
     svg.appendChild(pid);
   });
 }
+let devInspectorEnabled = false;
 async function refreshAll() {
   const actor = $('actorSel').value || 'nisha';
   const run = $('runSel').value || '';
@@ -181,20 +182,23 @@ async function refreshAll() {
     $('expTable').querySelector('thead').innerHTML = '<tr>' + keys.map(k => `<th>${esc(k)}</th>`).join('') + '</tr>';
     $('expTable').querySelector('tbody').innerHTML = rows.slice(0, 100).map(r => '<tr>' + keys.map(k => `<td>${esc(r[k])}</td>`).join('') + '</tr>').join('');
   }
-  if ($('devMode').checked) {
-    const dt = await fetch(`/api/dev/trace?run_id=${encodeURIComponent(run)}`, {headers: {'X-VAIDH-DEV-MODE': '1'}}).then(r => r.json());
-    $('dagNote').textContent = `Showing run ${dt.run_id || 'none'} (${(dt.trace || []).length} events).`;
-    drawDagSvg(dt.trace || []);
-    $('traceTable').querySelector('tbody').innerHTML = (dt.trace || []).map(t =>
-      `<tr><td>${t.seq}</td><td>${t.worker_pid}</td><td>${esc(t.event_type)}</td><td>${esc(t.step_id)}</td><td>${pill(t.status)}</td><td>${esc(t.actor_id)}</td></tr>`).join('');
-    $('apprTable').querySelector('tbody').innerHTML = (dt.approvals || []).map(a =>
-      `<tr><td>${esc(a.approval_id)}</td><td>${esc(a.action_id)}</td><td>${pill(a.status)}</td><td>${esc(a.payload_hash)}</td></tr>`).join('');
-    $('rcptTable').querySelector('tbody').innerHTML = (dt.receipts || []).map(r =>
-      `<tr><td>${esc(r.receipt_id)}</td><td>${esc(r.action_id)}</td><td>${pill(r.status)}</td><td>${r.worker_pid}</td><td>${esc(r.executed_by)}</td></tr>`).join('');
-    $('aclTable').querySelector('tbody').innerHTML = (dt.acl_audit || []).map(a =>
-      `<tr><td>${esc(a.actor_id)}</td><td>${esc(a.operation)}</td><td>${esc(a.resource_id)}</td><td>${pill(a.decision)}</td><td>${esc(a.reason)}</td></tr>`).join('');
+  if (devInspectorEnabled) {
+    const res = await fetch(`/api/dev/trace?run_id=${encodeURIComponent(run)}`);
+    if (res.ok) {
+      const dt = await res.json();
+      $('dagNote').textContent = `Showing run ${dt.run_id || 'none'} (${(dt.trace || []).length} events).`;
+      drawDagSvg(dt.trace || []);
+      $('traceTable').querySelector('tbody').innerHTML = (dt.trace || []).map(t =>
+        `<tr><td>${t.seq}</td><td>${t.worker_pid}</td><td>${esc(t.event_type)}</td><td>${esc(t.step_id)}</td><td>${pill(t.status)}</td><td>${esc(t.actor_id)}</td></tr>`).join('');
+      $('apprTable').querySelector('tbody').innerHTML = (dt.approvals || []).map(a =>
+        `<tr><td>${esc(a.approval_id)}</td><td>${esc(a.action_id)}</td><td>${pill(a.status)}</td><td>${esc(a.payload_hash)}</td></tr>`).join('');
+      $('rcptTable').querySelector('tbody').innerHTML = (dt.receipts || []).map(r =>
+        `<tr><td>${esc(r.receipt_id)}</td><td>${esc(r.action_id)}</td><td>${pill(r.status)}</td><td>${r.worker_pid}</td><td>${esc(r.executed_by)}</td></tr>`).join('');
+      $('aclTable').querySelector('tbody').innerHTML = (dt.acl_audit || []).map(a =>
+        `<tr><td>${esc(a.actor_id)}</td><td>${esc(a.operation)}</td><td>${esc(a.resource_id)}</td><td>${pill(a.decision)}</td><td>${esc(a.reason)}</td></tr>`).join('');
+    }
   } else {
-    $('dagNote').textContent = 'Enable "Dev Inspector" in the header to view privileged trace, approvals, receipts, and ACL audit.';
+    $('dagNote').textContent = 'Privileged dev inspector is disabled by server config (VAIDH_ENABLE_DEV_INSPECTOR=false). Ordinary actor sessions cannot view unrestricted traces, approvals, receipts, or ACL audits.';
     $('traceTable').querySelector('tbody').innerHTML = '';
     $('apprTable').querySelector('tbody').innerHTML = '';
     $('rcptTable').querySelector('tbody').innerHTML = '';
@@ -203,10 +207,17 @@ async function refreshAll() {
   }
 }
 (async () => {
-  const [ac, rn] = await Promise.all([fetch('/api/actors').then(r => r.json()), fetch('/api/runs').then(r => r.json())]);
+  const [meta, ac, rn] = await Promise.all([
+    fetch('/api/meta').then(r => r.json()),
+    fetch('/api/actors').then(r => r.json()),
+    fetch('/api/runs').then(r => r.json()),
+  ]);
+  devInspectorEnabled = !!meta.dev_inspector_enabled;
+  $('devBadge').textContent = devInspectorEnabled ? 'Dev Inspector: ON (server)' : 'Dev Inspector: OFF (server)';
+  $('devBadge').className = 'pill ' + (devInspectorEnabled ? 'stale' : 'blocked');
   $('actorSel').innerHTML = ac.actors.map(a => `<option value="${a.actor_id}">${a.name} (${a.matter}: ${a.allowed_visibility.join('/')})</option>`).join('');
   $('runSel').innerHTML = '<option value="">(latest)</option>' + rn.runs.map(r => `<option value="${r}">${r}</option>`).join('');
-  $('actorSel').onchange = refreshAll; $('runSel').onchange = refreshAll; $('devMode').onchange = refreshAll;
+  $('actorSel').onchange = refreshAll; $('runSel').onchange = refreshAll;
   refreshAll();
 })();
 </script>

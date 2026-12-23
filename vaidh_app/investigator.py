@@ -92,6 +92,13 @@ def find_not_relied_on_leads(doc_id: str, resources: CorpusResources, *, max_lea
     return leads
 
 
+class EmbeddingEncoderUnavailableError(RuntimeError):
+    """Raised when semantic RAG retrieval is requested without an available BGE-M3 encoder.
+
+    Prevents silently substituting BM25 for the required dual-profile BGE-M3 semantic comparison!
+    """
+
+
 def run_investigation(
     *,
     mode: InvestigationMode,
@@ -105,6 +112,8 @@ def run_investigation(
     max_rounds: int = 3,
     max_model_calls: int = 10,
     run_layer2_verifier: bool = True,
+    allow_download: bool = False,
+    allow_lexical_fallback: bool = False,
 ) -> dict[str, Any]:
     """Execute one legal investigation strategy with deterministic L1 + optional semantic L2 verification."""
     verifier = EvidenceVerifier(resources=resources, store=store, llm=llm)
@@ -114,26 +123,29 @@ def run_investigation(
     counter_leads: list[dict[str, Any]] = []
     verdicts: list[dict[str, Any]] = []
 
-    # Step 1: Retrieve candidate passages per strategy
-    allow_dl = False  # set True once BGE-M3 is verified cached locally
+    # Step 1: Retrieve candidate passages per strategy (NO silent BM25 substitution!)
     try:
         if mode == "plain_rag_check":
-            hits, enc_meta = resources.search_rag_query("plain", question, top_k=5, allow_download=allow_dl)
+            hits, enc_meta = resources.search_rag_query("plain", question, top_k=5, allow_download=allow_download)
             evidence_hits.extend(hits)
         elif mode == "metadata_rag_check":
-            hits, enc_meta = resources.search_rag_query("metadata", question, top_k=5, allow_download=allow_dl)
+            hits, enc_meta = resources.search_rag_query("metadata", question, top_k=5, allow_download=allow_download)
             evidence_hits.extend(hits)
         else:
-            hits, enc_meta = resources.search_rag_query("metadata", question, top_k=5, allow_download=allow_dl)
+            hits, enc_meta = resources.search_rag_query("metadata", question, top_k=5, allow_download=allow_download)
             evidence_hits.extend(hits)
             bm25_hits = resources.search_bm25(question, top_k=3)
             for bh in bm25_hits:
                 if bh["document_id"] not in seed_ids:
                     seed_ids.append(bh["document_id"])
-    except Exception:
-        # Clean lexical fallback when encoder isn't cached yet
+    except Exception as exc:
+        if not allow_lexical_fallback:
+            raise EmbeddingEncoderUnavailableError(
+                f"BGE-M3 semantic query encoder is required for mode={mode!r} and unavailable: {exc}. "
+                "Do NOT silently substitute BM25 for the dual-profile semantic RAG comparison."
+            ) from exc
         bm25_hits = resources.search_bm25(question, top_k=5)
-        enc_meta = {"fallback": "bm25_only"}
+        enc_meta = {"explicit_lexical_fallback": True, "reason": str(exc)}
         for bh in bm25_hits:
             j = resources.get_judgment(bh["document_id"], "clean_v1")
             evidence_hits.append({
@@ -145,7 +157,7 @@ def run_investigation(
                 "score": bh["score"],
                 "text": j["text"][:min(1200, len(j["text"]))],
                 "is_generated_context": False,
-                "profile": "bm25_fallback",
+                "profile": "explicit_bm25_fallback",
             })
 
     # Collect unique candidate court docs

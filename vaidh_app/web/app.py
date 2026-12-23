@@ -1,20 +1,21 @@
-"""FastAPI Observability & Workspace UI (strictly actor-scoped + separate privileged dev routes).
+"""FastAPI Observability & Workspace UI (strictly actor-scoped; dev endpoints disabled by default).
 
 Security rules:
 - Every ordinary `/api/*` endpoint enforces trusted actor ACL (`matter` AND `visibility`).
-- Privileged developer inspection routes live explicitly under `/api/dev/*` and require
-  `X-VAIDH-DEV-MODE: 1` (never accessible to ordinary actors like Meera or Farah).
-- Uses the exact same SQLiteStore & CorpusResources core package as CLI adapters.
+- Ordinary actor endpoints NEVER expose unrestricted traces, approvals, receipts, or ACL audits.
+- Privileged developer routes (`/api/dev/*`) are **DISABLED BY DEFAULT** via server-side config
+  `VAIDH_ENABLE_DEV_INSPECTOR=true` (environment variable). Client headers such as
+  `X-VAIDH-DEV-MODE` are NOT an authentication boundary and are NOT accepted!
+- When `VAIDH_ENABLE_DEV_INSPECTOR` is `false` (default), `/api/dev/*` returns HTTP 404.
 """
 
 from __future__ import annotations
 
 import csv
-import json
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, Header, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import HTMLResponse
 
 from ..acl import ACLDeniedError, actor_from_dict
@@ -35,12 +36,16 @@ def _get_resources() -> CorpusResources:
     return _RESOURCES
 
 
-def _load_actor(actor_id: str, privileged: bool = False):
+def _cfg() -> RuntimeConfig:
+    return RuntimeConfig()
+
+
+def _load_actor(actor_id: str):
     fixture = load_story_fixture()
     for c in fixture["characters"]["characters"]:
         if c["actor_id"] == actor_id:
             raw = dict(c)
-            raw["is_privileged_dev"] = privileged
+            raw["is_privileged_dev"] = False  # ordinary endpoints are never privileged
             return actor_from_dict(raw)
     raise HTTPException(status_code=404, detail=f"Unknown actor_id: {actor_id}")
 
@@ -58,6 +63,11 @@ def _latest_db(run_id: str | None) -> Path | None:
 @app.get("/", response_class=HTMLResponse)
 def index() -> str:
     return _HTML_PATH.read_text(encoding="utf-8")
+
+
+@app.get("/api/meta")
+def get_meta() -> dict[str, Any]:
+    return {"dev_inspector_enabled": _cfg().enable_dev_inspector}
 
 
 @app.get("/api/actors")
@@ -92,7 +102,7 @@ def get_actor_state(actor_id: str = Query("nisha"), run_id: str | None = Query(N
     actor = _load_actor(actor_id)
     db = _latest_db(run_id)
     if db is None:
-        return {"actor": actor.model_dump(), "run_id": None, "state": {}, "documents": [], "message": "No runs yet."}
+        return {"actor": actor.model_dump(), "run_id": None, "state": {}, "documents": [], "memories": [], "lessons": [], "message": "No runs yet."}
     store = SQLiteStore(db)
     try:
         docs = [
@@ -151,7 +161,7 @@ def get_capabilities() -> dict[str, Any]:
     res = _get_resources()
     return {
         "capabilities": [c.model_dump() for c in res.registry.list_capabilities()],
-        "llm_config": RuntimeConfig().safe_summary(),
+        "llm_config": _cfg().safe_summary(),
     }
 
 
@@ -165,13 +175,16 @@ def get_results_csv() -> dict[str, Any]:
 
 
 @app.get("/api/dev/trace")
-def get_dev_trace(run_id: str | None = Query(None), x_vaidh_dev_mode: str = Header(default="0")) -> dict[str, Any]:
-    """Privileged developer inspection route — separated from ordinary actor endpoints!"""
-    if x_vaidh_dev_mode != "1":
-        raise HTTPException(status_code=403, detail="Privileged dev header X-VAIDH-DEV-MODE: 1 required.")
+def get_dev_trace(run_id: str | None = Query(None)) -> dict[str, Any]:
+    """Privileged developer inspection route — gated strictly by server-side config!
+
+    Disabled by default (`VAIDH_ENABLE_DEV_INSPECTOR=false`). Client headers cannot unlock it.
+    """
+    if not _cfg().enable_dev_inspector:
+        raise HTTPException(status_code=404, detail="Dev inspector disabled by server configuration.")
     db = _latest_db(run_id)
     if db is None:
-        return {"trace": [], "acl_audit": [], "approvals": [], "receipts": []}
+        return {"run_id": None, "trace": [], "acl_audit": [], "approvals": [], "receipts": []}
     store = SQLiteStore(db)
     try:
         approvals = [

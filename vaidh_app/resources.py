@@ -185,13 +185,18 @@ class QueryEncoderCache:
         if self._model is None:
             from sentence_transformers import SentenceTransformer
 
+            from .config import RuntimeConfig
+            local_dir = RuntimeConfig().bge_m3_local_dir
             t0 = time.monotonic()
-            self._model = SentenceTransformer(
-                BGE_M3_MODEL_ID,
-                revision=BGE_M3_REVISION,
-                device=self.device,
-                local_files_only=not allow_download,
-            )
+            if local_dir and (local_dir / "pytorch_model.bin").exists():
+                self._model = SentenceTransformer(str(local_dir), device=self.device, local_files_only=True)
+            else:
+                self._model = SentenceTransformer(
+                    BGE_M3_MODEL_ID,
+                    revision=BGE_M3_REVISION,
+                    device=self.device,
+                    local_files_only=not allow_download,
+                )
             self.last_load_seconds = round(time.monotonic() - t0, 3)
 
         t1 = time.monotonic()

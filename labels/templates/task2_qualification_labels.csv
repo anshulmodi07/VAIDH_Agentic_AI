@@ -1,4 +1,2 @@
 item_id,case_id,source_doc_id,source_version,category,text_or_rule,required_qualification_or_exception,expected_speaker_role,must_retain_in_context,notes,label_frozen_sha256
-# Fill BEFORE viewing agent outputs! category: fact | legal_rule | exception | qualification | party_assertion | lower_court_ruling
-# expected_speaker_role: court_holding | statutory_rule | petitioner_arg | respondent_arg | lower_court | client_assertion | court_notice
-# must_retain_in_context: yes | no
+EXAMPLE_ONLY,SYNTH_DEMO,demo-judgment,clean_v1,exception,"Ordinary notice period is 14 days","except 3 days in emergencies",statutory_rule,yes,"Illustrative synthetic row — delete or filter EXAMPLE_ONLY before scoring",
