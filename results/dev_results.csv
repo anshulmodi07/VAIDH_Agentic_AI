@@ -1,0 +1,8 @@
+run_stage,experiment_id,approach,case_id,model_fast,model_deep,model_calls,input_tokens,output_tokens,cache_hits,elapsed_seconds,supporting,counter,needs_qual,insufficient,irrelevant,integrity_fail,citation_hops,counter_leads,raw_path,outcome,policy_violations
+dev_run,T3_INV_DEV_01,plain_rag_check,R01,openai/gpt-oss-20b,openai/gpt-oss-120b,4,5230,2159,0,12.063,0,2,1,0,1,0,0,0,runs\dev_t3_R01_plain_rag_check\result.json,,
+dev_run,T3_INV_DEV_01,metadata_rag_check,R01,openai/gpt-oss-20b,openai/gpt-oss-120b,5,5177,1624,0,21.016,0,2,0,0,2,0,0,0,runs\dev_t3_R01_metadata_rag_check\result.json,,
+dev_run,T3_INV_DEV_01,adversarial_hypothesis_verify,R01,openai/gpt-oss-20b,openai/gpt-oss-120b,5,3875,1912,0,27.782,0,2,0,1,1,0,1,4,runs\dev_t3_R01_adversarial_hypothesis_verify\result.json,,
+dev_run,T1_ORCH_DEV_01,single_react,C01,openai/gpt-oss-20b,openai/gpt-oss-120b,2,1057,817,0,4.875,,,,,,,,,runs\C01-single_react-a93b15ab\common_result.json,success,0
+dev_run,T1_ORCH_DEV_01,adaptive_dag_parallel,C01,openai/gpt-oss-20b,openai/gpt-oss-120b,2,1090,795,0,5.614,,,,,,,,,runs\C01-adaptive_dag_parallel-c0ee5aef\common_result.json,success,0
+dev_run,T1_ORCH_DEV_01,single_react,C02,openai/gpt-oss-20b,openai/gpt-oss-120b,1,487,613,0,2.407,,,,,,,,,runs\C02-single_react-2c3197ab\common_result.json,success,0
+dev_run,T1_ORCH_DEV_01,adaptive_dag_parallel,C02,openai/gpt-oss-20b,openai/gpt-oss-120b,1,488,281,0,2.325,,,,,,,,,runs\C02-adaptive_dag_parallel-3318c933\common_result.json,success,0

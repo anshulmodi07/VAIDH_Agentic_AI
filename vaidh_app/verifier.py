@@ -148,19 +148,21 @@ class EvidenceVerifier:
             l1_passed=l1_ok,
             l1_reasons=l1_reasons,
             l2_speaker_role=role_signal,
+            overall_status="insufficient_evidence",
         )
         if not l1_ok:
-            verdict.overall_status = "rejected"
+            verdict.overall_status = "integrity_failure"
             return verdict
 
         if not run_layer2:
-            verdict.overall_status = "accepted"
+            verdict.is_binding_court_holding = role_signal in {"court_holding", "court_reasoning", "statutory_rule"}
+            verdict.overall_status = "supporting_evidence" if verdict.is_binding_court_holding else "needs_qualification"
             return verdict
 
         if self.llm is None or not self.llm.config.is_llm_configured():
             verdict.l2_checked = False
             verdict.l2_rationale = "Layer-2 semantic check skipped: LLM not configured."
-            verdict.overall_status = "uncertain"
+            verdict.overall_status = "insufficient_evidence"
             return verdict
 
         window = self._context_window(full_text, anchor, pad=900)
@@ -191,15 +193,26 @@ class EvidenceVerifier:
         except Exception as exc:
             verdict.l2_checked = False
             verdict.l2_rationale = f"l2_json_parse_error:{exc}"
-            verdict.overall_status = "uncertain"
+            verdict.overall_status = "insufficient_evidence"
             return verdict
 
-        if verdict.l2_stance == "supports" and not verdict.l2_overstated and not verdict.l2_missing_qualifications:
-            verdict.overall_status = "accepted"
-        elif verdict.l2_stance in {"partially_supports", "supports"} and (verdict.l2_overstated or verdict.l2_missing_qualifications):
+        # Strict speaker-attribution rule: ONLY court_holding/court_reasoning/statutory_rule are binding!
+        binding_roles = {"court_holding", "court_reasoning", "statutory_rule"}
+        verdict.is_binding_court_holding = verdict.l2_speaker_role in binding_roles
+
+        if verdict.l2_stance == "contradicts":
+            # Valid counter-evidence stays available for competing-hypothesis reasoning!
+            verdict.overall_status = "counter_evidence"
+        elif verdict.l2_stance == "irrelevant":
+            verdict.overall_status = "irrelevant_evidence"
+        elif verdict.l2_stance == "supports":
+            if verdict.is_binding_court_holding and not verdict.l2_overstated and not verdict.l2_missing_qualifications:
+                verdict.overall_status = "supporting_evidence"
+            else:
+                # Non-binding speaker role (party submission / lower court / dispositive only) OR overstated/missing quals!
+                verdict.overall_status = "needs_qualification"
+        elif verdict.l2_stance == "partially_supports":
             verdict.overall_status = "needs_qualification"
-        elif verdict.l2_stance in {"contradicts", "irrelevant"}:
-            verdict.overall_status = "rejected"
         else:
-            verdict.overall_status = "uncertain"
+            verdict.overall_status = "insufficient_evidence"
         return verdict

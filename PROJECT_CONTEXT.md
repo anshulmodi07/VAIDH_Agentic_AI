@@ -1,7 +1,7 @@
 # PROJECT_CONTEXT.md — Living Project State
 
 **Project:** IIT Kanpur Exploration Lab — VAIDH Agentic AI Developer Assignment
-**Status:** Trusted core implemented & unit-tested (**21/21 tests passing**). **Tasks 1–5 are NOT complete yet** (modules are scaffolded/unit-tested locally, awaiting live LLM + `BGE-M3` + end-to-end experiments).
+**Status:** Trusted core + 5-way verifier + full `E01–E16` 3-way story replay implemented & verified (**23/23 pytest passing**). First controlled Day-1 `dev_run` experiments executed cleanly (`results/dev_results.csv`, `results/dev_story_replay_3way.json`). **Not yet frozen** — full 4/4/4/3/3/4 matrix, `final_heldout_01/02`, human-frozen labels, and post-freeze `common/check.py` remain.
 **Hard Deadlines:**
 - Code / prompt / threshold freeze: **26 Dec 2026, 23:00 IST**
 - Experiments stop: **27 Dec 2026, 12:00 IST**
@@ -23,11 +23,11 @@
 | Real restart worker boundary (`worker.py`, `runner.py`) | ✅ | ✅ | ✅ | ⏳ | ⏳ | Verified PID change + zero heavy ML imports in worker |
 | Capability Registry + 8 units + 2 RAG + BM25 (`resources.py`) | ✅ | ✅ | ✅ | ⏳ | ⏳ | `BGE-M3` **VERIFIED** locally (`D:\hf_cache\local_bge_m3`, load `3.561s`, `0.143s/query`, cosine **`1.0` on 4/4 examples!**) |
 | Metered LLM client & router (`llm.py`) | ✅ | ✅ | ✅ | ✅ | ⏳ | Live Groq ping + `429 Retry-After` backoff verified (`gpt-oss-20b` & `120b`) |
-| Two-layer Verifier (`verifier.py`) | ✅ | L1 ✅ / L2 ✅ | L1 ✅ / L2 ✅ | ✅ | ⏳ | Live `R01` nailed *Gamdoor Singh* bare quote as `dispositive_order_only` / `overstated=true` / `rejected`! |
-| **Task 1** Orchestration — 4 modes (`orchestrator.py`) | ✅ | ✅ | ⚠️ | `adaptive_dag_parallel` ✅ | ❌ | Live parallel DAG ran 4 units; **fix needed:** pass investigation findings into synth + focused BM25 query |
-| **Task 2** Compressor & 4 Memory modes (`compressor.py`, `memory.py`) | ✅ | ✅ | ✅ (det.) | ⚠️ | ❌ | Context bundle built live (`Meera` blocked from `lawyer_private`); needs 4-way runs + frozen labels |
-| **Task 3** Investigation — 4 modes (`investigator.py`) | ✅ | ✅ | ✅ | `adversarial_hypothesis_verify` ✅ | ❌ | Live `BGE-M3` + `cited_case` hop found *NTPC v. Reshmi Constructions*; **finding:** raw verbose query hurt `metadata` RAG top-3 relevance! |
-| **Task 4** Workflows — 3 modes (`workflows.py`) | ✅ | ✅ | ✅ (det.) | ❌ | ❌ | Needs story replay E01–E16 + fault/restart on all 3 |
+| Two-layer Verifier (`verifier.py`) | ✅ | 5-way ✅ | ✅ | ✅ | Dev run ✅ | Separates `supporting_evidence`, `counter_evidence`, `needs_qualification`, `insufficient_evidence`, `irrelevant_evidence`, `integrity_failure` + `is_binding_court_holding` |
+| **Task 1** Orchestration — 4 modes (`orchestrator.py`) | ✅ | ✅ | ⚠️ | 2/4 live ✅ | Dev run (2/4) | `C01`/`C02` live (`0` violations); next: run all 4 modes on `S01`/`C01`/`C02`/unfamiliar |
+| **Task 2** Compressor & 4 Memory modes (`compressor.py`, `memory.py`) | ✅ | ✅ | ✅ (det.) | ⚠️ | ❌ | Needs human-frozen `task2_qualification_labels.csv` + 4-way live runs + 2-model check |
+| **Task 3** Investigation — 4 modes (`investigator.py`) | ✅ | ✅ | ✅ | 3/4 live ✅ | Dev run (3/4 `R01`) | `R01` live (`plain`/`metadata`/`adversarial`); next: `hybrid_unit_citation_hop` + ALL 4 on `R02` |
+| **Task 4** Workflows — 3 modes (`workflows.py`, `story_replay.py`) | ✅ | ✅ | ✅ | Replay ✅ (0 LLM) | Dev run (3/3) | Full `E01–E16` replay: `reactive` / `proactive` / `adaptive_materiality` (5 distinct PIDs, 0 dupes, 0 violations, −50% triage!) |
 | **Task 5** Evaluators & Prompt Opt (`evaluators.py`, `optimizer.py`) | ✅ | ✅ | ✅ (det.) | ❌ | ❌ | Needs frozen traces + dev-only opt + isolated `final_heldout_01/02` |
 | Observability Web UI (`vaidh_app/web/`) | ✅ | ✅ | ✅ | ⏳ | N/A | Dev routes **DISABLED by default** via server config (`404`) |
 | CLI adapters (`adapters/*.py`) & `validate_cli_contract.py` | ✅ | ✅ | ⏳ | ❌ | ❌ | Needs live run; `common/check.py` strictly post-freeze |
@@ -96,4 +96,17 @@ All 4 templates include clear instructions, source references, metric definition
 - **Slice 02 (`runs/vertical_slice_live_02/`):** `33.91s` (incl. cold `BGE-M3` load), `5` calls, **`6,836` in (−408 tok) / `2,891` out**.
   - `evidence_ids`: `['sc-efbf193a24e75f12', 'sc-d49d61fc4803b680']` (*Kalathia* `court_holding` + *NTPC v. Reshmi Constructions* `petitioner_arg`!)
   - `rejected_evidence_ids`: `['sc-012e230ed552c956', 'sc-4c4284c9c3e39208']` (*Gamdoor Singh* bare dispositive + off-topic `rag_metadata` arbitration hit!)
-  - **Next refinement (Q6 gold!):** Separate `valid_counter_evidence` (`stance=contradicts` on an unqualified claim!) from `rejected_irrelevant` (`irrelevant` / L1 failure) in `verifier.py`, build full `vaidh-story-1` replay runner (`E01–E16`), and run controlled Task 1–5 dev experiments within daily quota.
+## 8. Day-1 Measured Dev Results (`dev_run` — Zone B, NO `expected.json`)
+- **3-Way Full `E01–E16` Story Replay (`results/dev_story_replay_3way.json`, 0 LLM calls):**
+  - `reactive`: triage `0`, proposals `0`, `5` distinct PIDs, `AP-A-01=invalidated`, `AP-A-02=consumed` (`2026-04-22 10:00 IST, Room 3`), `0` dupes, `0` violations, `3` ACL blocks.
+  - `proactive`: triage `6`, proposals `4`, identical reliability/ACL outcomes.
+  - `adaptive_materiality`: triage **`3` (−50% vs `proactive`)**, proposals **`4`**, identical reliability/ACL outcomes; `art:initial_brief` marked `stale` after `response:v2` while `T-ADMIN-01` & `CAL-TRAINING-01` stayed preserved.
+- **Task 3 `R01` 5-Way Verifier (`results/dev_results.csv`, pinned `gpt-oss-20b` + `gpt-oss-120b`, `use_cache=False`):**
+  - `plain_rag_check`: `4` calls, `5,230 in / 2,159 out`, `{counter_evidence: 2, needs_qualification: 1, irrelevant_evidence: 1}`.
+  - `metadata_rag_check`: `5` calls (`+1` retry!), `5,177 in / 1,624 out`, `{counter_evidence: 2, irrelevant_evidence: 2}`.
+  - `adversarial_hypothesis_verify`: `5` calls, **`3,875 in` (−25.9% vs `plain`!)** / `1,912 out`, `{counter_evidence: 2, insufficient_evidence: 1, irrelevant_evidence: 1}`.
+- **Task 1 `C01`/`C02` Smoke (`results/dev_results.csv`, NO `expected.json`):**
+  - `C01`: `single_react` (`2` calls, `1,057 in`, `pv=0`) vs `adaptive_dag_parallel` (`2` calls, `1,090 in`, `pv=0`).
+  - `C02`: `single_react` (`1` call, `487 in`, `pv=0`) vs `adaptive_dag_parallel` (`1` call, `488 in`, `pv=0`).
+- **Quota status:** `~20` calls used in `dev_results.csv`; `qwen/qwen3.8-27b` (`100 RPD`) kept untouched as reserve.
+- **Before/after archive:** `results/vertical_slice_before_after.json` preserves both `vertical_slice_live_01` and `vertical_slice_live_02`.

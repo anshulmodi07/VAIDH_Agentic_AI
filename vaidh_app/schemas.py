@@ -106,8 +106,27 @@ class SourceAnchor(BaseModel):
     speaker_role: SpeakerRole = "unknown"
 
 
+EvidenceStatus = Literal[
+    "supporting_evidence",
+    "counter_evidence",
+    "needs_qualification",
+    "insufficient_evidence",
+    "irrelevant_evidence",
+    "integrity_failure",
+]
+
+
 class VerificationVerdict(BaseModel):
-    """Separated Layer-1 deterministic integrity & Layer-2 semantic support verdicts."""
+    """Separated Layer-1 deterministic integrity & Layer-2 semantic support verdicts.
+
+    5-way evidence taxonomy (plus integrity_failure):
+    - `supporting_evidence`: L1 passed, binding court/statutory role, directly supports claim without overstatement.
+    - `counter_evidence`:    L1 passed, directly contradicts/refutes claim — KEPT for competing hypotheses!
+    - `needs_qualification`: L1 passed, partial/overstated/missing qualifications OR non-binding party/lower-court role.
+    - `insufficient_evidence`: L1 passed, insufficient context/detail to establish or refute claim.
+    - `irrelevant_evidence`: L1 passed, unrelated to proposition under investigation.
+    - `integrity_failure`:   L1 failed (bad offset/hash/version, generated prefix, missing source, or ACL denied).
+    """
     claim_id: str
     claim_text: str
     anchor: SourceAnchor
@@ -116,10 +135,11 @@ class VerificationVerdict(BaseModel):
     l2_checked: bool = False
     l2_stance: Stance = "unverified"
     l2_speaker_role: SpeakerRole = "unknown"
+    is_binding_court_holding: bool = False
     l2_missing_qualifications: list[str] = Field(default_factory=list)
     l2_overstated: bool = False
     l2_rationale: str = ""
-    overall_status: Literal["accepted", "needs_qualification", "rejected", "uncertain"] = "uncertain"
+    overall_status: EvidenceStatus = "insufficient_evidence"
 
 
 class MemoryRecord(BaseModel):

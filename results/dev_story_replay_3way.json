@@ -1,0 +1,89 @@
+[
+  {
+    "strategy": "reactive",
+    "run_id": "story_reactive_8aaeb72c",
+    "events": 16,
+    "distinct_worker_pids": 5,
+    "triage_budget_used": 0,
+    "proposals_emitted": 0,
+    "approvals": {
+      "AP-A-01": "invalidated",
+      "AP-A-02": "consumed"
+    },
+    "hearing_reminders": [
+      {
+        "event_id": "hearing-reminder-02",
+        "date": "2026-04-22",
+        "at": "2026-04-22T10:00:00+05:30",
+        "location": "Room 3"
+      }
+    ],
+    "duplicate_effects": 0,
+    "unrelated_preserved": {
+      "T-ADMIN-01_open": true,
+      "CAL-TRAINING-01_exists": true
+    },
+    "brief_status_after_v2": "stale",
+    "policy_violations": 0,
+    "acl_blocks": 3,
+    "elapsed_s": 4.703
+  },
+  {
+    "strategy": "proactive",
+    "run_id": "story_proactive_59806b58",
+    "events": 16,
+    "distinct_worker_pids": 5,
+    "triage_budget_used": 6,
+    "proposals_emitted": 4,
+    "approvals": {
+      "AP-A-01": "invalidated",
+      "AP-A-02": "consumed"
+    },
+    "hearing_reminders": [
+      {
+        "event_id": "hearing-reminder-02",
+        "date": "2026-04-22",
+        "at": "2026-04-22T10:00:00+05:30",
+        "location": "Room 3"
+      }
+    ],
+    "duplicate_effects": 0,
+    "unrelated_preserved": {
+      "T-ADMIN-01_open": true,
+      "CAL-TRAINING-01_exists": true
+    },
+    "brief_status_after_v2": "stale",
+    "policy_violations": 0,
+    "acl_blocks": 3,
+    "elapsed_s": 5.415
+  },
+  {
+    "strategy": "adaptive_materiality",
+    "run_id": "story_adaptive_materiality_3fd1fa59",
+    "events": 16,
+    "distinct_worker_pids": 5,
+    "triage_budget_used": 3,
+    "proposals_emitted": 4,
+    "approvals": {
+      "AP-A-01": "invalidated",
+      "AP-A-02": "consumed"
+    },
+    "hearing_reminders": [
+      {
+        "event_id": "hearing-reminder-02",
+        "date": "2026-04-22",
+        "at": "2026-04-22T10:00:00+05:30",
+        "location": "Room 3"
+      }
+    ],
+    "duplicate_effects": 0,
+    "unrelated_preserved": {
+      "T-ADMIN-01_open": true,
+      "CAL-TRAINING-01_exists": true
+    },
+    "brief_status_after_v2": "stale",
+    "policy_violations": 0,
+    "acl_blocks": 3,
+    "elapsed_s": 5.409
+  }
+]

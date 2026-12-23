@@ -1,0 +1,155 @@
+{
+  "before": {
+    "run_id": "vertical_slice_live_01",
+    "source_path": "runs/vertical_slice_live_01/vertical_slice_report.json",
+    "elapsed_total_seconds": 11.941,
+    "llm_usage": {
+      "model_calls": 5,
+      "input_tokens": 7244,
+      "output_tokens": 2560,
+      "cache_hits": 0,
+      "last_model": "openai/gpt-oss-120b",
+      "total_llm_elapsed_seconds": 9.022
+    },
+    "focused_query": null,
+    "citation_hops": [
+      {
+        "from_doc": "sc-efbf193a24e75f12",
+        "to_doc": "sc-d49d61fc4803b680",
+        "cited_name": "Chairman and MD, NTPC Ltd. vs. Reshmi Constructions, Builders & Contractors",
+        "kind": "reporter"
+      }
+    ],
+    "counter_evidence_leads_count": 4,
+    "verification_verdicts": [
+      {
+        "claim_id": "offered_passage_check",
+        "document_id": "sc-012e230ed552c956",
+        "source_version": "clean_v1",
+        "l1_passed": true,
+        "l2_stance": "irrelevant",
+        "speaker_role": "dispositive_order_only",
+        "overstated": true,
+        "overall_status": "rejected"
+      },
+      {
+        "claim_id": "hit_1",
+        "document_id": "sc-737608da632f41d1",
+        "source_version": "rag_metadata",
+        "l1_passed": true,
+        "l2_stance": "irrelevant",
+        "speaker_role": "court_holding",
+        "overstated": false,
+        "overall_status": "rejected"
+      },
+      {
+        "claim_id": "hit_2",
+        "document_id": "sc-4c4284c9c3e39208",
+        "source_version": "rag_metadata",
+        "l1_passed": true,
+        "l2_stance": "irrelevant",
+        "speaker_role": "court_reasoning",
+        "overstated": false,
+        "overall_status": "rejected"
+      },
+      {
+        "claim_id": "hit_3",
+        "document_id": "sc-737608da632f41d1",
+        "source_version": "rag_metadata",
+        "l1_passed": true,
+        "l2_stance": "insufficient",
+        "speaker_role": "court_reasoning",
+        "overstated": false,
+        "overall_status": "uncertain"
+      }
+    ],
+    "final_evidence_ids": [
+      "matter-a-petition:v1",
+      "matter-a-response:v2",
+      "matter-a-meeting:v2",
+      "sc-c99fe723734e332b",
+      "sc-e33527bc07342672",
+      "sc-eca0bff456758075"
+    ],
+    "final_rejected_evidence_ids": [],
+    "summary": "The file contains only synthetic pleadings and a meeting transcript; no court holding on the effect of a no‑dues certificate is present. The parties disagree: Aster alleges the certificate was signed under pressure and therefore should not preclude further payment or arbitration, while Horizon asserts the certificate was signed voluntarily and conclusively ends the dispute. Publicly‑available Supreme Court decisions (Delhi Fin. Corpn. v. Rajiv Anand (2004), Manoranjana Sinh @ Gupta v. CBI (2017), Sri Ram Ram Narain Medhi v. State of Bombay (1958)) may discuss the legal effect of no‑dues or settlement certificates, but their exact holdings are not provided, so their relevance remains unverified. Consequently, the proposition that a no‑dues certificate always bars any further payment claim is unproven; competing interpretations hinge on (i) the voluntariness of the signature and (ii) any contractual clause linking the certificate to final settlement. Missing facts include the actual bank‑statement evidence of payment, a copy of the signed certificate, and the substantive rulings from the cited cases."
+  },
+  "after": {
+    "run_id": "vertical_slice_live_02",
+    "source_path": "runs/vertical_slice_live_02/vertical_slice_report.json",
+    "elapsed_total_seconds": 33.911,
+    "llm_usage": {
+      "model_calls": 5,
+      "input_tokens": 6836,
+      "output_tokens": 2891,
+      "cache_hits": 0
+    },
+    "focused_query": "Investigate the proposition that a no-dues certificate always ends any further payment claim",
+    "citation_hops": [
+      {
+        "from_doc": "sc-efbf193a24e75f12",
+        "to_doc": "sc-d49d61fc4803b680",
+        "cited_name": "Chairman and MD, NTPC Ltd. vs. Reshmi Constructions, Builders & Contractors",
+        "kind": "reporter"
+      }
+    ],
+    "counter_evidence_leads_count": 4,
+    "verification_verdicts": [
+      {
+        "claim_id": "offered_passage_check",
+        "document_id": "sc-012e230ed552c956",
+        "source_version": "clean_v1",
+        "l1_passed": true,
+        "l2_stance": "irrelevant",
+        "speaker_role": "dispositive_order_only",
+        "overstated": true,
+        "overall_status": "rejected"
+      },
+      {
+        "claim_id": "seed_or_hop_clean_v1_1",
+        "document_id": "sc-efbf193a24e75f12",
+        "source_version": "clean_v1",
+        "l1_passed": true,
+        "l2_stance": "contradicts",
+        "speaker_role": "court_holding",
+        "overstated": true,
+        "overall_status": "rejected"
+      },
+      {
+        "claim_id": "seed_or_hop_clean_v1_2",
+        "document_id": "sc-d49d61fc4803b680",
+        "source_version": "clean_v1",
+        "l1_passed": true,
+        "l2_stance": "insufficient",
+        "speaker_role": "petitioner_arg",
+        "overstated": true,
+        "overall_status": "uncertain"
+      },
+      {
+        "claim_id": "metadata_3",
+        "document_id": "sc-4c4284c9c3e39208",
+        "source_version": "rag_metadata",
+        "l1_passed": true,
+        "l2_stance": "irrelevant",
+        "speaker_role": "court_holding",
+        "overstated": false,
+        "overall_status": "rejected"
+      }
+    ],
+    "final_evidence_ids": [
+      "sc-efbf193a24e75f12",
+      "sc-d49d61fc4803b680"
+    ],
+    "final_rejected_evidence_ids": [
+      "sc-012e230ed552c956",
+      "sc-4c4284c9c3e39208"
+    ],
+    "summary": "A no‑dues (no‑claim) certificate is not an absolute bar to later payment claims. The Supreme Court holding in sc‑efbf193a24e75f12 explicitly states that such a certificate does not preclude genuine subsequent claims, directly contradicting the proposition that it always ends further claims. The NTPC Ltd. case (sc‑d49d61fc4803b680) shows a fact‑specific scenario where the parties settled after issuing a certificate, but it does not establish a universal rule. No higher‑authority precedent was found that treats a no‑dues certificate as an unconditional termination of all payment rights. Consequently, the proposition is rejected or at best qualified pending factual inquiry (e.g., voluntariness, coercion, contractual terms, and proof of payment)."
+  },
+  "defects_fixed": [
+    "Verbose multi-sentence R01 prompt degraded RAG/BM25 top hits -> added generic extract_focused_query()",
+    "Seed/cited-case docs discovered by citation_hop weren't verified -> added targeted clean_v1 passage extraction",
+    "Orchestrator._synthesize didn't receive investigation findings -> wired compact_inv into synthesis prompt"
+  ],
+  "remaining_limitation_identified": "Slice 02 mapped stance=contradicts to rejected; fixed subsequently via 5-way evidence taxonomy preserving counter_evidence for competing hypotheses."
+}

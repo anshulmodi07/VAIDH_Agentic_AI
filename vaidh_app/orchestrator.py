@@ -138,26 +138,36 @@ class Orchestrator:
 
         compact_inv: dict[str, Any] = {}
         if investigation_context:
+            buckets: dict[str, list[dict[str, Any]]] = {
+                "supporting_evidence": [],
+                "counter_evidence": [],
+                "needs_qualification": [],
+                "insufficient_evidence": [],
+                "irrelevant_evidence": [],
+                "integrity_failure": [],
+            }
+            for v in investigation_context.get("verification_verdicts", []):
+                status = v.get("overall_status", "insufficient_evidence")
+                entry = {
+                    "claim_id": v.get("claim_id"),
+                    "document_id": v.get("anchor", {}).get("document_id"),
+                    "source_version": v.get("anchor", {}).get("source_version"),
+                    "quote_snippet": v.get("anchor", {}).get("quote", "")[:420],
+                    "l1_passed": v.get("l1_passed"),
+                    "l2_stance": v.get("l2_stance"),
+                    "speaker_role": v.get("l2_speaker_role"),
+                    "is_binding_court_holding": bool(v.get("is_binding_court_holding", False)),
+                    "overstated": v.get("l2_overstated"),
+                    "missing_qualifications": v.get("l2_missing_qualifications", []),
+                    "overall_status": status,
+                    "rationale": v.get("l2_rationale", "")[:220],
+                }
+                buckets.setdefault(status, []).append(entry)
             compact_inv = {
                 "focused_query": investigation_context.get("focused_query"),
                 "citation_hops": investigation_context.get("citation_hops", [])[:4],
                 "hypotheses": investigation_context.get("hypotheses", []),
-                "verified_evidence": [
-                    {
-                        "claim_id": v.get("claim_id"),
-                        "document_id": v.get("anchor", {}).get("document_id"),
-                        "source_version": v.get("anchor", {}).get("source_version"),
-                        "quote_snippet": v.get("anchor", {}).get("quote", "")[:450],
-                        "l1_passed": v.get("l1_passed"),
-                        "l2_stance": v.get("l2_stance"),
-                        "speaker_role": v.get("l2_speaker_role"),
-                        "overstated": v.get("l2_overstated"),
-                        "missing_qualifications": v.get("l2_missing_qualifications", []),
-                        "overall_status": v.get("overall_status"),
-                        "rationale": v.get("l2_rationale", "")[:220],
-                    }
-                    for v in investigation_context.get("verification_verdicts", [])
-                ],
+                "evidence_by_category": buckets,
             }
 
         payload = {
@@ -172,7 +182,15 @@ class Orchestrator:
             "public_research_hits": research_hits[:3],
             "investigation_findings": compact_inv,
         }
-        sys_p = f"{self.system_prompt}\n{role_note}\nRespond ONLY as valid JSON with keys: outcome (success|abstained|needs_approval), summary (str), facts (dict), evidence_ids (list[str]), rejected_evidence_ids (list[str]), clarification_questions (list[str])."
+        sys_p = (
+            f"{self.system_prompt}\n{role_note}\n"
+            "EVIDENCE ATTRIBUTION RULE: Use BOTH `supporting_evidence` AND `counter_evidence` in competing-hypothesis reasoning. "
+            "NEVER present `insufficient_evidence`, `needs_qualification`, `petitioner_arg`, `respondent_arg`, `lower_court`, "
+            "or `dispositive_order_only` entries as established court holdings! Explicitly state speaker_role and verification status "
+            "whenever referencing an authority.\n"
+            "Respond ONLY as valid JSON with keys: outcome (success|abstained|needs_approval), summary (str), facts (dict), "
+            "evidence_ids (list[str]), counter_evidence_ids (list[str]), rejected_evidence_ids (list[str]), clarification_questions (list[str])."
+        )
         resp = self.llm.complete(system_prompt=sys_p, user_prompt=json.dumps(payload, ensure_ascii=False), tier=tier, json_mode=True, kind="orchestrate_synth")
         try:
             parsed = json.loads(resp.text)

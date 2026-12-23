@@ -160,12 +160,17 @@ def test_worker_subprocess_excludes_heavy_immutable_encoder_and_resources():
     assert "WORKER_CLEAN_OK" in proc.stdout
 
 
-def test_semantic_investigation_never_silently_substitutes_bm25(tmp_path: Path):
+def test_semantic_investigation_never_silently_substitutes_bm25(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     """If BGE-M3 is unavailable, semantic modes MUST raise explicitly instead of silently running BM25."""
     actors = _story_actors()
     store = SQLiteStore(tmp_path / "inv.db")
     res = CorpusResources()
     llm = MeteredLLMClient(use_cache=False)
+
+    def _boom(*args, **kwargs):
+        raise RuntimeError("Simulated BGE-M3 encoder outage")
+
+    monkeypatch.setattr(res, "search_rag_query", _boom)
     try:
         with pytest.raises(EmbeddingEncoderUnavailableError):
             run_investigation(
