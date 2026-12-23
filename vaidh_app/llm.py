@@ -223,7 +223,17 @@ class MeteredLLMClient:
                 )
                 last_err = exc
                 if attempt < self.config.llm_max_retries:
-                    time.sleep(min(2.0 ** attempt, 8.0))
+                    wait_s = min(2.0 ** attempt, 8.0)
+                    if isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code == 429:
+                        ra = exc.response.headers.get("retry-after")
+                        if ra:
+                            try:
+                                wait_s = min(float(ra) + 0.5, 60.0)
+                            except ValueError:
+                                pass
+                        else:
+                            wait_s = 12.0
+                    time.sleep(wait_s)
         raise RuntimeError(f"LLM call failed after {self.config.llm_max_retries + 1} attempts: {type(last_err).__name__}: {last_err}")
 
     def _dispatch_http(
@@ -276,7 +286,8 @@ class MeteredLLMClient:
                 r = client.post(base, headers=headers, json=body)
                 r.raise_for_status()
                 data = r.json()
-            text = data["choices"][0]["message"]["content"]
+            msg = data["choices"][0]["message"]
+            text = msg.get("content") or ""
             usage = data.get("usage", {})
             return text, int(usage.get("prompt_tokens", 0)), int(usage.get("completion_tokens", 0))
 

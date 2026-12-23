@@ -21,12 +21,12 @@
 | Generic Dependency Graph (`dep_graph.py`) | ✅ | ✅ | ✅ | ⏳ | ⏳ | Cycle-safe BFS invalidation & preservation tested |
 | SQLite WAL store + `BEGIN IMMEDIATE` (`store.py`) | ✅ | ✅ | ✅ | ⏳ | ⏳ | TOCTOU, idempotency conflict, tombstones tested |
 | Real restart worker boundary (`worker.py`, `runner.py`) | ✅ | ✅ | ✅ | ⏳ | ⏳ | Verified PID change + zero heavy ML imports in worker |
-| Capability Registry + 8 units + 2 RAG + BM25 (`resources.py`) | ✅ | ✅ | ✅ | ⏳ | ⏳ | `BGE-M3` 4-stream download in progress (rev `5617a9f6...`) |
-| Metered LLM client & router (`llm.py`) | ✅ | ✅ | ⚠️ | ❌ | ❌ | **Blocked:** `.env` API key not configured yet |
-| Two-layer Verifier (`verifier.py`) | ✅ | L1 ✅ / L2 ✅ | L1 ✅ / L2 ❌ | ❌ | ❌ | L2 semantic check needs live LLM |
-| **Task 1** Orchestration — 4 modes (`orchestrator.py`) | ✅ | ✅ | ❌ | ❌ | ❌ | Needs live end-to-end vertical slice + 4-way runs |
-| **Task 2** Compressor & 4 Memory modes (`compressor.py`, `memory.py`) | ✅ | ✅ | ✅ (det.) | ❌ | ❌ | Needs human-frozen `task2_qualification_labels.csv` + live runs |
-| **Task 3** Investigation — 4 modes (`investigator.py`) | ✅ | ✅ | Guard only | ❌ | ❌ | No silent BM25 fallback; **blocked on `BGE-M3` + live LLM** |
+| Capability Registry + 8 units + 2 RAG + BM25 (`resources.py`) | ✅ | ✅ | ✅ | ⏳ | ⏳ | `BGE-M3` **VERIFIED** locally (`D:\hf_cache\local_bge_m3`, load `3.561s`, `0.143s/query`, cosine **`1.0` on 4/4 examples!**) |
+| Metered LLM client & router (`llm.py`) | ✅ | ✅ | ✅ | ✅ | ⏳ | Live Groq ping + `429 Retry-After` backoff verified (`gpt-oss-20b` & `120b`) |
+| Two-layer Verifier (`verifier.py`) | ✅ | L1 ✅ / L2 ✅ | L1 ✅ / L2 ✅ | ✅ | ⏳ | Live `R01` nailed *Gamdoor Singh* bare quote as `dispositive_order_only` / `overstated=true` / `rejected`! |
+| **Task 1** Orchestration — 4 modes (`orchestrator.py`) | ✅ | ✅ | ⚠️ | `adaptive_dag_parallel` ✅ | ❌ | Live parallel DAG ran 4 units; **fix needed:** pass investigation findings into synth + focused BM25 query |
+| **Task 2** Compressor & 4 Memory modes (`compressor.py`, `memory.py`) | ✅ | ✅ | ✅ (det.) | ⚠️ | ❌ | Context bundle built live (`Meera` blocked from `lawyer_private`); needs 4-way runs + frozen labels |
+| **Task 3** Investigation — 4 modes (`investigator.py`) | ✅ | ✅ | ✅ | `adversarial_hypothesis_verify` ✅ | ❌ | Live `BGE-M3` + `cited_case` hop found *NTPC v. Reshmi Constructions*; **finding:** raw verbose query hurt `metadata` RAG top-3 relevance! |
 | **Task 4** Workflows — 3 modes (`workflows.py`) | ✅ | ✅ | ✅ (det.) | ❌ | ❌ | Needs story replay E01–E16 + fault/restart on all 3 |
 | **Task 5** Evaluators & Prompt Opt (`evaluators.py`, `optimizer.py`) | ✅ | ✅ | ✅ (det.) | ❌ | ❌ | Needs frozen traces + dev-only opt + isolated `final_heldout_01/02` |
 | Observability Web UI (`vaidh_app/web/`) | ✅ | ✅ | ✅ | ⏳ | N/A | Dev routes **DISABLED by default** via server config (`404`) |
@@ -41,9 +41,18 @@
 - **OS:** Windows (PowerShell 5.1) | **Git:** 2.49.0 | **Python:** 3.13.3
 - **Stack:** `torch 2.11.0+cpu`, `transformers 5.17.0`, `sentence-transformers 6.1.0`, `numpy 2.2.5`, `pydantic 2.11.7`, `sqlite3 3.49.1`, `fastapi 0.116.1`, `pytest 9.2.0`
 - **Dataset (`VAIDH_Agentic_AI_Data_230/`):** `verify_data.py` **passed** (58/58 files, read-only, gitignored).
-- **`BGE-M3` diagnosis:** Default `huggingface_hub` stalled at `0 bytes` (`hf_xet` Windows hang). DNS (`52.84.206.123`), HF API (`200`), and Range requests (`206` from `us.aws.cdn.hf.co`, `2,165.9 MB`, `1.45 MB/s` single-stream) all work! Switched to resumable 4-stream downloader `scripts/download_bge_m3.py` → `D:/hf_cache/local_bge_m3` (52.27 GB free on `D:`).
+- **`BGE-M3` verified locally:** Pinned rev `5617a9f61b028005a4858fdac845db406aefb181` downloaded via resumable 4-stream HTTP downloader (`scripts/download_bge_m3.py`, `2,165.9 MB` in `702.4s`, `3.08 MB/s`) to `D:/hf_cache/local_bge_m3`. Measured CPU load: **`3.561s`**; encoding 4 example queries: **`0.571s`** (`0.143s/query`); cosines vs `rag/query_embeddings.npy`: **`[1.0, 1.0, 1.0, 1.0]` (`min_cosine=1.0`, `passed=true`)**.
 - **Evaluation isolation:** `common/expected.json` and `research/reference_evidence.json` remain **completely unread**. `common/check.py` has **never been run**. Static test checks runtime modules do not reference them.
-- **Secrets:** `.env` does **NOT** exist yet; `HF_TOKEN` not set. No credentials printed or logged.
+- **Secrets & LLM provider:** `.env` present (`LLM_PROVIDER=groq`, `api_key_present=true`, **zero secrets printed**).
+  - Measured ping: `T1_fast` (`openai/gpt-oss-20b`): `in=123 out=107 1.50s` OK · `T2_deep` (`openai/gpt-oss-120b`): `in=124 out=108 1.09s` OK.
+  - **Measured Groq quota headers (critical!):**
+    - `openai/gpt-oss-20b`: **`100` req/day**, **`8,000` TPM**
+    - `openai/gpt-oss-120b`: **`100` req/day**, **`8,000` TPM**
+    - Other available models on key (quotas unchecked): `qwen/qwen3.8-27b`, `openai/gpt-oss-safeguard-20b`, `allam-2-7b`.
+  - **Bug caught & fixed on first live slice:** `orchestrator.py` parallel `ThreadPoolExecutor` worker thread attempted direct SQLite trace insert → `sqlite3.ProgrammingError`. Fixed cleanly by returning `(result, trace_event_dict)` from worker threads and persisting traces strictly on the main thread. Also added `429 Retry-After`-aware backoff in `llm.py`.
+- **Dual-profile `BGE-M3` semantic RAG smoke check (`R01`, `R02`):**
+  - `R01`: `plain` → `['sc-efbf193a24e75f12', 'sc-ab2a746e4d3deaf9']` (`L1=4/4`, `0.555s`); `metadata` → `['sc-efbf193a24e75f12', 'sc-737608da632f41d1', 'sc-4c4284c9c3e39208']` (`L1=4/4`, cache hit `0.0s`).
+  - `R02`: `plain` → `['sc-ab2a746e4d3deaf9', 'sc-be3a73f3012233ce', 'sc-2438a5933b0f5db1']` (`L1=3/3`, `0.236s`); `metadata` → `['sc-abaf0e20b5b849c1', 'sc-737608da632f41d1', 'sc-4c4284c9c3e39208']` (`L1=3/3`, cache hit `0.0s`).
 
 ---
 
@@ -71,8 +80,8 @@ All 4 templates include clear instructions, source references, metric definition
 ---
 
 ## 6. Active Blockers
-1. **LLM API config (`.env`):** Waiting for user to populate `.env` (`LLM_PROVIDER`, key, `LLM_MODEL_FAST`, `LLM_MODEL_DEEP`).
-2. **`BGE-M3` download:** Active in background via `scripts/download_bge_m3.py` (will verify cosine ≥ `0.9999` vs `rag/query_embeddings.npy` upon completion).
+1. **LLM API config (`.env`):** **ONLY remaining blocker!** Waiting for user to populate `.env` (`LLM_PROVIDER`, key, `LLM_MODEL_FAST`, `LLM_MODEL_DEEP`).
+*(Previous `BGE-M3` download blocker is RESOLVED — verified cosine `1.0` on 4/4 examples.)*
 
 ---
 

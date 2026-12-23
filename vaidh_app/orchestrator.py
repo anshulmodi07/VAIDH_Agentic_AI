@@ -84,17 +84,33 @@ class Orchestrator:
             self._trace(actor, "tool_call", "retrieve_bm25", "failed", {"query": query}, {"error": str(exc)}, start_ts=t0)
             return []
 
-    def _safe_unit(self, unit_id: str, doc_id: str, actor: ActorScope, deps: list[str] | None = None) -> dict[str, Any] | None:
+    def _call_unit_pure(self, unit_id: str, doc_id: str, deps: list[str] | None = None) -> tuple[dict[str, Any] | None, dict[str, Any]]:
+        """Thread-safe unit call: performs zero SQLite writes inside worker threads."""
         t0 = _utc_iso()
         cap = f"unit:{unit_id}"
         try:
             res = self.resources.call_unit(unit_id, doc_id)
-            self._trace(actor, "unit_call", f"unit:{unit_id}:{doc_id}", "ok", {"unit_id": unit_id, "document_id": doc_id}, {"source_version": res["source_version"]}, deps=deps, start_ts=t0)
-            return res
+            ev = {
+                "event_type": "unit_call", "step_id": f"unit:{unit_id}:{doc_id}", "status": "ok",
+                "inputs": {"unit_id": unit_id, "document_id": doc_id},
+                "outputs": {"source_version": res["source_version"]},
+                "deps": deps or [], "start_ts": t0, "end_ts": _utc_iso(),
+            }
+            return res, ev
         except (CapabilityUnavailableError, KeyError) as exc:
             self.resources.registry.record_failure(cap)
-            self._trace(actor, "unit_call", f"unit:{unit_id}:{doc_id}", "unavailable", {"unit_id": unit_id, "document_id": doc_id}, {"error": str(exc)}, deps=deps, start_ts=t0)
-            return None
+            ev = {
+                "event_type": "unit_call", "step_id": f"unit:{unit_id}:{doc_id}", "status": "unavailable",
+                "inputs": {"unit_id": unit_id, "document_id": doc_id},
+                "outputs": {"error": str(exc)},
+                "deps": deps or [], "start_ts": t0, "end_ts": _utc_iso(),
+            }
+            return None, ev
+
+    def _safe_unit(self, unit_id: str, doc_id: str, actor: ActorScope, deps: list[str] | None = None) -> dict[str, Any] | None:
+        res, ev = self._call_unit_pure(unit_id, doc_id, deps=deps)
+        self._trace(actor, ev["event_type"], ev["step_id"], ev["status"], ev["inputs"], ev["outputs"], deps=ev["deps"], start_ts=ev["start_ts"])
+        return res
 
     def _synthesize(
         self,
@@ -182,9 +198,28 @@ class Orchestrator:
                     if any(k in goal.lower() for k in ("cite", "authority", "precedent", "case", "certificate")):
                         needed_units.append("citations")
                     with ThreadPoolExecutor(max_workers=min(4, len(needed_units))) as ex:
-                        futs = {uid: ex.submit(self._safe_unit, uid, top_id, actor, ["retrieve_bm25"]) for uid in needed_units}
+                        futs = {uid: ex.submit(self._call_unit_pure, uid, top_id, ["retrieve_bm25"]) for uid in needed_units}
                         for uid, fut in futs.items():
-                            unit_outputs[uid] = fut.result()
+                            res_u, ev_u = fut.result()
+                            unit_outputs[uid] = res_u
+                            # Persist trace on main thread (SQLite connection safety!)
+                            self.store.append_trace(TraceEvent(
+                                ts=ev_u["end_ts"],
+                                event_type=ev_u["event_type"],
+                                step_id=ev_u["step_id"],
+                                actor_id=actor.actor_id,
+                                worker_pid=os.getpid(),
+                                status=ev_u["status"],
+                                inputs=ev_u["inputs"],
+                                outputs=ev_u["outputs"],
+                                metadata={
+                                    "mode": self.mode,
+                                    "dependencies": ev_u["deps"],
+                                    "start_ts": ev_u["start_ts"],
+                                    "end_ts": ev_u["end_ts"],
+                                    "parallel_branch": True,
+                                },
+                            ))
             out = self._synthesize(
                 goal=goal, actor=actor, ctx_bundle=ctx, research_hits=research_hits,
                 remaining_budget=max(0, max_model_calls - self.llm.model_calls),
