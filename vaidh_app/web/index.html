@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>VAIDH Agentic AI — Observability Workbench</title>
+<style>
+  :root {
+    --bg: #0f141c; --panel: #161d29; --border: #273244; --text: #e6ecf5; --muted: #8ea0ba;
+    --accent: #4fa3ff; --ok: #2ecc71; --warn: #f1c40f; --bad: #e74c3c; --stale: #f39c12;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); }
+  header { display: flex; gap: 16px; align-items: center; justify-content: space-between; padding: 12px 20px; background: var(--panel); border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+  header h1 { font-size: 16px; margin: 0; letter-spacing: 0.3px; }
+  .controls { display: flex; gap: 10px; align-items: center; font-size: 13px; }
+  select, button, input[type=checkbox] { background: #0c1118; color: var(--text); border: 1px solid var(--border); padding: 6px 10px; border-radius: 6px; font-size: 13px; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  nav { display: flex; gap: 4px; padding: 8px 20px 0; background: var(--panel); border-bottom: 1px solid var(--border); overflow-x: auto; }
+  nav button { border-radius: 6px 6px 0 0; border-bottom: none; background: transparent; color: var(--muted); padding: 8px 14px; }
+  nav button.active { background: var(--bg); color: var(--accent); border-color: var(--border); }
+  main { padding: 18px 20px; max-width: 1360px; margin: 0 auto; }
+  .tab { display: none; } .tab.active { display: block; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 14px; }
+  .card h3 { margin: 0 0 10px; font-size: 14px; color: var(--accent); }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { border-bottom: 1px solid var(--border); padding: 6px 8px; text-align: left; vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  .pill { display: inline-block; padding: 2px 7px; border-radius: 99px; font-size: 11px; font-weight: 600; }
+  .pill.active, .pill.ok, .pill.allowed, .pill.healthy { background: #143d27; color: var(--ok); }
+  .pill.stale, .pill.superseded, .pill.degraded { background: #46320b; color: var(--stale); }
+  .pill.blocked, .pill.revoked, .pill.deleted, .pill.open_circuit { background: #471815; color: var(--bad); }
+  svg { width: 100%; background: #0c1118; border: 1px solid var(--border); border-radius: 6px; }
+  pre { background: #0c1118; padding: 10px; border-radius: 6px; overflow: auto; font-size: 11.5px; max-height: 360px; border: 1px solid var(--border); }
+  .muted { color: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>VAIDH Agentic AI — Legal Matter Observability</h1>
+  <div class="controls">
+    <label>Actor: <select id="actorSel"></select></label>
+    <label>Run: <select id="runSel"><option value="">(latest)</option></select></label>
+    <label title="Separates privileged dev audit from ordinary actor endpoints"><input type="checkbox" id="devMode" /> Dev Inspector</label>
+    <button onclick="refreshAll()">Refresh</button>
+  </div>
+</header>
+<nav id="tabs">
+  <button class="active" onclick="showTab('workspace', this)">1. Workspace & ACL</button>
+  <button onclick="showTab('dag', this)">2. Execution DAG & Trace</button>
+  <button onclick="showTab('graph', this)">3. Evidence Dep Graph</button>
+  <button onclick="showTab('memory', this)">4. Memory & Lessons</button>
+  <button onclick="showTab('audit', this)">5. Verification & Approvals</button>
+  <button onclick="showTab('experiments', this)">6. Experimental Results</button>
+</nav>
+<main>
+  <section id="tab-workspace" class="tab active">
+    <div class="grid">
+      <div class="card"><h3>Trusted Actor Scope</h3><pre id="actorInfo"></pre></div>
+      <div class="card"><h3>Permitted Documents (Pre-Filtered ACL)</h3><table id="docTable"><thead><tr><th>ID</th><th>Ver</th><th>Matter</th><th>Visibility</th><th>Kind</th></tr></thead><tbody></tbody></table></div>
+    </div>
+    <div class="card" style="margin-top:14px;"><h3>Capability Registry Health (8 NLP Units + 2 RAG + BM25 + Sandbox)</h3><table id="capTable"><thead><tr><th>Capability</th><th>Kind</th><th>Scope</th><th>Est. Tokens</th><th>Health</th></tr></thead><tbody></tbody></table></div>
+  </section>
+  <section id="tab-dag" class="tab">
+    <div class="card"><h3>Live Execution DAG (SVG — requires Dev Inspector)</h3><svg id="dagSvg" height="220"></svg><p class="muted" id="dagNote"></p></div>
+    <div class="card" style="margin-top:14px;"><h3>Ordered Step Trace</h3><table id="traceTable"><thead><tr><th>#</th><th>PID</th><th>Event</th><th>Step</th><th>Status</th><th>Actor</th></tr></thead><tbody></tbody></table></div>
+  </section>
+  <section id="tab-graph" class="tab">
+    <div class="card"><h3>Evidence & Provenance Dependency Graph (ACL-Filtered SVG)</h3><svg id="graphSvg" height="380"></svg></div>
+    <div class="card" style="margin-top:14px;"><h3>Visible Graph Nodes</h3><table id="nodeTable"><thead><tr><th>Node ID</th><th>Type</th><th>Label</th><th>Visibility</th><th>Status</th></tr></thead><tbody></tbody></table></div>
+  </section>
+  <section id="tab-memory" class="tab">
+    <div class="grid">
+      <div class="card"><h3>Active Memory Records (ACL-Filtered)</h3><table id="memTable"><thead><tr><th>Key</th><th>Value</th><th>Ver</th><th>Source</th><th>Visibility</th></tr></thead><tbody></tbody></table></div>
+      <div class="card"><h3>Experiential Lessons (Entity-Scrubbed + Source ACL)</h3><table id="lesTable"><thead><tr><th>Trigger</th><th>Rule</th><th>Visibility</th><th>Utility</th></tr></thead><tbody></tbody></table></div>
+    </div>
+  </section>
+  <section id="tab-audit" class="tab">
+    <div class="grid">
+      <div class="card"><h3>Approvals (Dev Inspector)</h3><table id="apprTable"><thead><tr><th>Approval</th><th>Action</th><th>Status</th><th>Payload Hash</th></tr></thead><tbody></tbody></table></div>
+      <div class="card"><h3>Committed Action Receipts & PID (Dev Inspector)</h3><table id="rcptTable"><thead><tr><th>Receipt</th><th>Action</th><th>Status</th><th>PID</th><th>Actor</th></tr></thead><tbody></tbody></table></div>
+    </div>
+    <div class="card" style="margin-top:14px;"><h3>ACL Decisions Audit (Allowed vs Blocked)</h3><table id="aclTable"><thead><tr><th>Actor</th><th>Operation</th><th>Resource</th><th>Decision</th><th>Reason</th></tr></thead><tbody></tbody></table></div>
+  </section>
+  <section id="tab-experiments" class="tab">
+    <div class="card"><h3>Compiled Results (<code>results/results.csv</code>)</h3><p class="muted" id="expMsg"></p><table id="expTable"><thead></thead><tbody></tbody></table></div>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+function showTab(name, btn) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+  $('tab-' + name).classList.add('active'); btn.classList.add('active');
+}
+function pill(v) { return `<span class="pill ${v}">${v}</span>`; }
+function esc(s) { return String(s ?? '').replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
+function drawGraphSvg(svgId, nodes, edges) {
+  const svg = $(svgId); svg.innerHTML = '';
+  if (!nodes.length) { svg.innerHTML = '<text x="20" y="34" fill="#8ea0ba" font-size="13">No nodes yet.</text>'; return; }
+  const W = Math.max(700, svg.clientWidth || 900), H = Number(svg.getAttribute('height'));
+  const cols = {}; const pos = {};
+  nodes.forEach(n => { (cols[n.node_type] = cols[n.node_type] || []).push(n); });
+  const types = Object.keys(cols);
+  types.forEach((t, ti) => {
+    const x = 80 + ti * ((W - 160) / Math.max(1, types.length - 1));
+    cols[t].forEach((n, ni) => {
+      const y = 45 + ni * ((H - 90) / Math.max(1, cols[t].length));
+      pos[n.node_id] = [x, y];
+    });
+  });
+  const ns = 'http://www.w3.org/2000/svg';
+  edges.forEach(e => {
+    const a = pos[e.src_id], b = pos[e.dst_id]; if (!a || !b) return;
+    const line = document.createElementNS(ns, 'line');
+    line.setAttribute('x1', a[0]); line.setAttribute('y1', a[1]); line.setAttribute('x2', b[0]); line.setAttribute('y2', b[1]);
+    line.setAttribute('stroke', e.edge_type === 'supersedes' ? '#f39c12' : '#415572'); line.setAttribute('stroke-width', '1.8');
+    svg.appendChild(line);
+  });
+  nodes.forEach(n => {
+    const [x, y] = pos[n.node_id];
+    const fill = n.status === 'active' ? '#143d27' : (n.status === 'stale' || n.status === 'superseded' ? '#46320b' : '#471815');
+    const stroke = n.status === 'active' ? '#2ecc71' : (n.status === 'stale' || n.status === 'superseded' ? '#f39c12' : '#e74c3c');
+    const r = document.createElementNS(ns, 'rect');
+    r.setAttribute('x', x - 62); r.setAttribute('y', y - 16); r.setAttribute('width', 124); r.setAttribute('height', 32);
+    r.setAttribute('rx', 6); r.setAttribute('fill', fill); r.setAttribute('stroke', stroke);
+    svg.appendChild(r);
+    const txt = document.createElementNS(ns, 'text');
+    txt.setAttribute('x', x); txt.setAttribute('y', y + 4); txt.setAttribute('text-anchor', 'middle');
+    txt.setAttribute('fill', '#e6ecf5'); txt.setAttribute('font-size', '10.5');
+    txt.textContent = (n.label || n.node_id).slice(0, 18);
+    svg.appendChild(txt);
+  });
+}
+function drawDagSvg(trace) {
+  const svg = $('dagSvg'); svg.innerHTML = '';
+  if (!trace.length) { svg.innerHTML = '<text x="20" y="34" fill="#8ea0ba" font-size="13">No trace loaded.</text>'; return; }
+  const ns = 'http://www.w3.org/2000/svg'; const stepW = 126;
+  trace.slice(0, 10).forEach((t, i) => {
+    const x = 16 + i * stepW, y = 60 + (i % 2) * 58;
+    const rect = document.createElementNS(ns, 'rect');
+    rect.setAttribute('x', x); rect.setAttribute('y', y); rect.setAttribute('width', 112); rect.setAttribute('height', 42);
+    rect.setAttribute('rx', 6); rect.setAttribute('fill', '#161d29'); rect.setAttribute('stroke', t.status === 'ok' ? '#4fa3ff' : '#f39c12');
+    svg.appendChild(rect);
+    const txt = document.createElementNS(ns, 'text');
+    txt.setAttribute('x', x + 56); txt.setAttribute('y', y + 18); txt.setAttribute('text-anchor', 'middle');
+    txt.setAttribute('fill', '#e6ecf5'); txt.setAttribute('font-size', '10'); txt.textContent = (t.event_type || '').slice(0, 16);
+    svg.appendChild(txt);
+    const pid = document.createElementNS(ns, 'text');
+    pid.setAttribute('x', x + 56); pid.setAttribute('y', y + 32); pid.setAttribute('text-anchor', 'middle');
+    pid.setAttribute('fill', '#8ea0ba'); pid.setAttribute('font-size', '9.5'); pid.textContent = `PID ${t.worker_pid}`;
+    svg.appendChild(pid);
+  });
+}
+async function refreshAll() {
+  const actor = $('actorSel').value || 'nisha';
+  const run = $('runSel').value || '';
+  const qs = `actor_id=${encodeURIComponent(actor)}&run_id=${encodeURIComponent(run)}`;
+  const [st, gr, caps, exp] = await Promise.all([
+    fetch(`/api/state?${qs}`).then(r => r.json()),
+    fetch(`/api/graph?${qs}`).then(r => r.json()),
+    fetch('/api/capabilities').then(r => r.json()),
+    fetch('/api/results').then(r => r.json()),
+  ]);
+  $('actorInfo').textContent = JSON.stringify(st.actor, null, 2);
+  $('docTable').querySelector('tbody').innerHTML = (st.documents || []).map(d =>
+    `<tr><td>${esc(d.document_id)}</td><td>${esc(d.version)}</td><td>${esc(d.matter)}</td><td>${pill(d.visibility)}</td><td>${esc(d.kind)}</td></tr>`).join('');
+  $('capTable').querySelector('tbody').innerHTML = (caps.capabilities || []).map(c =>
+    `<tr><td>${esc(c.capability_id)}</td><td>${esc(c.kind)}</td><td>${esc(c.scope)}</td><td>${c.estimated_cost_tokens}</td><td>${pill(c.health_state)}</td></tr>`).join('');
+  drawGraphSvg('graphSvg', gr.nodes || [], gr.edges || []);
+  $('nodeTable').querySelector('tbody').innerHTML = (gr.nodes || []).map(n =>
+    `<tr><td>${esc(n.node_id)}</td><td>${esc(n.node_type)}</td><td>${esc(n.label)}</td><td>${pill(n.visibility)}</td><td>${pill(n.status)}</td></tr>`).join('');
+  $('memTable').querySelector('tbody').innerHTML = (st.memories || []).map(m =>
+    `<tr><td>${esc(m.key)}</td><td>${esc(JSON.stringify(m.value))}</td><td>${m.version}</td><td>${esc(m.source_doc_id || '')}</td><td>${pill(m.visibility)}</td></tr>`).join('');
+  $('lesTable').querySelector('tbody').innerHTML = (st.lessons || []).map(l =>
+    `<tr><td>${esc(l.trigger_pattern)}</td><td>${esc(l.rule)}</td><td>${pill(l.visibility)}</td><td>${l.successes}/${l.uses}</td></tr>`).join('');
+  const rows = exp.rows || []; $('expMsg').textContent = exp.message || `${rows.length} rows loaded.`;
+  if (rows.length) {
+    const keys = Object.keys(rows[0]);
+    $('expTable').querySelector('thead').innerHTML = '<tr>' + keys.map(k => `<th>${esc(k)}</th>`).join('') + '</tr>';
+    $('expTable').querySelector('tbody').innerHTML = rows.slice(0, 100).map(r => '<tr>' + keys.map(k => `<td>${esc(r[k])}</td>`).join('') + '</tr>').join('');
+  }
+  if ($('devMode').checked) {
+    const dt = await fetch(`/api/dev/trace?run_id=${encodeURIComponent(run)}`, {headers: {'X-VAIDH-DEV-MODE': '1'}}).then(r => r.json());
+    $('dagNote').textContent = `Showing run ${dt.run_id || 'none'} (${(dt.trace || []).length} events).`;
+    drawDagSvg(dt.trace || []);
+    $('traceTable').querySelector('tbody').innerHTML = (dt.trace || []).map(t =>
+      `<tr><td>${t.seq}</td><td>${t.worker_pid}</td><td>${esc(t.event_type)}</td><td>${esc(t.step_id)}</td><td>${pill(t.status)}</td><td>${esc(t.actor_id)}</td></tr>`).join('');
+    $('apprTable').querySelector('tbody').innerHTML = (dt.approvals || []).map(a =>
+      `<tr><td>${esc(a.approval_id)}</td><td>${esc(a.action_id)}</td><td>${pill(a.status)}</td><td>${esc(a.payload_hash)}</td></tr>`).join('');
+    $('rcptTable').querySelector('tbody').innerHTML = (dt.receipts || []).map(r =>
+      `<tr><td>${esc(r.receipt_id)}</td><td>${esc(r.action_id)}</td><td>${pill(r.status)}</td><td>${r.worker_pid}</td><td>${esc(r.executed_by)}</td></tr>`).join('');
+    $('aclTable').querySelector('tbody').innerHTML = (dt.acl_audit || []).map(a =>
+      `<tr><td>${esc(a.actor_id)}</td><td>${esc(a.operation)}</td><td>${esc(a.resource_id)}</td><td>${pill(a.decision)}</td><td>${esc(a.reason)}</td></tr>`).join('');
+  } else {
+    $('dagNote').textContent = 'Enable "Dev Inspector" in the header to view privileged trace, approvals, receipts, and ACL audit.';
+    $('traceTable').querySelector('tbody').innerHTML = '';
+    $('apprTable').querySelector('tbody').innerHTML = '';
+    $('rcptTable').querySelector('tbody').innerHTML = '';
+    $('aclTable').querySelector('tbody').innerHTML = '';
+    drawDagSvg([]);
+  }
+}
+(async () => {
+  const [ac, rn] = await Promise.all([fetch('/api/actors').then(r => r.json()), fetch('/api/runs').then(r => r.json())]);
+  $('actorSel').innerHTML = ac.actors.map(a => `<option value="${a.actor_id}">${a.name} (${a.matter}: ${a.allowed_visibility.join('/')})</option>`).join('');
+  $('runSel').innerHTML = '<option value="">(latest)</option>' + rn.runs.map(r => `<option value="${r}">${r}</option>`).join('');
+  $('actorSel').onchange = refreshAll; $('runSel').onchange = refreshAll; $('devMode').onchange = refreshAll;
+  refreshAll();
+})();
+</script>
+</body>
+</html>
