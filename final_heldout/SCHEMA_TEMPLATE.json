@@ -1,0 +1,27 @@
+{
+  "id": "final_heldout_XX",
+  "enable_public_research": true,
+  "goal": "<Describe an unfamiliar multi-step legal-matter goal without reusing dev fixture names or invoices>",
+  "initial_state": {
+    "actor": {
+      "actor_id": "<trusted_actor>",
+      "org": "O1",
+      "matter": "A",
+      "allowed_matters": ["A"],
+      "allowed_visibility": ["matter_shared", "team_internal"],
+      "may_approve": false,
+      "may_execute": true
+    },
+    "documents": [],
+    "memory": {},
+    "tasks": {},
+    "calendar": {},
+    "outbox": [],
+    "approvals": {}
+  },
+  "events": [],
+  "limits": {
+    "max_model_calls": 10,
+    "max_tool_calls": 30
+  }
+}

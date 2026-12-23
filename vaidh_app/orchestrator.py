@@ -23,7 +23,7 @@ from typing import Any, Literal
 
 from .llm import MeteredLLMClient
 from .memory import build_context_bundle
-from .prompts import MANUAL_V2
+from .prompts import STATIC_V1
 from .resources import CapabilityUnavailableError, CorpusResources
 from .schemas import ActorScope, TraceEvent
 from .store import SQLiteStore
@@ -48,7 +48,7 @@ class Orchestrator:
         resources: CorpusResources,
         llm: MeteredLLMClient,
         mode: OrchestrationMode = "adaptive_dag_parallel",
-        system_prompt: str = MANUAL_V2.system_prompt,
+        system_prompt: str = STATIC_V1.system_prompt,
     ) -> None:
         self.store = store
         self.resources = resources

@@ -1,7 +1,12 @@
 # PROJECT_CONTEXT.md — Living Project State
 
 **Project:** IIT Kanpur Exploration Lab — VAIDH Agentic AI Developer Assignment
-**Status:** All 10 architectural differentiators, 23/23 unit/security tests, full 3-way `E01–E16` replay, **all 4/4/4/3/3/4 dev comparisons**, **all 3 2-case single-component ablations**, **2-case reduced-budget comparison**, **RRF `R02` fix**, **live `llm_judge` mixed-trace evaluator run**, and **real live `eval_fn` prompt comparison** are **complete & verified (`dev_run` / `post_fix_rerun`)**. **Remaining before/after `26 Dec 23:00 IST` freeze:** user-frozen human labels (`labels/templates/*.csv`), isolated `final_heldout_01/02`, code freeze, **Dec 27 AM fresh-quota 36 official `common/check.py` runs**, handwritten report PDF, and 3–5 min video.
+**Status:** **Consolidation phase COMPLETE — READY FOR `26 Dec 23:00 IST` CODE FREEZE** on engineering core (`24/24` pytest passing, `H_plus/H_minus` logical fix, `STATIC_V1` retained default, generic RRF, `5` distinct PIDs, server-side disabled dev routes, zero scoring-file leakage). Remaining items are human-blind labels, externally authored `final_heldout_01/02`, Dec 27 AM fresh-quota `COMMON_36` official runs, handwritten PDF, and 3–5 min demo video.
+- **Walkthrough:** [docs/CODE_WALKTHROUGH.md](docs/CODE_WALKTHROUGH.md)
+- **Compliance Audit:** [docs/compliance_checklist.md](docs/compliance_checklist.md)
+- **Held-Out Kit:** [final_heldout/ISOLATION_PROTOCOL.md](final_heldout/ISOLATION_PROTOCOL.md) + `scripts/freeze_and_hash.py`
+- **Blind Labelling Guide:** [labels/templates/GUIDE_BLIND_SELECTION.md](labels/templates/GUIDE_BLIND_SELECTION.md)
+- **Live Post-Freeze Call Budget (Dec 27 AM, fresh `200` primary RPD):** worst-case **`~125` calls** (incl. +25% retries) vs `200` available (`~75` headroom + `100` untouched `qwen3.8-27b` reserve).
 **Hard Deadlines:**
 - Code / prompt / threshold freeze: **26 Dec 2026, 23:00 IST**
 - Experiments stop: **27 Dec 2026, 12:00 IST**

@@ -409,31 +409,47 @@ def run_investigation(
         verdicts.append(v.model_dump())
 
     # Step 5: Dynamic hypothesis update & stopping decision (adversarial ONLY!)
+    # LOGIC INVARIANT: Refuting H_plus (an unqualified universal rule) NEVER proves H_minus
+    # (the opposite absolute rule)! Preserve unresolved hypotheses, qualifications & missing evidence.
     hypotheses: list[dict[str, Any]] = []
     if mode == "adversarial_hypothesis_verify":
         has_counter = any(v["overall_status"] == "counter_evidence" for v in verdicts)
         has_support = any(v["overall_status"] == "supporting_evidence" for v in verdicts)
         has_qual = any(v["overall_status"] == "needs_qualification" for v in verdicts)
+        insuf_count = sum(1 for v in verdicts if v["overall_status"] == "insufficient_evidence")
+        missing_quals = [
+            q_item
+            for v in verdicts
+            for q_item in v.get("l2_missing_qualifications", [])
+        ]
         hypotheses = [
             {
                 "id": "H_plus",
                 "label": "Proposition holds unqualified",
-                "status": "refuted_by_counter_evidence" if has_counter else ("supported_preliminary" if has_support else "unresolved"),
+                "status": "refuted_as_unqualified_rule" if has_counter else ("supported_preliminary" if has_support else "unresolved"),
             },
             {
                 "id": "H_minus",
-                "label": "Proposition is rejected or contradicted by authority",
-                "status": "supported_by_verified_counter_evidence" if has_counter else "not_established",
+                "label": "Opposite universal rule holds (proposition always fails)",
+                # Refuting H_plus does NOT prove H_minus!
+                "status": "not_proven_refuting_H_plus_does_not_prove_H_minus" if has_counter else "not_established",
             },
             {
                 "id": "H_qual",
-                "label": "Outcome depends on facts/exceptions not yet established",
-                "status": "leading_requires_fact_proof" if (has_counter or has_qual) else "open_inquiry",
+                "label": "Outcome depends on facts, exceptions, or qualifications not yet established",
+                "status": "leading_unresolved_facts_required" if (has_counter or has_qual or insuf_count > 0) else "open_inquiry",
+                "open_qualifications": list(dict.fromkeys(missing_quals)),
+                "insufficient_evidence_count": insuf_count,
             },
         ]
-        round_trace.append({"step": "hypothesis_update", "hypotheses": hypotheses, "has_counter": has_counter})
+        round_trace.append({
+            "step": "hypothesis_update",
+            "hypotheses": hypotheses,
+            "has_counter": has_counter,
+            "note": "Refuting H_plus leaves H_minus unproved and H_qual open pending missing evidence.",
+        })
         stopping_reason = (
-            "stopped_after_counter_evidence_refuted_H_plus" if has_counter
+            "stopped_unqualified_H_plus_refuted_H_qual_open" if has_counter
             else ("stopped_budget_floor_reached" if llm.model_calls >= max_model_calls else "stopped_falsification_round_exhausted")
         )
     else:

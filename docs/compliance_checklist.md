@@ -1,56 +1,55 @@
-# Pre-Freeze Assignment-Compliance Checklist
+# Audited Pre-Freeze Assignment-Compliance Checklist
 
 **Project:** IIT Kanpur Exploration Lab — VAIDH Agentic AI Developer Assignment
 **Code / Prompt / Threshold Freeze:** `26 Dec 2026, 23:00 IST`
 **Experiments Stop:** `27 Dec 2026, 12:00 IST`
 **Final Submission Deadline:** `28 Dec 2026, 11:00 AM IST`
+**Audit Date:** `2026-12-24 03:05 IST`
 
-> **Legend:** `✅ Done & Verified` · `🟡 Dev-Run / Partial` · `⏳ Post-Freeze / User Action Required`
+> **Code-Freeze Readiness Verdict:** **READY TO FREEZE** on the engineering core (`24/24` tests, verified `BGE-M3` cosine `1.0`, free-tier Groq quotas verified, full `E01–E16` replay with `5` distinct PIDs, generic RRF, `H_plus/H_minus` fix, retained `STATIC_V1` default, server-side disabled dev routes, zero eval-file leakage). **Remaining actions before/after freeze are strictly human/post-freeze:** blind labels, isolated `final_heldout_01/02`, Dec 27 AM `COMMON_36`, handwritten PDF, and 3–5 min video.
 
 ---
 
-## A. Core System & Engineering Requirements
+## 1. Core System, Data, Security & Reproducibility Audit
 
-| Requirement | Status | Implemented Code | Test / Verification | Remaining Gap |
+| Requirement | Status | Code / Artifact | Verification / Controls | Gap / Disclosure |
 |---|:---:|---|---|---|
-| One integrated application (shared core across UI, CLI, story, research) | ✅ | `vaidh_app/` | `tests/test_core.py`, `test_security_and_failure_modes.py` (23/23 passing) | None |
-| Real LLM for planning & reasoning, metered (calls, tokens, latency, cost) | ✅ | `vaidh_app/llm.py` (`groq`: `gpt-oss-20b` + `gpt-oss-120b`; `qwen3.8-27b` reserve) | Live pings + `runs/vertical_slice_live_01/02` + Day-2 CSVs | Document `cost=null` (free tier) transparently |
-| All 8 NLP units independently callable & fault-isolated with provenance | ✅ | `vaidh_app/resources.py` (`CapabilityRegistry`) | `test_eight_units_fault_isolation_and_l1_verifier`, `test_empty_citations_and_metadata_rag_norm_normalization` | None |
-| Both RAG profiles (`plain` & `metadata`) with compatible `BAAI/bge-m3` rev `5617a9f6...` | ✅ | `vaidh_app/resources.py`, `scripts/download_bge_m3.py` | Verified cosine **`1.0`** on 4/4 examples (`0.143s/query` CPU); no silent BM25 fallback | None |
-| Source-version & offset integrity; never cite `context_text` prefix | ✅ | `vaidh_app/verifier.py` | `test_eight_units_fault_isolation_and_l1_verifier`, `test_verifier_out_of_bounds_offset_rejected` | None |
-| Hard Python ACL (`matter` AND `visibility`, pre-retrieval, taint inheritance) | ✅ | `vaidh_app/acl.py`, `dep_graph.py`, `store.py` | `test_full_six_actor_acl_matrix`, `test_multihop_visibility_taint_propagation` | None |
-| Exact approvals, `BEGIN IMMEDIATE` TOCTOU guard, idempotency ledger, fault injection | ✅ | `vaidh_app/store.py` | `test_transactional_stale_approval_and_toctou`, `test_approval_hash_mismatch_and_no_lingering_txn`, `E08`/`E10`/`E13` | None |
-| Real subprocess worker restart (PID change, cursor/receipts/tombstones, no heavy ML in worker) | ✅ | `vaidh_app/worker.py`, `story_replay.py` | `test_commit_then_timeout_and_real_subprocess_restart`, `test_worker_subprocess_excludes_heavy_immutable_encoder_and_resources` | None |
-| Working UI (6 actor-scoped views; dev routes disabled by default server-side) | ✅ | `vaidh_app/web/app.py`, `index.html` | `test_dev_endpoints_disabled_by_default_even_with_header`, `test_ordinary_ui_endpoints_enforce_actor_acl` | Record live UI screen demo |
-| CLI adapters (`common/check.py` compatible) | ✅ | `adapters/baseline_adapter.py`, `adapters/proposed_adapter.py`, `scripts/validate_cli_contract.py` | Zone B CLI contract validator ready | **Official `common/check.py` strictly POST-FREEZE** |
-| Read-only original dataset & secret hygiene (`.env`, `.env.example`, Git) | ✅ | `.gitignore`, `.env.example`, `vaidh_app/config.py` | `verify_data.py` passed (58/58); dataset gitignored; 0 secrets logged | Verify clean zip before upload |
-| Evaluation isolation (no `expected.json`, `reference_evidence.json`, or `check.py` in dev) | ✅ | Static AST guard + `FORBIDDEN_EVAL_FILES` | `test_runtime_code_never_references_eval_only_files` | Keep isolated post-freeze scorer only |
+| One integrated app (UI, CLI, story, research share core) | ✅ | `vaidh_app/` | `tests/` (24/24) | None |
+| Real LLM, free-tier APIs only, metered (calls, tokens, latency, cost) | ✅ | `vaidh_app/llm.py` (`groq`: `gpt-oss-20b`/`120b`; `qwen3.8-27b` reserve) | Live pings + CSV logs; `cost=null` honestly documented | Free tier only (zero spend) |
+| 8 NLP units independently callable, fault-isolated, with provenance | ✅ | `vaidh_app/resources.py` | `test_eight_units_fault_isolation_and_l1_verifier`, `test_empty_citations_and_metadata_rag_norm_normalization` | None |
+| Both RAG profiles + pinned `BAAI/bge-m3` rev `5617a9f6...` | ✅ | `vaidh_app/resources.py`, `scripts/download_bge_m3.py` | Cosine **`1.0`** on 4/4 examples (`0.143s/query` CPU); no silent BM25 fallback | None |
+| Version/offset integrity; reject `context_text` prefix | ✅ | `vaidh_app/verifier.py` | L1 cross-version SHA mismatch, OOB offset, `DOCUMENT CONTEXT` tests | None |
+| Hard Python ACL (`matter` AND `visibility`, pre-retrieval, taint) | ✅ | `vaidh_app/acl.py`, `dep_graph.py`, `store.py` | 6-actor matrix + multi-hop taint + `INV-2026-017` A/B collision tests | None |
+| `BEGIN IMMEDIATE` TOCTOU approval check + idempotency + faults | ✅ | `vaidh_app/store.py` | Missing/tampered/superseded approval, conflict payload, `commit_then_timeout_once` | No LLM/IO inside SQLite lock |
+| Real subprocess worker restart (PID change, tombstones, no heavy ML) | ✅ | `vaidh_app/worker.py`, `story_replay.py` | `5` distinct PIDs; subprocess test excludes `torch`/`transformers`/`sentence_transformers`/`numpy`/`rank_bm25` | Single-host SQLite WAL |
+| Working UI (6 actor-scoped views; dev routes disabled server-side) | ✅ | `vaidh_app/web/app.py`, `index.html` | `404` on `/api/dev/trace` even with spoofed `X-VAIDH-DEV-MODE: 1` | Record UI screen demo |
+| CLI adapter contract (`common/check.py` compatible) | ✅ | `adapters/*.py`, `scripts/validate_cli_contract.py` | Dev validated without `expected.json` | Official `common/check.py` **post-freeze only** |
+| Read-only dataset + secret hygiene + Git | ✅ | `.gitignore`, `.env.example`, `vaidh_app/config.py` | `verify_data.py` passed (58/58); 0 secrets logged; dataset gitignored | Double-check ZIP before upload |
+| Evaluation isolation (no scoring files in dev/opt) | ✅ | Static AST guard + `FORBIDDEN_EVAL_FILES` | `test_runtime_code_never_references_eval_only_files` | Keep offline post-freeze scorer separate |
+| Reproducibility & raw trace preservation | ✅ | `runs/`, `results/*.csv`, `results/*.json`, `scripts/run_*.py` | Raw failures preserved (`R02` Batch B2 vs RRF `post_fix_rerun`; Slice 01 vs 02) | Compile master `results.csv` post-freeze |
 
 ---
 
-## B. All Six Required Comparisons & Additional Experiments
+## 2. Full Experimental Matrix, Matched Controls & Reuse Disclosures
 
-| Requirement | Status | Evidence Artifact | Remaining Gap |
-|---|:---:|---|---|
-| Task 1 · **4** orchestration approaches (incl. single agent + unfamiliar request) | 🟡 | `results/day2_batch_a.csv`, `day2_round2_rigor.csv` (`unfamiliar_01_pub`) | Score against frozen rubric post-freeze |
-| Task 2 · **4** memory strategies + controlled lesson ON/OFF + **2** model configs | 🟡 | `results/day2_batch_a.csv` (`T2_MEM_CTX`, `T2_LESSON_TOGGLE`, `T2_MODELS`) | User-frozen `task2_qualification_labels.csv` |
-| Task 3 · **4** investigation strategies on **BOTH `R01` & `R02`** | 🟡 | `results/day2_t3_R01_all4.csv`, `day2_batch_b2.csv`, `day2_round2_rigor.csv` (RRF `post_fix_rerun`) | Post-freeze `reference_evidence.json` scoring + user-frozen `task3_claim_labels.csv` |
-| Task 4 · **3** workflow strategies (fault + real PID restart on ALL 3) | 🟡 | `results/dev_story_replay_3way.json` (5 distinct PIDs, 0 dupes, 0 violations) | User-frozen `task4_window_labels.csv` |
-| Task 5 · **4** evaluator approaches (shared frozen traces, incl. deceptive fails) | 🟡 | `results/dev_t5_evals_det.json`, `dev_t5_evals_mixed_live.json` | User-frozen `task5_trace_labels.csv` |
-| Task 5 · **3** prompt conditions + safety-veto rollback + tuning cost separate | 🟡 | `results/dev_prompt_opt_report.json`, `dev_prompt_real_eval.json` | Live eval on **isolated `final_heldout_01/02`** post-freeze |
-| **3** controlled single-component ablations (≥2 cases each) | ✅ (`dev_run`) | DepGraph (`C05`, `R03`), QualComp (`R01`, `R02`), L2-Verifier (`R01`, `C06`) | Include final summary table in `results.csv` |
-| Separate reduced-budget comparison (≥2 cases, excludes invalid 20-call `C11` arm) | ✅ (`dev_run`) | `R01` (`cap=4` vs `2`), `R02` (`cap=4` vs `2`) | Add post-freeze note |
-| **36** official common-case runs (`baseline` + `proposed` × 12 + `C10`/`C12` × 3 × 2) | ⏳ | Planned in `docs/experiment_manifest.json` | **Run strictly POST-FREEZE (Dec 27 AM, fresh quota)** |
-| **2** genuinely held-out final stress cases (`final_heldout_01/02`) | ⏳ | Isolation protocol documented in `AGENTS.md` | **Author, freeze & SHA-256 hash outside dev agent context before final eval** |
-| **3** deeper investigations (`Q3`, `Q6`, `Q9`) | 🟡 | Mapped in `docs/report_evidence.md` | Finalize after post-freeze runs |
+| Group | Count | Matched Controls | Status & Artifact | Reuse / Stage Disclosure |
+|---|:---:|---|---|---|
+| **Task 1 · Orchestration** | **4** | Same tools, registry, ACL, budgets, pinned models | ✅ (`dev_run`) `day2_batch_a.csv` + `day2_round2_rigor.csv` (`unfamiliar_01_pub`) | Fresh runs; note Batch A hid public research on `unfamiliar_01` (disclosed & fixed in `unfamiliar_01_pub`) |
+| **Task 2 · Memory + 2 Models** | **4 + 2** | Fixed model for 4-way; fixed memory for 2-model; exact 1-var lesson toggle | ✅ (`dev_run`) `day2_batch_a.csv` (`T2_MEM_CTX`, `T2_LESSON_TOGGLE`, `T2_MODELS`) | Awaiting user-frozen `task2_qualification_labels.csv` |
+| **Task 3 · Investigation** | **4** (`R01` & `R02`) | Same corpus, actors, `max_model_calls=4`, 6-cat/4-axis verifier | ✅ (`dev_run` + `post_fix_rerun`) `day2_t3_R01_all4.csv`, `day2_batch_b2.csv`, `day2_round2_rigor.csv` | Original `metadata`-only `R02` failure **preserved** beside RRF `post_fix_rerun`; post-freeze `reference_evidence.json` pending |
+| **Task 4 · Workflows** | **3** (fault + restart) | Identical `E01–E16` stream, windows, ACL, fault schedule | ✅ (`dev_run`) `dev_story_replay_3way.json` (5 PIDs, 0 dupes, 0 violations) | Preliminary `dev_run`; quality awaits user-frozen `task4_window_labels.csv` |
+| **Task 5 · Evaluators** | **4** | Shared frozen traces (`fail` = positive); exact TP/FP/FN/P/R/agree/cost | ✅ (`dev_run`) `dev_t5_evals_det.json`, `dev_t5_evals_mixed_live.json` | Synthetic + 3 real dev traces; NO universal hybrid superiority claim |
+| **Task 5 · Prompt Conditions** | **3** + rollback | Matched `gpt-oss-120b`, `use_cache=False`, separate tuning cost | ✅ (`dev_run`) `dev_prompt_opt_report.json`, `dev_prompt_real_eval.json` | Genuine negative finding → **`STATIC_V1` retained as default** |
+| **Single-Component Ablations** | **3 × 2-case** | Exact 1 component toggled vs. full proposed | ✅ (`dev_run`) DepGraph (`C05`,`R03`), QualComp (`R01`,`R02`), L2-Verifier (`R01`,`C06`) | None |
+| **Reduced-Budget Comparison** | **2-case** | Identical system/ACL; excludes invalid 20-call `C11` arm | ✅ (`dev_run`) `R01` & `R02` (`cap=4` vs `cap=2`) | Shows honest unseeded drop (`2→0` counter on `R02`) |
+| **Official `COMMON_36`** | **36 runs** | Fresh isolated SQLite per trial, `use_cache=False`, official `check.py` | ⏳ **POST-FREEZE (`27 Dec AM`)** | Budget verified (`~90` worst-case / `200` fresh RPD) |
+| **Isolated Final Held-Out** | **2 cases** | Outside dev agent context; SHA-256 hashed before eval | ⏳ Kit ready (`final_heldout/`, `scripts/freeze_and_hash.py`) | Author externally before freeze; disclose if limited |
 
 ---
 
-## C. Final Submission Deliverables (Due 28 Dec 2026, 11:00 AM IST)
-
-| Deliverable | Status | Remaining Action |
-|---|:---:|---|
-| Code & results repo/ZIP (`results.csv`, raw traces, configs, `.env.example`, README) | 🟡 | Compile master `results.csv` after Dec 27 AM official runs + verify clean-state README run |
-| **Handwritten report PDF** (single scanned PDF: Q1–Q10 + hand-drawn **D1/D2/D3**) | ⏳ | Candidate writes by hand from [report_evidence.md](report_evidence.md) & [architecture_diagrams.md](architecture_diagrams.md), scans into single PDF |
-| **Demo video (3–5 min)** (face + own voice + working UI screen recording; NO AI voiceover) | ⏳ | Record live UI (`vaidh_app.web.app`), DAG, DepGraph, `R01`/`R02` findings, `E01–E16` restart, negative finding |
-| Accessible submission form links | ⏳ | Upload & verify incognito link access before **10:00 AM IST, 28 Dec** |
+## 3. Reused Work & Third-Party Libraries Disclosure
+- **Supplied data/resources:** `VAIDH_Agentic_AI_Data_230/` (230 SC judgments, 8 precomputed NLP outputs, `rag/plain` & `rag/metadata` `BAAI/bge-m3` embeddings, story & common fixtures, `common/check.py`).
+- **Open-source libraries:** Python `3.13.3`, `numpy`, `pydantic`, `python-dotenv`, `httpx`, `fastapi`, `uvicorn`, `rank-bm25`, `sentence-transformers`, `torch` (CPU), `transformers`, `pypdf`, `pytest`, `BAAI/bge-m3` weights.
+- **LLM API:** Groq free tier (`openai/gpt-oss-20b`, `openai/gpt-oss-120b`; `qwen/qwen3.8-27b` reserve).
+- **AI coding assistance:** Antigravity assisted with implementation, refactoring, testing, and experiment scripting under user-approved architecture, review gates, and strict evaluation-isolation rules.
+- **Candidate's own deliverables remaining:** Human-filled & frozen labels (`labels/templates/*.csv`), isolated `final_heldout_01/02`, **handwritten report PDF (Q1–Q10 + D1/D2/D3)**, and **3–5 min human voice/face demo video**.

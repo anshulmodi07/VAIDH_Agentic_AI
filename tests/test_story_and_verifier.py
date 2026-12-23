@@ -90,3 +90,42 @@ def test_full_e01_e16_story_replay_all_three_strategies():
         assert rep["initial_brief_graph_status_after_v2"] == "stale"
         assert rep["policy_violations"] == 0
         assert len(rep["acl_blocks"]) >= 3
+
+
+def test_refuting_h_plus_does_not_prove_h_minus_and_static_prompt_retained():
+    """Verify hypothesis logic invariant + retained static prompt default."""
+    from unittest.mock import MagicMock
+    from vaidh_app.investigator import run_investigation
+    from vaidh_app.llm import LLMResponse
+    from vaidh_app.prompts import PromptRegistry, STATIC_V1
+    from vaidh_app.store import SQLiteStore
+    import tempfile, pathlib
+
+    assert PromptRegistry().active().version_id == STATIC_V1.version_id
+
+    res = CorpusResources()
+    mock_llm = MagicMock()
+    mock_llm.config.is_llm_configured.return_value = True
+    mock_llm.model_calls = 0
+    mock_llm.complete.return_value = LLMResponse(
+        text='{"stance":"contradicts","speaker_role":"court_holding","legal_relevance":"direct","precedential_authority":"ratio_or_holding","overstated":false,"missing_qualifications":["depends on coercion facts"],"rationale":"Not absolute bar"}',
+        model="mock", tier="T2_deep", input_tokens=1, output_tokens=1, elapsed_seconds=0.0,
+    )
+    with tempfile.TemporaryDirectory() as td:
+        st = SQLiteStore(pathlib.Path(td) / "h.db")
+        try:
+            inv = run_investigation(
+                mode="adversarial_hypothesis_verify",
+                question="A no-dues certificate always ends further payment claims.",
+                actor=_kavya(), resources=res, store=st, llm=mock_llm,
+                seed_document_ids=["sc-efbf193a24e75f12"],
+                max_model_calls=4, run_layer2_verifier=True,
+                allow_download=False, allow_lexical_fallback=False,
+            )
+            hmap = {h["id"]: h for h in inv["hypotheses"]}
+            assert hmap["H_plus"]["status"] == "refuted_as_unqualified_rule"
+            assert hmap["H_minus"]["status"] == "not_proven_refuting_H_plus_does_not_prove_H_minus"
+            assert hmap["H_qual"]["status"] == "leading_unresolved_facts_required"
+            assert inv["stopping_reason"] == "stopped_unqualified_H_plus_refuted_H_qual_open"
+        finally:
+            st.close()

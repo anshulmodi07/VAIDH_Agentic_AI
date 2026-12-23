@@ -60,7 +60,10 @@ class PromptRegistry:
             STATIC_V1.version_id: STATIC_V1,
             MANUAL_V2.version_id: MANUAL_V2,
         }
-        self._active_id: str = MANUAL_V2.version_id
+        # Retained decision (genuine negative finding from dev_prompt_real_eval.json):
+        # static (1,903 in-tok) matched manual (2,177) and auto (2,365) at 2/2 on C01/C04,
+        # so retain the leaner static prompt unless controlled held-out evidence justifies promotion!
+        self._active_id: str = STATIC_V1.version_id
 
     def register(self, pv: PromptVersion) -> None:
         self._versions[pv.version_id] = pv
