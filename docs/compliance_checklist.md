@@ -4,9 +4,9 @@
 **Code / Prompt / Threshold Freeze:** `26 Dec 2026, 23:00 IST`
 **Experiments Stop:** `27 Dec 2026, 12:00 IST`
 **Final Submission Deadline:** `28 Dec 2026, 11:00 AM IST`
-**Audit Date:** `2026-12-24 03:05 IST`
+**Audit Date:** `2026-12-24 18:07 IST`
 
-> **Code-Freeze Readiness Verdict:** **READY TO FREEZE** on the engineering core (`24/24` tests, verified `BGE-M3` cosine `1.0`, free-tier Groq quotas verified, full `E01–E16` replay with `5` distinct PIDs, generic RRF, `H_plus/H_minus` fix, retained `STATIC_V1` default, server-side disabled dev routes, zero eval-file leakage). **Remaining actions before/after freeze are strictly human/post-freeze:** blind labels, isolated `final_heldout_01/02`, Dec 27 AM `COMMON_36`, handwritten PDF, and 3–5 min video.
+> **Code-Freeze Readiness Verdict:** **READY TO FREEZE** on the engineering core (**`28/28` pytest passing in `21.32s`**, Interactive Legal Workspace UI v0.2.0 + 6 observability tabs, verified `BGE-M3` cosine `1.0`, free-tier Groq quotas verified, full `E01–E16` replay with `5` distinct PIDs, generic RRF, `H_plus/H_minus` fix, retained `STATIC_V1` default, server-side disabled dev routes, zero eval-file leakage). **No further feature additions** unless manual UI testing on port `8001` uncovers a genuine defect. Remaining actions before/after freeze are strictly human/post-freeze: blind labels, isolated `final_heldout_01/02`, Dec 27 AM `COMMON_36`, handwritten PDF, and 3–5 min video.
 
 ---
 
@@ -14,7 +14,7 @@
 
 | Requirement | Status | Code / Artifact | Verification / Controls | Gap / Disclosure |
 |---|:---:|---|---|---|
-| One integrated app (UI, CLI, story, research share core) | ✅ | `vaidh_app/` | `tests/` (24/24) | None |
+| One integrated app (UI, CLI, story, research share core) | ✅ | `vaidh_app/` | `tests/` (**28/28** in `21.32s`) | None |
 | Real LLM, free-tier APIs only, metered (calls, tokens, latency, cost) | ✅ | `vaidh_app/llm.py` (`groq`: `gpt-oss-20b`/`120b`; `qwen3.8-27b` reserve) | Live pings + CSV logs; `cost=null` honestly documented | Free tier only (zero spend) |
 | 8 NLP units independently callable, fault-isolated, with provenance | ✅ | `vaidh_app/resources.py` | `test_eight_units_fault_isolation_and_l1_verifier`, `test_empty_citations_and_metadata_rag_norm_normalization` | None |
 | Both RAG profiles + pinned `BAAI/bge-m3` rev `5617a9f6...` | ✅ | `vaidh_app/resources.py`, `scripts/download_bge_m3.py` | Cosine **`1.0`** on 4/4 examples (`0.143s/query` CPU); no silent BM25 fallback | None |
@@ -22,7 +22,7 @@
 | Hard Python ACL (`matter` AND `visibility`, pre-retrieval, taint) | ✅ | `vaidh_app/acl.py`, `dep_graph.py`, `store.py` | 6-actor matrix + multi-hop taint + `INV-2026-017` A/B collision tests | None |
 | `BEGIN IMMEDIATE` TOCTOU approval check + idempotency + faults | ✅ | `vaidh_app/store.py` | Missing/tampered/superseded approval, conflict payload, `commit_then_timeout_once` | No LLM/IO inside SQLite lock |
 | Real subprocess worker restart (PID change, tombstones, no heavy ML) | ✅ | `vaidh_app/worker.py`, `story_replay.py` | `5` distinct PIDs; subprocess test excludes `torch`/`transformers`/`sentence_transformers`/`numpy`/`rank_bm25` | Single-host SQLite WAL |
-| Working UI (6 actor-scoped views; dev routes disabled server-side) | ✅ | `vaidh_app/web/app.py`, `index.html` | `404` on `/api/dev/trace` even with spoofed `X-VAIDH-DEV-MODE: 1` | Record UI screen demo |
+| Working UI (Interactive Tab 0 + 6 actor-scoped observability views; dev routes disabled server-side) | ✅ | `vaidh_app/web/app.py` v0.2.0, `index.html` | `tests/test_interactive_ui.py` (4/4) + `404` on `/api/dev/trace` even with `X-VAIDH-DEV-MODE: 1` | Local demo actor switcher (not cryptographic auth); `600ms` polled progress metadata; manual UI testing on port `8001` (auto-browser skipped: `DevToolsActivePort` missing); record UI screen demo |
 | CLI adapter contract (`common/check.py` compatible) | ✅ | `adapters/*.py`, `scripts/validate_cli_contract.py` | Dev validated without `expected.json` | Official `common/check.py` **post-freeze only** |
 | Read-only dataset + secret hygiene + Git | ✅ | `.gitignore`, `.env.example`, `vaidh_app/config.py` | `verify_data.py` passed (58/58); 0 secrets logged; dataset gitignored | Double-check ZIP before upload |
 | Evaluation isolation (no scoring files in dev/opt) | ✅ | Static AST guard + `FORBIDDEN_EVAL_FILES` | `test_runtime_code_never_references_eval_only_files` | Keep offline post-freeze scorer separate |

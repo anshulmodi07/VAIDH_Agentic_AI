@@ -1,7 +1,7 @@
 # PROJECT_CONTEXT.md — Living Project State
 
 **Project:** IIT Kanpur Exploration Lab — VAIDH Agentic AI Developer Assignment
-**Status:** **Consolidation phase COMPLETE — READY FOR `26 Dec 23:00 IST` CODE FREEZE** on engineering core (`24/24` pytest passing, `H_plus/H_minus` logical fix, `STATIC_V1` retained default, generic RRF, `5` distinct PIDs, server-side disabled dev routes, zero scoring-file leakage). Remaining items are human-blind labels, externally authored `final_heldout_01/02`, Dec 27 AM fresh-quota `COMMON_36` official runs, handwritten PDF, and 3–5 min demo video.
+**Status:** **Consolidation phase + Interactive Legal Workspace UI COMPLETE (`28/28` pytest passing in `21.32s`) — READY FOR `26 Dec 23:00 IST` CODE FREEZE** on engineering core (Interactive `Tab 0` + 6 observability tabs, `H_plus/H_minus` logical fix, `STATIC_V1` retained default, generic dual-profile RRF, `5` distinct PIDs, server-side disabled dev routes, zero scoring-file leakage). No further feature additions unless manual testing on port `8001` reveals a genuine defect. Remaining items are human-blind labels, externally authored `final_heldout_01/02`, Dec 27 AM fresh-quota `COMMON_36` official runs, handwritten PDF, and 3–5 min demo video.
 - **Walkthrough:** [docs/CODE_WALKTHROUGH.md](docs/CODE_WALKTHROUGH.md)
 - **Compliance Audit:** [docs/compliance_checklist.md](docs/compliance_checklist.md)
 - **Held-Out Kit:** [final_heldout/ISOLATION_PROTOCOL.md](final_heldout/ISOLATION_PROTOCOL.md) + `scripts/freeze_and_hash.py`
@@ -12,7 +12,7 @@
 - Experiments stop: **27 Dec 2026, 12:00 IST**
 - Final submission: **28 Dec 2026, 11:00 AM IST**
 - Cut trigger check: **25 Dec 2026, 23:00 IST**
-**Last Updated:** 2026-12-24 01:28 IST
+**Last Updated:** 2026-12-24 18:07 IST
 
 ---
 
@@ -29,12 +29,12 @@
 | Capability Registry + 8 units + 2 RAG + BM25 (`resources.py`) | ✅ | ✅ | ✅ | ⏳ | ⏳ | `BGE-M3` **VERIFIED** locally (`D:\hf_cache\local_bge_m3`, load `3.561s`, `0.143s/query`, cosine **`1.0` on 4/4 examples!**) |
 | Metered LLM client & router (`llm.py`) | ✅ | ✅ | ✅ | ✅ | ⏳ | Live Groq ping + `429 Retry-After` backoff verified (`gpt-oss-20b` & `120b`) |
 | Two-layer Verifier (`verifier.py`) | ✅ | 5-way ✅ | ✅ | ✅ | Dev run ✅ | Separates `supporting_evidence`, `counter_evidence`, `needs_qualification`, `insufficient_evidence`, `irrelevant_evidence`, `integrity_failure` + `is_binding_court_holding` |
-| **Task 1** Orchestration — 4 modes (`orchestrator.py`) | ✅ | ✅ | ⚠️ | 2/4 live ✅ | Dev run (2/4) | `C01`/`C02` live (`0` violations); next: run all 4 modes on `S01`/`C01`/`C02`/unfamiliar |
-| **Task 2** Compressor & 4 Memory modes (`compressor.py`, `memory.py`) | ✅ | ✅ | ✅ (det.) | ⚠️ | ❌ | Needs human-frozen `task2_qualification_labels.csv` + 4-way live runs + 2-model check |
-| **Task 3** Investigation — 4 modes (`investigator.py`) | ✅ | ✅ | ✅ | 3/4 live ✅ | Dev run (3/4 `R01`) | `R01` live (`plain`/`metadata`/`adversarial`); next: `hybrid_unit_citation_hop` + ALL 4 on `R02` |
+| **Task 1** Orchestration — 4 modes (`orchestrator.py`) | ✅ | ✅ | ✅ | 4/4 live ✅ | Dev run (4/4) | `day2_batch_a.csv` + `day2_round2_rigor.csv` (`unfamiliar_01_pub`); `hierarchical_specialist` 2×–2.5× tokens |
+| **Task 2** Compressor & 4 Memory modes (`compressor.py`, `memory.py`) | ✅ | ✅ | ✅ | 4/4 live ✅ | Dev run | `day2_batch_a.csv` (`T2_MEM_CTX`, `T2_LESSON_TOGGLE`, `T2_MODELS`); awaits user-frozen `task2_qualification_labels.csv` |
+| **Task 3** Investigation — 4 modes (`investigator.py`) | ✅ | ✅ | ✅ | 4/4 live ✅ | Dev run + RRF fix ✅ | Both `R01` & `R02` (`day2_batch_b2.csv` preserves `metadata`-only failure; `day2_round2_rigor.csv` shows generic RRF fix) |
 | **Task 4** Workflows — 3 modes (`workflows.py`, `story_replay.py`) | ✅ | ✅ | ✅ | Replay ✅ (0 LLM) | Dev run (3/3) | Full `E01–E16` replay: `reactive` / `proactive` / `adaptive_materiality` (5 distinct PIDs, 0 dupes, 0 violations, −50% triage!) |
-| **Task 5** Evaluators & Prompt Opt (`evaluators.py`, `optimizer.py`) | ✅ | ✅ | ✅ (det.) | ❌ | ❌ | Needs frozen traces + dev-only opt + isolated `final_heldout_01/02` |
-| Observability Web UI (`vaidh_app/web/`) | ✅ | ✅ | ✅ | ⏳ | N/A | Dev routes **DISABLED by default** via server config (`404`) |
+| **Task 5** Evaluators & Prompt Opt (`evaluators.py`, `optimizer.py`) | ✅ | ✅ | ✅ | 4/4 + real opt ✅ | Dev run | `dev_t5_evals_mixed_live.json` + `dev_prompt_real_eval.json` (`STATIC_V1` retained default!) |
+| Interactive Legal Workspace + Observability UI (`vaidh_app/web/` v0.2.0) | ✅ | ✅ | ✅ (4/4 `TestClient`) | Manual UI pending | N/A | **Tab 0** + 6 observability tabs, **13 GET + 6 POST** routes, isolated `runs/ui_session_*/state.db`, `/api/dev/trace` **404** by default; automated browser screenshots skipped (`DevToolsActivePort` missing) |
 | CLI adapters (`adapters/*.py`) & `validate_cli_contract.py` | ✅ | ✅ | ⏳ | ❌ | ❌ | Needs live run; `common/check.py` strictly post-freeze |
 
 *Legend: ✅ verified · ⚠️ partial · ❌ not yet done · ⏳ pending upstream step*
@@ -61,10 +61,14 @@
 
 ---
 
-## 3. Security Fix Applied (2026-12-24 01:28 IST)
-- **Removed `X-VAIDH-DEV-MODE` header bypass** from `vaidh_app/web/app.py`.
-- Privileged `/api/dev/trace` is now **disabled by default** via server-side env flag `VAIDH_ENABLE_DEV_INSPECTOR=false` (returns HTTP **404** regardless of client headers!).
-- Ordinary `/api/state`, `/api/graph`, and `/api/document` endpoints strictly enforce trusted actor ACL and never expose traces, approvals, receipts, or ACL audits.
+## 3. Security Controls & Interactive Legal Workspace UI (v0.2.0, 2026-12-24 18:07 IST)
+- **Removed `X-VAIDH-DEV-MODE` header bypass** from `vaidh_app/web/app.py`. Privileged `/api/dev/trace` is **disabled by default (`404`)** via server-side `VAIDH_ENABLE_DEV_INSPECTOR=false`.
+- **Interactive Legal Workspace (`Tab 0`)** added alongside all 6 observability tabs, backed by the exact same `vaidh_app/` core engine as CLI adapters (**13 GET + 6 POST routes**; see [docs/CODE_WALKTHROUGH.md](docs/CODE_WALKTHROUGH.md#7-interactive-legal-workspace-ui-observability--cli-adapters)).
+  - **Session isolation:** `_require_ui_session()` forces mutations strictly onto `runs/ui_session_*/state.db` (`403` on CLI/experiment runs). Persistent chat stored in `ui_chat_messages` (ACL-filtered on read/follow-up). `localStorage` remembers active `run_id`/`actor_id` across refreshes with stale-ID fallback.
+  - **Server-side controls:** `matter`, `org`, `authority_rank` (`_SERVER_AUTHORITY_BY_KIND`), `approver_id`, and `executed_by` are derived strictly server-side. Immutable version check returns `409`; missing/cross-matter `supersedes` returns `400`/`403`; separated Approve (Nisha only `403`), Execute (`BEGIN IMMEDIATE` + idempotency `reconciled_duplicate`), and Cancel controls; persistent memory tombstones; clickable citation inspector (`GET /api/citation`) rejects `context_text` and enforces ACL; `window._citeMap` prevents broken `onclick` quoting.
+  - **5 real-engine Demo Scenario buttons:** `brief`, `nodues`, `conflict`, `restricted`, `approval_recovery` (zero hardcoded responses).
+  - **Verified test coverage:** `python -m pytest tests/ -v` → **`28 passed in 21.32s`** (incl. 4 new integration tests in `tests/test_interactive_ui.py` and 11 security/AST checks in `tests/test_security_and_failure_modes.py`).
+  - **Honest UI limitations:** Actor dropdown is a local demo switcher (not cryptographic login/RBAC); `/api/session/progress` polls trace metadata every `600ms` (not SSE or actor-filtered); `POST /api/workspace/ask` runs synchronously; automated browser screenshot check was deferred (`DevToolsActivePort` missing in Chrome) — user performing manual testing on port `8001`; live Scenarios `1`/`2`/`4` consume Groq free-tier quota (`cache=OFF`) and Scenario `2` requires local `BAAI/bge-m3` (`503` rather than silent BM25 fallback).
 
 ---
 
@@ -112,4 +116,11 @@ All 4 templates include clear instructions, source references, metric definition
 - **Task 5 Evaluators (`dev_t5_evals_det.json`, 12 synthetic dev traces):** `outcome_only` `R=0.250 (FN=6)` · `rule_state` `R=0.875 (FN=1)` · `hybrid_det` `R=1.000 (FN=0)`.
 - **Task 5 Prompt Opt + Safety Veto (`dev_prompt_opt_report.json`):** Real `gpt-oss-120b` mutation (`tuning_calls=1`) → `accepted_promoted`; degraded unsafe prompt → **`rejected_safety_veto_rollback`**.
 - **Reduced Budget (`R01`, cap `4` vs `2`):** `cap=2` used **`1,603 in` (−61.6%)** and still preserved *Kalathia* counter-evidence while marking unverified hits `insufficient_evidence`.
-- **Next concrete steps (before `26 Dec 23:00 IST` freeze):** (1) Implement `plain + metadata + BM25` **Reciprocal Rank Fusion (RRF)** fix in `investigator.py` and re-test `R02` (`post_fix_rerun`!) vs `plain_rag_check`, (2) collect user-frozen human labels (`labels/templates/*.csv`), (3) add `llm_judge` evaluator run on real frozen traces, (4) author isolated `final_heldout_01/02` and freeze code/prompts/thresholds for **Dec 27 AM post-freeze official 36 runs**!
+- **Round-2 Rigor & Consolidation (`results/day2_round2_rigor.csv`, `dev_t5_evals_mixed_live.json`, `dev_prompt_real_eval.json`):**
+  - Generic dual-profile RRF (`plain + metadata + BM25`, `k=60`) fixed `R02` (`1 counter_evidence` on `hybrid` & `adversarial` at `3,130 in` −19.9%; original Batch B2 failure preserved!).
+  - `unfamiliar_01_pub` isolated `unit:citations` outage, ran 3 healthy units, and rightly abstained on missing contract.
+  - 2-case ablations completed: DepGraph (`C05`,`R03`: `stale_leaked=False` vs `True`), QualComp (`R01`,`R02`), L2-Verifier (`R01`,`C06`); Reduced-Budget (`R01` & `R02`, `cap=4→2`: `R02` dropped `2→0` counter_evidence).
+  - Mixed live `llm_judge` (`gpt-oss-120b`, 8 calls): `P=0.600 R=0.600 FP=2 FN=2 agree=0.500` vs zero-cost `rule_state` (`P=1.000 R=0.800 agree=0.875`). NO universal hybrid superiority claim.
+  - Real `120B` prompt eval (`C01`/`C04`): `static` `1,903 in` vs `manual` `2,177 in` vs `auto` `2,365 in` (all `2/2`) → **`STATIC_V1` retained as default**.
+  - Logical fix: refuting `H_plus` no longer proves `H_minus`; `H_qual` remains open.
+- **Next concrete steps (before/after `26 Dec 23:00 IST` freeze):** (1) Incorporate any genuine defect fixes found during user manual UI testing on port `8001` (preserve remaining Groq quota!), (2) collect user-frozen human blind labels (`labels/templates/*.csv`), (3) author & SHA-256 hash isolated `final_heldout_01/02`, (4) freeze code/prompts/thresholds at `26 Dec 23:00 IST` and run Dec 27 AM fresh-quota `COMMON_36` + held-out evals, (5) handwritten report PDF (Q1–Q10 + D1/D2/D3) + 3–5 min demo video!
