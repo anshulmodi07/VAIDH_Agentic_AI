@@ -166,6 +166,12 @@ def _append_chat(
 def _read_chat_for_actor(store: SQLiteStore, actor: ActorScope) -> list[dict[str, Any]]:
     _ensure_chat_table(store)
     out: list[dict[str, Any]] = []
+    msg_graph = {
+        r[0]: (r[1], json.loads(r[2] or "{}"))
+        for r in store.conn.execute(
+            "SELECT node_id, status, payload_json FROM graph_nodes WHERE node_id LIKE 'msg:%'"
+        ).fetchall()
+    }
     rows = store.conn.execute(
         "SELECT msg_id, ts, role, actor_id, matter, visibility, mode, content, meta_json FROM ui_chat_messages ORDER BY msg_id"
     ).fetchall()
@@ -173,12 +179,41 @@ def _read_chat_for_actor(store: SQLiteStore, actor: ActorScope) -> list[dict[str
         ok, _ = can_read(actor, r[4], r[5])
         if not ok:
             continue
+        g_status, g_payload = msg_graph.get(f"msg:{r[0]}", ("active", {}))
         out.append({
             "msg_id": r[0], "ts": r[1], "role": r[2], "actor_id": r[3],
             "matter": r[4], "visibility": r[5], "mode": r[6],
             "content": r[7], "meta": json.loads(r[8] or "{}"),
+            "status": g_status,
+            "invalidation_reason": g_payload.get("invalidation_reason"),
+            "invalidated_by": g_payload.get("invalidated_by"),
         })
     return out
+
+
+def _link_answer_provenance(
+    store: SQLiteStore,
+    *,
+    msg_id: int,
+    matter: str | None,
+    visibility: Visibility,
+    source_versions_used: list[dict[str, str]],
+    memory_keys_used: list[str],
+) -> None:
+    """Register assistant answer node in DependencyGraph so superseding sources auto-stale it."""
+    mnode = f"msg:{msg_id}"
+    store.graph.upsert_node(GraphNode(
+        node_id=mnode, node_type="artifact", label=f"answer_{msg_id}",
+        matter=matter, visibility=visibility, status="active",
+        payload={"msg_id": msg_id, "source_versions": source_versions_used, "memory_keys": memory_keys_used},
+    ))
+    for sv in source_versions_used:
+        did, ver = sv.get("document_id"), sv.get("version")
+        if did and ver:
+            store.graph.add_edge(GraphEdge(src_id=f"doc:{did}:{ver}", dst_id=mnode, edge_type="derived_from"))
+    m_prefix = matter or "public"
+    for mk in memory_keys_used:
+        store.graph.add_edge(GraphEdge(src_id=f"mem:{m_prefix}:{mk}", dst_id=mnode, edge_type="depends_on"))
 
 
 def _doc_from_story(raw: dict[str, Any]) -> DocumentRecord:
@@ -372,7 +407,20 @@ def get_actor_state(actor_id: str = Query("nisha"), run_id: str | None = Query(N
             }
             for d in store.list_documents(actor)
         ]
-        mems = [m.model_dump() for m in store.read_memories(actor)]
+        mems = [m.model_dump() for m in store.read_memories(actor, include_inactive=False)]
+        stale_payloads = {
+            r[0]: json.loads(r[1] or "{}")
+            for r in store.conn.execute("SELECT node_id, payload_json FROM graph_nodes WHERE node_type='memory'").fetchall()
+        }
+        inactive_mems = []
+        for m in store.read_memories(actor, include_inactive=True):
+            if m.status != "active":
+                md = m.model_dump()
+                gp = stale_payloads.get(f"mem:{m.matter or 'public'}:{m.key}", {})
+                md["invalidation_reason"] = gp.get("invalidation_reason")
+                md["invalidated_by"] = gp.get("invalidated_by")
+                inactive_mems.append(md)
+        sup_docs = store.list_superseded_documents(actor)
         lessons = [l.model_dump() for l in store.read_lessons(actor)]
         proposals = _read_proposals_for_actor(store, actor)
         return {
@@ -381,7 +429,9 @@ def get_actor_state(actor_id: str = Query("nisha"), run_id: str | None = Query(N
             "is_ui_session": db.parent.name.startswith("ui_session_"),
             "state": store.export_state_snapshot(actor),
             "documents": docs,
+            "superseded_documents": sup_docs,
             "memories": mems,
+            "inactive_memories": inactive_mems,
             "lessons": lessons,
             "proposals": proposals,
         }
@@ -621,9 +671,12 @@ def workspace_ask(req: AskReq) -> dict[str, Any]:
     try:
         # Enforce strict ACL visibility on conversation turns (never leak private turns to Meera/Farah!)
         turn_vis: Visibility = "matter_shared" if actor.actor_id == "meera" else "team_internal"
-        prior = _read_chat_for_actor(store, actor)[-4:]
-        history_snippet = "\n".join(f"[{m['role']}/{m['actor_id']}] {m['content'][:260]}" for m in prior)
-        effective_q = f"{req.message}\n\n[Prior permitted context]\n{history_snippet}" if history_snippet else req.message
+        all_prior = _read_chat_for_actor(store, actor)
+        active_prior = [m for m in all_prior if m.get("status", "active") == "active"][-4:]
+        stale_prior_ids = [m["msg_id"] for m in all_prior if m.get("status") == "stale"]
+        history_snippet = "\n".join(f"[{m['role']}/{m['actor_id']}] {m['content'][:260]}" for m in active_prior)
+        effective_q = f"{req.message}\n\n[Prior active permitted context]\n{history_snippet}" if history_snippet else req.message
+        active_doc_versions = {d.document_id: d.version for d in store.list_documents(actor, include_superseded=False)}
 
         # Track actual trace sequence watermark so we return ONLY real backend events for THIS turn!
         seq_before = store.conn.execute("SELECT IFNULL(MAX(seq), 0) FROM traces").fetchone()[0]
@@ -650,7 +703,11 @@ def workspace_ask(req: AskReq) -> dict[str, Any]:
                     worker_pid=os.getpid(), status="ok", outputs=step,
                 ))
             orch = Orchestrator(store=store, resources=res, llm=llm, mode="adaptive_dag_parallel", system_prompt=STATIC_V1.system_prompt)
-            out = orch.run(goal=effective_q, actor=actor, max_model_calls=8, include_public_research=False, investigation_context=inv)
+            out = orch.run(
+                goal=effective_q, actor=actor, max_model_calls=8,
+                include_public_research=False, investigation_context=inv,
+                retrieval_query=req.message,
+            )
             citations = [
                 {
                     "claim_id": v["claim_id"],
@@ -676,17 +733,34 @@ def workspace_ask(req: AskReq) -> dict[str, Any]:
                 "hypotheses": inv.get("hypotheses", []),
                 "clarification_questions": out.get("clarification_questions", []),
                 "stopping_reason": inv.get("stopping_reason"),
+                "source_versions_used": out.get("source_versions_used", []),
+                "memory_keys_used": out.get("memory_keys_used", []),
+                "excluded_stale_memory_keys": out.get("excluded_stale_memory_keys", []),
+                "stale_prior_turns_excluded": stale_prior_ids,
                 "usage": {"model_calls": llm.model_calls, "input_tokens": llm.input_tokens, "output_tokens": llm.output_tokens, "elapsed_seconds": round(time.monotonic() - t0, 3)},
                 "mode_label": f"investigate:{req.investigation_mode}",
             }
         else:
             orch = Orchestrator(store=store, resources=res, llm=llm, mode=req.orchestration_mode, system_prompt=STATIC_V1.system_prompt)
-            out = orch.run(goal=effective_q, actor=actor, max_model_calls=8, include_public_research=req.include_public_research)
-            # Build clickable citations for returned evidence_ids (ACL checked on click!)
-            citations = [
-                {"claim_id": f"ev_{i+1}", "document_id": eid.split(":")[0], "source_version": (eid.split(":")[1] if ":" in eid else "clean_v1"), "overall_status": "needs_qualification", "speaker_role": "unknown", "precedential_authority": "unestablished"}
-                for i, eid in enumerate(out.get("evidence_ids", []))
-            ]
+            out = orch.run(
+                goal=effective_q, actor=actor, max_model_calls=8,
+                include_public_research=req.include_public_research,
+                retrieval_query=req.message,
+            )
+            # Resolve client document citations to their ACTUAL active version (NEVER "clean_v1"!)
+            citations = []
+            for i, eid in enumerate(out.get("evidence_ids", [])):
+                raw_id = str(eid)
+                if ":" in raw_id:
+                    doc_id, src_ver = raw_id.split(":", 1)
+                elif raw_id in active_doc_versions:
+                    doc_id, src_ver = raw_id, active_doc_versions[raw_id]
+                else:
+                    doc_id, src_ver = raw_id, "clean_v1"
+                citations.append({
+                    "claim_id": f"ev_{i+1}", "document_id": doc_id, "source_version": src_ver,
+                    "overall_status": "needs_qualification", "speaker_role": "unknown", "precedential_authority": "unestablished",
+                })
             meta = {
                 "outcome": out.get("outcome", "abstained"),
                 "summary": out.get("summary", ""),
@@ -694,6 +768,10 @@ def workspace_ask(req: AskReq) -> dict[str, Any]:
                 "citations": citations,
                 "clarification_questions": out.get("clarification_questions", []),
                 "units_invoked": out.get("units_invoked", []),
+                "source_versions_used": out.get("source_versions_used", []),
+                "memory_keys_used": out.get("memory_keys_used", []),
+                "excluded_stale_memory_keys": out.get("excluded_stale_memory_keys", []),
+                "stale_prior_turns_excluded": stale_prior_ids,
                 "usage": {"model_calls": llm.model_calls, "input_tokens": llm.input_tokens, "output_tokens": llm.output_tokens, "elapsed_seconds": round(time.monotonic() - t0, 3)},
                 "mode_label": f"brief:{req.orchestration_mode}",
             }
@@ -712,6 +790,11 @@ def workspace_ask(req: AskReq) -> dict[str, Any]:
             store, role="assistant", actor_id=actor.actor_id, matter=actor.matter,
             visibility=answer_vis, mode=meta["mode_label"],
             content=str(meta.get("summary") or "(no summary returned)"), meta=meta,
+        )
+        _link_answer_provenance(
+            store, msg_id=msg_id, matter=actor.matter, visibility=answer_vis,
+            source_versions_used=meta.get("source_versions_used", []),
+            memory_keys_used=meta.get("memory_keys_used", []),
         )
         return {"msg_id": msg_id, "run_id": req.run_id, "answer": meta}
     finally:
@@ -775,12 +858,42 @@ def workspace_add_document(req: AddDocumentReq) -> dict[str, Any]:
             strategy=req.workflow_strategy, store=store, actor=actor,
             window_id=f"ui_doc_{req.document_id}_{req.version}", new_docs=[dr],
         )
+        # Persist emitted review proposals so the reviewer actually sees them in Tab 0!
+        persisted_proposals: list[dict[str, Any]] = []
+        for idx, pe in enumerate(win.get("proposals_emitted", [])):
+            if pe.get("action_type") in {"propose_revise", "propose_create"}:
+                pid = f"prop-wf-{uuid.uuid4().hex[:6]}"
+                aid = f"review-{req.document_id}-{req.version}" + (f"-{idx+1}" if idx > 0 else "")
+                prop = ActionProposal(
+                    proposal_id=pid,
+                    intent_id="review_superseded_impact" if dr.supersedes else "review_new_source",
+                    action_id=aid,
+                    matter=dr.matter or actor.matter,
+                    visibility=strictest_visibility([dr.visibility, "team_internal"]),
+                    owner=actor.actor_id,
+                    priority=pe.get("priority", "high"),
+                    action_type=pe["action_type"],
+                    payload={
+                        "operation": "create_task",
+                        "matter": dr.matter or actor.matter,
+                        "title": f"Review downstream impact of {dr.document_id}:{dr.version}",
+                        "owner": actor.actor_id,
+                        "reason": pe.get("reason", ""),
+                    },
+                    source_versions=[{"document_id": dr.document_id, "version": dr.version}],
+                    requires_approval=bool(pe.get("requires_approval", True)),
+                    status="pending",
+                    rationale=f"Materiality workflow ({req.workflow_strategy}): {pe.get('reason', '')}",
+                )
+                store.upsert_proposal(prop)
+                persisted_proposals.append(prop.model_dump())
+
         store.append_trace(TraceEvent(
             ts=_now_iso(), event_type="ui_document_added", step_id=f"{req.document_id}:{req.version}",
             actor_id=actor.actor_id, worker_pid=os.getpid(), status="ok",
-            outputs={"info": info, "window": win, "server_authority_rank": dr.authority_rank},
+            outputs={"info": info, "window": win, "persisted_proposals": len(persisted_proposals), "server_authority_rank": dr.authority_rank},
         ))
-        return {"added": dr.model_dump(exclude={"text"}), "info": info, "observation_window": win}
+        return {"added": dr.model_dump(exclude={"text"}), "info": info, "observation_window": win, "persisted_proposals": persisted_proposals}
     finally:
         store.close()
 

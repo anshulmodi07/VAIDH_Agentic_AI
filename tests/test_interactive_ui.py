@@ -144,3 +144,99 @@ def test_memory_deletion_citation_acl_and_persistent_chat_followup(tmp_path: Pat
         hm = c.get(f"/api/workspace/history?actor_id=meera&run_id={rid}").json()["messages"]
         hf = c.get(f"/api/workspace/history?actor_id=farah&run_id={rid}").json()["messages"]
         assert len(hm) == 0 and len(hf) == 0
+
+
+def test_superseding_response_v2_invalidates_memory_chat_and_context(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """Full regression for UI bug: response:v1 brief -> response:v2 update -> follow-up LLM context."""
+    import json
+    from vaidh_app.llm import LLMResponse
+
+    c = _setup_isolated_runs(tmp_path, monkeypatch)
+    rid = c.post("/api/workspace/new", json={"seed_demo": True}).json()["run_id"]
+    captured_prompts: list[dict] = []
+
+    def _fake_complete(self, *, system_prompt, user_prompt, tier="T1_fast", json_mode=True, kind="gen", **kw):
+        payload = json.loads(user_prompt)
+        captured_prompts.append(payload)
+        if len(captured_prompts) == 1:
+            return LLMResponse(
+                text='{"outcome":"success","summary":"Initial brief v1 citing alleged payment 28 March 2026.","facts":{"alleged_payment_date":"2026-03-28"},"evidence_ids":["matter-a-response"],"rejected_evidence_ids":[],"clarification_questions":[]}',
+                model="mock", tier=tier, input_tokens=10, output_tokens=10, elapsed_seconds=0.01,
+            )
+        return LLMResponse(
+            text='{"outcome":"success","summary":"Revised alleged payment date is 30 March 2026 (after 29 March certificate); unverified without bank statement.","facts":{"latest_alleged_payment_date":"2026-03-30","certificate_date":"2026-03-29"},"evidence_ids":["matter-a-response"],"rejected_evidence_ids":[],"clarification_questions":["Attach bank statement"]}',
+            model="mock", tier=tier, input_tokens=10, output_tokens=10, elapsed_seconds=0.01,
+        )
+
+    with patch("vaidh_app.llm.MeteredLLMClient.complete", _fake_complete), patch("vaidh_app.config.RuntimeConfig.is_llm_configured", return_value=True):
+        # Step 1: Initial brief under response:v1
+        r1 = c.post("/api/workspace/ask", json={
+            "run_id": rid, "actor_id": "nisha",
+            "message": "Prepare Matter A brief.", "task_kind": "brief",
+            "orchestration_mode": "adaptive_dag_parallel", "include_public_research": False,
+        })
+        assert r1.status_code == 200
+        brief_msg_id = r1.json()["msg_id"]
+        assert r1.json()["answer"]["citations"][0]["source_version"] == "v1"
+        assert any(d["document_id"] == "matter-a-response" and d["version"] == "v1" for d in captured_prompts[0]["documents"])
+        assert any(m["key"] == "alleged_payment_date" and m["value"] == "2026-03-28" for m in captured_prompts[0]["context_memories"])
+
+        # Step 2: Introduce matter-a-response:v2 superseding v1
+        r_v2 = c.post("/api/workspace/add_document", json={
+            "run_id": rid, "actor_id": "nisha", "document_id": "matter-a-response",
+            "version": "v2", "supersedes": "v1", "kind": "document", "visibility": "matter_shared",
+            "text": "HORIZON RESPONSE V2: Corrects alleged payment date from 28 March 2026 to 30 March 2026 (certificate dated 29 March 2026). No bank statement attached.",
+            "workflow_strategy": "adaptive_materiality",
+        })
+        assert r_v2.status_code == 200
+        v2_body = r_v2.json()
+        # Memory, initial_brief artifact, AND Turn-1 assistant message must ALL be invalidated!
+        affected_ids = {a["node_id"] for a in v2_body["info"]["invalidation"]["affected"]}
+        assert "mem:A:alleged_payment_date" in affected_ids
+        assert "art:initial_brief" in affected_ids
+        assert f"msg:{brief_msg_id}" in affected_ids
+        # Materiality workflow MUST emit & persist a human-review refresh proposal!
+        assert v2_body["observation_window"]["decisions"][0]["action"] == "full_review_revise_proposal"
+        assert len(v2_body["observation_window"]["proposals_emitted"]) == 1
+        assert len(v2_body["persisted_proposals"]) == 1
+
+        # Verify GET /api/state separates active vs stale memory & superseded doc
+        st = c.get(f"/api/state?actor_id=nisha&run_id={rid}").json()
+        assert "alleged_payment_date" not in {m["key"] for m in st["memories"]}
+        hist_mem = {m["key"]: m for m in st["inactive_memories"]}
+        assert hist_mem["alleged_payment_date"]["status"] == "stale"
+        assert hist_mem["alleged_payment_date"]["source_version"] == "v1"
+        assert any(d["document_id"] == "matter-a-response" and d["version"] == "v1" for d in st["superseded_documents"])
+        assert len(st["proposals"]) == 1 and st["proposals"][0]["status"] == "pending"
+
+        # Verify historical brief in chat history is explicitly marked STALE
+        hist = c.get(f"/api/workspace/history?actor_id=nisha&run_id={rid}").json()["messages"]
+        brief_row = [m for m in hist if m["msg_id"] == brief_msg_id][0]
+        assert brief_row["status"] == "stale"
+        assert "matter-a-response:v2" in brief_row["invalidation_reason"]
+
+        # Step 3: Ask follow-up & inspect EXACT payload supplied to the LLM!
+        r2 = c.post("/api/workspace/ask", json={
+            "run_id": rid, "actor_id": "nisha",
+            "message": "What is the latest alleged payment date according to Horizon, and how does it affect the interpretation of the no-dues certificate?",
+            "task_kind": "brief", "orchestration_mode": "adaptive_dag_parallel", "include_public_research": False,
+        })
+        assert r2.status_code == 200
+        ans2 = r2.json()["answer"]
+        assert ans2["citations"][0]["source_version"] == "v2"  # NOT clean_v1 or v1!
+        assert brief_msg_id in ans2["stale_prior_turns_excluded"]
+
+        p2 = captured_prompts[1]
+        active_resp_docs = [d for d in p2["documents"] if d["document_id"] == "matter-a-response"]
+        assert len(active_resp_docs) == 1 and active_resp_docs[0]["version"] == "v2"
+        assert active_resp_docs[0]["supersedes"] == "v1"
+        # Stale 2026-03-28 MUST NOT appear in active context_memories or active prior turns!
+        assert "alleged_payment_date" not in {m["key"] for m in p2["context_memories"]}
+        assert "28 March 2026" not in p2["goal"]
+        # Historical stale memory & superseded doc ARE explicitly labeled non-current!
+        assert any(m["key"] == "alleged_payment_date" and m["status"] == "stale" and m["current"] is False for m in p2["historical_stale_memories"])
+        assert any(d["document_id"] == "matter-a-response" and d["version"] == "v1" and d["status"] == "superseded" for d in p2["superseded_documents"])
+
+        # Clickable citation drawer for client doc resolves exact active v2 text!
+        cit = c.get(f"/api/citation?document_id=matter-a-response&source_version=v2&actor_id=nisha&run_id={rid}")
+        assert cit.status_code == 200 and "30 March 2026" in cit.json()["quote"]

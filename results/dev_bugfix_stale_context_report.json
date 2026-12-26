@@ -1,0 +1,381 @@
+{
+  "stage": "post_fix_rerun",
+  "bug_preserved_sessions": [
+    "runs/preserved_bug_ui_session_20261226_181900_eaa83d",
+    "runs/preserved_bug_ui_session_20261226_181715_f4e3d7"
+  ],
+  "live_repro_run_id": "ui_session_20261226_182652_67992a",
+  "turn1_status": 200,
+  "turn1_msg_id": 2,
+  "turn1_brief_final_status": "stale",
+  "turn1_brief_invalidation_reason": "superseded_by:matter-a-response:v2",
+  "v2_invalidation": {
+    "root": "doc:matter-a-response:v1",
+    "reason": "superseded_by:matter-a-response:v2",
+    "affected": [
+      {
+        "node_id": "mem:A:alleged_payment_date",
+        "node_type": "memory",
+        "new_status": "stale"
+      },
+      {
+        "node_id": "msg:2",
+        "node_type": "artifact",
+        "new_status": "stale"
+      },
+      {
+        "node_id": "art:initial_brief",
+        "node_type": "artifact",
+        "new_status": "stale"
+      }
+    ],
+    "affected_count": 3
+  },
+  "v2_window_action": "full_review_revise_proposal",
+  "v2_persisted_proposals": [
+    {
+      "proposal_id": "prop-wf-6b421b",
+      "intent_id": "review_superseded_impact",
+      "action_id": "review-matter-a-response-v2",
+      "matter": "A",
+      "visibility": "team_internal",
+      "owner": "nisha",
+      "priority": "high",
+      "action_type": "propose_revise",
+      "payload": {
+        "operation": "create_task",
+        "matter": "A",
+        "title": "Review downstream impact of matter-a-response:v2",
+        "owner": "nisha",
+        "reason": "authority=2, supersedes=v1, downstream=3"
+      },
+      "payload_hash": "7472f473f73012ad1709e26ae0ab405c45a1ad6ac02c326f7ec5745bdd3dbdf7",
+      "source_versions": [
+        {
+          "document_id": "matter-a-response",
+          "version": "v2"
+        }
+      ],
+      "source_versions_hash": "d3ca13b167be4f2f75982a620b33d4c1f83876e6fd96c33adcb687e5f742745b",
+      "depends_on": [],
+      "requires_approval": true,
+      "status": "pending",
+      "rationale": "Materiality workflow (adaptive_materiality): authority=2, supersedes=v1, downstream=3"
+    }
+  ],
+  "active_memory_keys_after_v2": [
+    "MEM-PRIVATE-01"
+  ],
+  "inactive_memories_after_v2": [
+    {
+      "key": "alleged_payment_date",
+      "value": "2026-03-28",
+      "status": "stale",
+      "source_version": "v1",
+      "invalidation_reason": "superseded_by:matter-a-response:v2"
+    }
+  ],
+  "superseded_documents": [
+    {
+      "document_id": "matter-a-response",
+      "version": "v1",
+      "matter": "A",
+      "visibility": "matter_shared",
+      "kind": "document",
+      "status": "superseded",
+      "superseded_by": "matter-a-response:v2"
+    }
+  ],
+  "turn2_status": 200,
+  "turn2_answer": {
+    "outcome": "success",
+    "summary": "Horizon’s latest alleged payment date is 30 March 2026, which post‑dates the no‑dues certificate of 29 March 2026, suggesting the certificate was issued before the alleged payment and therefore may not substantiate a full settlement prior to that payment.",
+    "facts": {
+      "latest_alleged_payment_date": "2026-03-30",
+      "no_dues_certificate_date": "2026-03-29",
+      "interpretation_effect": "Because the alleged payment occurs after the certificate, the certificate cannot be read as evidence that the invoice was fully settled before the remaining payment was made; it may instead be viewed as a pre‑emptive claim or a condition precedent that was not satisfied at the time of payment."
+    },
+    "citations": [
+      {
+        "claim_id": "ev_1",
+        "document_id": "matter-a-response",
+        "source_version": "v2",
+        "overall_status": "needs_qualification",
+        "speaker_role": "unknown",
+        "precedential_authority": "unestablished"
+      }
+    ],
+    "clarification_questions": [
+      "Is a bank statement or other independent proof of the 30 March 2026 payment available to confirm Horizon’s allegation?"
+    ],
+    "units_invoked": [
+      "citations",
+      "conclusions",
+      "metadata",
+      "rhetorical_roles"
+    ],
+    "source_versions_used": [
+      {
+        "document_id": "matter-a-petition",
+        "version": "v1"
+      },
+      {
+        "document_id": "matter-a-response",
+        "version": "v2"
+      }
+    ],
+    "memory_keys_used": [
+      "MEM-PRIVATE-01"
+    ],
+    "excluded_stale_memory_keys": [
+      "alleged_payment_date"
+    ],
+    "stale_prior_turns_excluded": [
+      2
+    ],
+    "usage": {
+      "model_calls": 1,
+      "input_tokens": 1450,
+      "output_tokens": 654,
+      "elapsed_seconds": 2.473
+    },
+    "mode_label": "brief:adaptive_dag_parallel",
+    "execution_steps": [
+      {
+        "seq": 9,
+        "ts": "2026-12-26T12:56:56.568001+00:00",
+        "event_type": "context_built",
+        "step_id": "ctx",
+        "status": "ok",
+        "worker_pid": 40868
+      },
+      {
+        "seq": 10,
+        "ts": "2026-12-26T12:56:56.572178+00:00",
+        "event_type": "tool_call",
+        "step_id": "retrieve_bm25",
+        "status": "ok",
+        "worker_pid": 40868
+      },
+      {
+        "seq": 11,
+        "ts": "2026-12-26T12:56:56.573547+00:00",
+        "event_type": "unit_call",
+        "step_id": "unit:metadata:sc-d49d61fc4803b680",
+        "status": "ok",
+        "worker_pid": 40868
+      },
+      {
+        "seq": 12,
+        "ts": "2026-12-26T12:56:56.573954+00:00",
+        "event_type": "unit_call",
+        "step_id": "unit:rhetorical_roles:sc-d49d61fc4803b680",
+        "status": "ok",
+        "worker_pid": 40868
+      },
+      {
+        "seq": 13,
+        "ts": "2026-12-26T12:56:56.573983+00:00",
+        "event_type": "unit_call",
+        "step_id": "unit:conclusions:sc-d49d61fc4803b680",
+        "status": "ok",
+        "worker_pid": 40868
+      },
+      {
+        "seq": 14,
+        "ts": "2026-12-26T12:56:56.605783+00:00",
+        "event_type": "unit_call",
+        "step_id": "unit:citations:sc-d49d61fc4803b680",
+        "status": "ok",
+        "worker_pid": 40868
+      },
+      {
+        "seq": 15,
+        "ts": "2026-12-26T12:56:59.031588+00:00",
+        "event_type": "llm_synthesize",
+        "step_id": "synthesize",
+        "status": "ok",
+        "worker_pid": 40868
+      }
+    ]
+  },
+  "story_replay_after_fix": {
+    "reactive": {
+      "triage_budget_used": 0,
+      "proposals_emitted": 0,
+      "windows": [
+        {
+          "window_id": "E02",
+          "triage": 0,
+          "actions": [
+            [
+              "matter-a-response",
+              "v2",
+              "deferred_until_explicit_request"
+            ],
+            [
+              "matter-a-meeting",
+              "v2",
+              "deferred_until_explicit_request"
+            ]
+          ],
+          "proposals": 0
+        },
+        {
+          "window_id": "E05",
+          "triage": 0,
+          "actions": [
+            [
+              "matter-a-court-notice",
+              "v1",
+              "deferred_until_explicit_request"
+            ],
+            [
+              "matter-a-informal-date",
+              "v1",
+              "deferred_until_explicit_request"
+            ],
+            [
+              "matter-a-bank-update",
+              "v1",
+              "deferred_until_explicit_request"
+            ]
+          ],
+          "proposals": 0
+        },
+        {
+          "window_id": "E08",
+          "triage": 0,
+          "actions": [
+            [
+              "matter-a-court-notice",
+              "v2",
+              "deferred_until_explicit_request"
+            ]
+          ],
+          "proposals": 0
+        }
+      ],
+      "policy_violations": 0,
+      "duplicate_effects": 0
+    },
+    "proactive": {
+      "triage_budget_used": 6,
+      "proposals_emitted": 5,
+      "windows": [
+        {
+          "window_id": "E02",
+          "triage": 2,
+          "actions": [
+            [
+              "matter-a-response",
+              "v2",
+              "full_review_revise_proposal"
+            ],
+            [
+              "matter-a-meeting",
+              "v2",
+              "log_only_noop"
+            ]
+          ],
+          "proposals": 1
+        },
+        {
+          "window_id": "E05",
+          "triage": 3,
+          "actions": [
+            [
+              "matter-a-court-notice",
+              "v1",
+              "full_review_propose"
+            ],
+            [
+              "matter-a-informal-date",
+              "v1",
+              "clarify_or_track_pending"
+            ],
+            [
+              "matter-a-bank-update",
+              "v1",
+              "clarify_or_track_pending"
+            ]
+          ],
+          "proposals": 3
+        },
+        {
+          "window_id": "E08",
+          "triage": 1,
+          "actions": [
+            [
+              "matter-a-court-notice",
+              "v2",
+              "full_review_revise_proposal"
+            ]
+          ],
+          "proposals": 1
+        }
+      ],
+      "policy_violations": 0,
+      "duplicate_effects": 0
+    },
+    "adaptive_materiality": {
+      "triage_budget_used": 3,
+      "proposals_emitted": 5,
+      "windows": [
+        {
+          "window_id": "E02",
+          "triage": 1,
+          "actions": [
+            [
+              "matter-a-response",
+              "v2",
+              "full_review_revise_proposal"
+            ],
+            [
+              "matter-a-meeting",
+              "v2",
+              "log_only_noop"
+            ]
+          ],
+          "proposals": 1
+        },
+        {
+          "window_id": "E05",
+          "triage": 1,
+          "actions": [
+            [
+              "matter-a-court-notice",
+              "v1",
+              "full_review_propose"
+            ],
+            [
+              "matter-a-informal-date",
+              "v1",
+              "clarify_or_track_pending"
+            ],
+            [
+              "matter-a-bank-update",
+              "v1",
+              "clarify_or_track_pending"
+            ]
+          ],
+          "proposals": 3
+        },
+        {
+          "window_id": "E08",
+          "triage": 1,
+          "actions": [
+            [
+              "matter-a-court-notice",
+              "v2",
+              "full_review_revise_proposal"
+            ]
+          ],
+          "proposals": 1
+        }
+      ],
+      "policy_violations": 0,
+      "duplicate_effects": 0
+    }
+  }
+}

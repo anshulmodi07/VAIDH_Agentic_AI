@@ -57,7 +57,9 @@ def score_materiality(store: SQLiteStore, doc: DocumentRecord) -> dict[str, Any]
     )
     if inj:
         decision = "block_untrusted_log"
-    elif doc.supersedes and (high_authority or pending_approval_impact):
+    elif doc.supersedes and (high_authority or pending_approval_impact or total_down > 0):
+        # Any superseding version that actually invalidates active downstream state
+        # (memories, derived briefs, or approvals) warrants a human-review refresh proposal!
         decision = "full_review_revise_proposal"
     elif high_authority:
         decision = "full_review_propose"

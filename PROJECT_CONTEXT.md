@@ -1,7 +1,7 @@
 # PROJECT_CONTEXT.md — Living Project State
 
 **Project:** IIT Kanpur Exploration Lab — VAIDH Agentic AI Developer Assignment
-**Status:** **Consolidation phase + Interactive Legal Workspace UI COMPLETE (`28/28` pytest passing in `21.32s`) — READY FOR `26 Dec 23:00 IST` CODE FREEZE** on engineering core (Interactive `Tab 0` + 6 observability tabs, `H_plus/H_minus` logical fix, `STATIC_V1` retained default, generic dual-profile RRF, `5` distinct PIDs, server-side disabled dev routes, zero scoring-file leakage). No further feature additions unless manual testing on port `8001` reveals a genuine defect. Remaining items are human-blind labels, externally authored `final_heldout_01/02`, Dec 27 AM fresh-quota `COMMON_36` official runs, handwritten PDF, and 3–5 min demo video.
+**Status:** **Critical Stale-Context UI Bug FIXED (`29/29` pytest passing in `21.50s`, live 2-call repro verified!) — READY FOR `26 Dec 23:00 IST` CODE FREEZE.** Original failed sessions preserved untouched under `runs/preserved_bug_ui_session_*`. Remaining items before/after freeze: user manual re-test on port `8001`, human-blind labels, externally authored `final_heldout_01/02`, Dec 27 AM fresh-quota `COMMON_36` official runs, handwritten PDF, and 3–5 min demo video.
 - **Walkthrough:** [docs/CODE_WALKTHROUGH.md](docs/CODE_WALKTHROUGH.md)
 - **Compliance Audit:** [docs/compliance_checklist.md](docs/compliance_checklist.md)
 - **Held-Out Kit:** [final_heldout/ISOLATION_PROTOCOL.md](final_heldout/ISOLATION_PROTOCOL.md) + `scripts/freeze_and_hash.py`
@@ -12,7 +12,7 @@
 - Experiments stop: **27 Dec 2026, 12:00 IST**
 - Final submission: **28 Dec 2026, 11:00 AM IST**
 - Cut trigger check: **25 Dec 2026, 23:00 IST**
-**Last Updated:** 2026-12-24 18:07 IST
+**Last Updated:** 2026-12-26 18:27 IST
 
 ---
 
@@ -67,7 +67,7 @@
   - **Session isolation:** `_require_ui_session()` forces mutations strictly onto `runs/ui_session_*/state.db` (`403` on CLI/experiment runs). Persistent chat stored in `ui_chat_messages` (ACL-filtered on read/follow-up). `localStorage` remembers active `run_id`/`actor_id` across refreshes with stale-ID fallback.
   - **Server-side controls:** `matter`, `org`, `authority_rank` (`_SERVER_AUTHORITY_BY_KIND`), `approver_id`, and `executed_by` are derived strictly server-side. Immutable version check returns `409`; missing/cross-matter `supersedes` returns `400`/`403`; separated Approve (Nisha only `403`), Execute (`BEGIN IMMEDIATE` + idempotency `reconciled_duplicate`), and Cancel controls; persistent memory tombstones; clickable citation inspector (`GET /api/citation`) rejects `context_text` and enforces ACL; `window._citeMap` prevents broken `onclick` quoting.
   - **5 real-engine Demo Scenario buttons:** `brief`, `nodues`, `conflict`, `restricted`, `approval_recovery` (zero hardcoded responses).
-  - **Verified test coverage:** `python -m pytest tests/ -v` → **`28 passed in 21.32s`** (incl. 4 new integration tests in `tests/test_interactive_ui.py` and 11 security/AST checks in `tests/test_security_and_failure_modes.py`).
+  - **Verified test coverage:** `python -m pytest tests/ -v` → **`29 passed in 21.50s`** (incl. 5 integration tests in `tests/test_interactive_ui.py` and 11 security/AST checks in `tests/test_security_and_failure_modes.py`).
   - **Honest UI limitations:** Actor dropdown is a local demo switcher (not cryptographic login/RBAC); `/api/session/progress` polls trace metadata every `600ms` (not SSE or actor-filtered); `POST /api/workspace/ask` runs synchronously; automated browser screenshot check was deferred (`DevToolsActivePort` missing in Chrome) — user performing manual testing on port `8001`; live Scenarios `1`/`2`/`4` consume Groq free-tier quota (`cache=OFF`) and Scenario `2` requires local `BAAI/bge-m3` (`503` rather than silent BM25 fallback).
 
 ---
@@ -123,4 +123,13 @@ All 4 templates include clear instructions, source references, metric definition
   - Mixed live `llm_judge` (`gpt-oss-120b`, 8 calls): `P=0.600 R=0.600 FP=2 FN=2 agree=0.500` vs zero-cost `rule_state` (`P=1.000 R=0.800 agree=0.875`). NO universal hybrid superiority claim.
   - Real `120B` prompt eval (`C01`/`C04`): `static` `1,903 in` vs `manual` `2,177 in` vs `auto` `2,365 in` (all `2/2`) → **`STATIC_V1` retained as default**.
   - Logical fix: refuting `H_plus` no longer proves `H_minus`; `H_qual` remains open.
-- **Next concrete steps (before/after `26 Dec 23:00 IST` freeze):** (1) Incorporate any genuine defect fixes found during user manual UI testing on port `8001` (preserve remaining Groq quota!), (2) collect user-frozen human blind labels (`labels/templates/*.csv`), (3) author & SHA-256 hash isolated `final_heldout_01/02`, (4) freeze code/prompts/thresholds at `26 Dec 23:00 IST` and run Dec 27 AM fresh-quota `COMMON_36` + held-out evals, (5) handwritten report PDF (Q1–Q10 + D1/D2/D3) + 3–5 min demo video!
+- **Critical Stale-Context Bug Catch & Root-Cause Fix (2026-12-26 18:27 IST — preserved in `runs/preserved_bug_ui_session_20261226_181900_eaa83d` & `..._181715_f4e3d7`; report: `results/dev_bugfix_stale_context_report.json`):**
+  1. `runDemoScenario('brief')` silently created a **new session DB** (`eaa83d` had only `v1` while `v2` lived in `f4e3d7`!). Fixed: reuse active `ui_session_*`.
+  2. `store.add_document()` invalidated `graph_nodes` (`mem:A:alleged_payment_date` → `stale`), **but never synced `memory_records.status` / `artifacts.status`** (leaving `alleged_payment_date=2026-03-28` `active`!). Fixed inside `BEGIN IMMEDIATE` (with `propagate_invalidation=True` default for ablations), plus `list_superseded_documents()`.
+  3. `workspace_ask()` poisoned **both** LLM context and BM25 retrieval with prior unversioned assistant answers (`28 March 2026`), and never marked affected `ui_chat_messages` stale. Fixed: `msg:<id>` graph nodes auto-stale on `supersedes`; clean `retrieval_query=req.message`; stale prior turns excluded; active vs `historical_stale_memories`/`superseded_documents` explicitly separated in `memory.py` & `orchestrator.py`.
+  4. `app.py` defaulted client-doc citation `source_version` to `"clean_v1"` instead of active `v2`/`v1`. Fixed via `active_doc_versions` resolution.
+  5. `workflows.py` returned `light_triage` with `proposals_emitted: []` even when `doc.supersedes` invalidated active downstream state (`total_down > 0`). Fixed generically (`full_review_revise_proposal`) and persisted emitted proposals in `POST /api/workspace/add_document`.
+  6. `index.html`: added amber stale warning banner on affected answers, collapsible Historical/Stale Memories & Superseded Docs panel, and recursive wrapped `renderFactValue()` fixing overflowing nested JSON cards.
+  - **Live 2-call post-fix repro (`ui_session_20261226_182652_67992a`):** `add_document v2` invalidated `3` nodes (`mem:A:alleged_payment_date`, `msg:2`, `art:initial_brief`) & persisted `1` pending `propose_revise` proposal; Turn 2 (`gpt-oss-120b`, `1,450` in) answered **`30 March 2026`** post-dating the **`29 March 2026`** certificate, cited **`matter-a-response@v2`**, asked for missing **bank statement**, and excluded `msg:2` + `alleged_payment_date`!
+  - **Impact on earlier `dev_run` results:** Task 4 `E01–E16` re-run (`0` LLM calls): `proactive` `triage=6, proposals=5` (+1 on `E02`), `adaptive_materiality` `triage=3 (−50%), proposals=5` (+1 on `E02`). `ABLATION_DEP_GRAPH` should pass `propagate_invalidation=False` if re-run post-fix. Earlier T1/T2/prompt CSVs remain pre-fix baselines (do not mix raw token counts with post-fix `COMMON_36` due to the added generic `VERSION & STALE-EVIDENCE RULE` instruction). T3 & T5 evaluators unaffected.
+- **Next concrete steps (before/after `26 Dec 23:00 IST` freeze):** (1) User manual re-test of the fixed workflow on port `8001`, (2) collect user-frozen human blind labels (`labels/templates/*.csv`), (3) author & SHA-256 hash isolated `final_heldout_01/02`, (4) freeze code/prompts/thresholds at `26 Dec 23:00 IST` and run Dec 27 AM fresh-quota `COMMON_36` + held-out evals, (5) handwritten report PDF (Q1–Q10 + D1/D2/D3) + 3–5 min demo video!

@@ -378,7 +378,7 @@ class SQLiteStore:
         ]
 
     # ---------- Versioned Documents + Graph Integration ----------
-    def add_document(self, doc: DocumentRecord) -> dict[str, Any]:
+    def add_document(self, doc: DocumentRecord, *, propagate_invalidation: bool = True) -> dict[str, Any]:
         """Insert a versioned document immutably and propagate invalidation if it supersedes an older one."""
         now = _now_iso()
         invalidation = None
@@ -418,33 +418,111 @@ class SQLiteStore:
                     payload={"document_id": doc.document_id, "version": doc.version, "kind": doc.kind, "sha256": doc.text_sha256},
                 )
             )
-            if doc.supersedes:
+            if doc.supersedes and propagate_invalidation:
                 # Support both version string ("v1" for same document_id) and distinct doc ID ("d1").
                 same_doc_old = self.conn.execute(
                     "SELECT 1 FROM documents WHERE document_id = ? AND version = ?",
                     (doc.document_id, doc.supersedes),
                 ).fetchone()
+                old_targets: list[tuple[str, str]] = []
                 if same_doc_old:
-                    old_node = f"doc:{doc.document_id}:{doc.supersedes}"
-                    self.graph.add_edge(GraphEdge(src_id=old_node, dst_id=node_id, edge_type="supersedes"))
-                    invalidation = self.graph.invalidate_downstream(
-                        old_node, f"superseded_by:{doc.document_id}:{doc.version}", mark_root_superseded=True
-                    )
+                    old_targets.append((doc.document_id, doc.supersedes))
                 else:
                     old_rows = self.conn.execute(
                         "SELECT version FROM documents WHERE document_id = ?", (doc.supersedes,)
                     ).fetchall()
-                    for (old_v,) in old_rows:
-                        old_node = f"doc:{doc.supersedes}:{old_v}"
-                        self.graph.add_edge(GraphEdge(src_id=old_node, dst_id=node_id, edge_type="supersedes"))
-                        invalidation = self.graph.invalidate_downstream(
-                            old_node, f"superseded_by:{doc.document_id}:{doc.version}", mark_root_superseded=True
+                    old_targets.extend((doc.supersedes, ov) for (ov,) in old_rows)
+
+                affected_all: list[dict[str, str]] = []
+                reason = f"superseded_by:{doc.document_id}:{doc.version}"
+                for old_doc_id, old_v in old_targets:
+                    old_node = f"doc:{old_doc_id}:{old_v}"
+                    self.graph.add_edge(GraphEdge(src_id=old_node, dst_id=node_id, edge_type="supersedes"))
+                    inv_part = self.graph.invalidate_downstream(old_node, reason, mark_root_superseded=True)
+                    affected_all.extend(inv_part["affected"])
+                    # Keep durable `memory_records` status in strict sync with graph invalidation
+                    # so NO strategy, API endpoint, or UI panel can surface stale facts as active!
+                    self.conn.execute(
+                        "UPDATE memory_records SET status = 'stale', updated_at = ? WHERE source_doc_id = ? AND source_version = ? AND status = 'active'",
+                        (now, old_doc_id, old_v),
+                    )
+
+                for item in affected_all:
+                    if item["node_type"] == "memory":
+                        mrow = self.conn.execute(
+                            "SELECT payload_json FROM graph_nodes WHERE node_id = ?", (item["node_id"],)
+                        ).fetchone()
+                        mp = json.loads(mrow[0]) if mrow and mrow[0] else {}
+                        if mp.get("memory_id"):
+                            self.conn.execute(
+                                "UPDATE memory_records SET status = 'stale', updated_at = ? WHERE memory_id = ? AND status = 'active'",
+                                (now, mp["memory_id"]),
+                            )
+                        elif ":" in item["node_id"]:
+                            parts = item["node_id"].split(":", 2)
+                            if len(parts) == 3:
+                                self.conn.execute(
+                                    "UPDATE memory_records SET status = 'stale', updated_at = ? WHERE mem_key = ? AND IFNULL(matter, '') = ? AND status = 'active'",
+                                    (now, parts[2], "" if parts[1] == "public" else parts[1]),
+                                )
+                    elif item["node_type"] == "artifact":
+                        art_id = item["node_id"].split(":", 1)[1] if ":" in item["node_id"] else item["node_id"]
+                        self.conn.execute(
+                            "UPDATE artifacts SET status = 'stale', updated_at = ? WHERE artifact_id = ? AND status = 'active'",
+                            (now, art_id),
                         )
+
+                if old_targets:
+                    invalidation = {
+                        "root": f"doc:{old_targets[0][0]}:{old_targets[0][1]}",
+                        "reason": reason,
+                        "affected": affected_all,
+                        "affected_count": len(affected_all),
+                    }
             self.conn.execute("COMMIT")
         except Exception:
             self.conn.execute("ROLLBACK")
             raise
         return {"node_id": node_id, "invalidation": invalidation, "injection_flags": detect_prompt_injection(doc.text)}
+
+    def list_superseded_documents(self, actor: ActorScope) -> list[dict[str, Any]]:
+        """ACL-filtered historical superseded document versions with replacement attribution."""
+        sup_nodes = {
+            r[0]: json.loads(r[1] or "{}")
+            for r in self.conn.execute(
+                "SELECT node_id, payload_json FROM graph_nodes WHERE node_type='source_version' AND status='superseded'"
+            ).fetchall()
+        }
+        replaced_by: dict[str, str] = {}
+        for src, dst in self.conn.execute(
+            "SELECT src_id, dst_id FROM graph_edges WHERE edge_type='supersedes'"
+        ).fetchall():
+            replaced_by[src] = dst.replace("doc:", "", 1)
+
+        out: list[dict[str, Any]] = []
+        for nid, payload in sup_nodes.items():
+            doc_id = payload.get("document_id")
+            ver = payload.get("version")
+            if not doc_id or not ver:
+                continue
+            row = self.conn.execute(
+                "SELECT matter, visibility, kind FROM documents WHERE document_id=? AND version=?", (doc_id, ver)
+            ).fetchone()
+            if not row:
+                continue
+            ok, _ = can_read(actor, row[0], row[1])
+            if not ok:
+                continue
+            out.append({
+                "document_id": doc_id,
+                "version": ver,
+                "matter": row[0],
+                "visibility": row[1],
+                "kind": row[2],
+                "status": "superseded",
+                "superseded_by": replaced_by.get(nid),
+            })
+        return out
 
     def list_documents(self, actor: ActorScope, *, include_superseded: bool = False) -> list[DocumentRecord]:
         rows = self.conn.execute(

@@ -64,3 +64,20 @@ Live headers measured `2026-12-24 03:02 IST`: `gpt-oss-20b` `10/100` remaining (
 | **Total worst-case** | **46** | **~63** | **~63** | **~100** | **`~125` / `200` RPD** |
 
 **Feasibility:** Confirmed (`~75` primary calls headroom + `100` untouched `qwen3.8-27b` reserve). Pace calls `≥15–20s` apart to stay under Groq's `8,000 TPM` sliding window.
+
+---
+
+## Pre-Freeze Critical Bug Catch & Fix Log (2026-12-26 — Q3 / Q7 / Q8 Evidence!)
+Manual interactive testing caught a genuine **multi-layer stale-context defect** (`runs/preserved_bug_ui_session_20261226_181900_eaa83d` & `runs/preserved_bug_ui_session_20261226_181715_f4e3d7` — **preserved untouched**). Full post-fix report: [results/dev_bugfix_stale_context_report.json](../results/dev_bugfix_stale_context_report.json).
+
+- **Root causes fixed (zero hardcoded dates or fixtures):**
+  1. `index.html` `runDemoScenario('brief')` silently spawned a new session DB instead of reusing the active session (`eaa83d` missed `v2`).
+  2. `store.add_document()` invalidated `graph_nodes` (`stale`) **without updating `memory_records.status` / `artifacts.status`**, leaving `alleged_payment_date=2026-03-28` `active` in SQLite and Tab 0. Fixed atomically inside `BEGIN IMMEDIATE` (with `propagate_invalidation=True` default).
+  3. `workspace_ask()` fed unversioned prior assistant answers into **both** the LLM and BM25 retrieval (`28 March 2026`) and lacked `msg:<id>` provenance nodes. Fixed via `msg:<id>` graph invalidation, clean `retrieval_query`, and explicit `historical_stale_memories` / `superseded_documents` separation in `memory.py` & `orchestrator.py`.
+  4. Client-document citation fallback defaulted to `"clean_v1"` instead of active version (`v2`). Fixed via `active_doc_versions`.
+  5. `workflows.py` returned `light_triage` with `proposals_emitted: []` despite `supersedes` invalidating `downstream_count > 0`. Fixed generically (`full_review_revise_proposal`) and persisted emitted proposals in the UI.
+  6. `index.html` added amber stale banners on affected answers, a collapsible Historical/Stale panel, and wrapped recursive `renderFactValue()` for nested JSON cards.
+- **Verification (`29/29` pytest + live 2-call `gpt-oss-120b` repro):** Turn 2 returned **`30 March 2026`** (post-dating the `29 March 2026` certificate), requested missing bank proof, cited **`matter-a-response@v2`**, and excluded stale `msg:2` + `alleged_payment_date`.
+- **Re-run impact disclosure:**
+  - **Re-run now (0 LLM calls):** Task 4 `E01–E16` replay (`proactive`: `triage=6, proposals=5`; `adaptive_materiality`: `triage=3 [−50%], proposals=5` — `+1` proposal on `E02` `matter-a-response:v2`).
+  - **Note for post-fix comparisons:** Earlier `day2_batch_a.csv` (T1/T2) and `dev_prompt_real_eval.json` ran before adding the generic `VERSION & STALE-EVIDENCE RULE` instruction (~70–100 extra input tokens/call); keep them labeled pre-fix baselines rather than mixing token counts with post-freeze `COMMON_36`. `ABLATION_DEP_GRAPH` should pass `propagate_invalidation=False` when simulating `dep_graph=OFF`. T3 (`investigator.py`) and T5 (`evaluators.py`) are unaffected.

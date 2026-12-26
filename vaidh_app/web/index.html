@@ -41,11 +41,13 @@
   .scenario-bar button:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
   .session-banner { font-size: 12px; color: var(--muted); background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; margin-bottom: 12px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
   .chat-feed { max-height: 520px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding-right: 4px; margin-bottom: 14px; }
-  .msg { border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; background: var(--surface-2); }
+  .msg { border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; background: var(--surface-2); min-width: 0; max-width: 100%; overflow: hidden; }
   .msg.user { background: var(--accent-soft); border-color: #c8dcff; margin-left: 40px; }
   .msg.assistant { background: var(--surface); margin-right: 12px; }
+  .msg.stale-msg { border-color: #e3a73b; background: #fffaf0; }
+  .stale-banner { background: var(--warn-bg); color: var(--warn); border: 1px solid #f0cb78; border-radius: 6px; padding: 6px 9px; font-size: 11.5px; font-weight: 600; margin-bottom: 8px; }
   .msg-head { display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; color: var(--muted); margin-bottom: 6px; flex-wrap: wrap; gap: 6px; }
-  .msg-body { font-size: 13.5px; white-space: pre-wrap; color: var(--text); }
+  .msg-body { font-size: 13.5px; white-space: pre-wrap; color: var(--text); overflow-wrap: anywhere; word-break: break-word; }
   .pill { display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 11px; font-weight: 600; }
   .pill.active, .pill.ok, .pill.allowed, .pill.healthy, .pill.executed, .pill.supporting_evidence, .pill.committed { background: var(--ok-bg); color: var(--ok); }
   .pill.stale, .pill.superseded, .pill.degraded, .pill.pending, .pill.approved, .pill.needs_qualification, .pill.counter_evidence, .pill.insufficient_evidence, .pill.abstained, .pill.reconciled_duplicate { background: var(--warn-bg); color: var(--warn); }
@@ -80,9 +82,11 @@
   .drawer { width: min(560px, 94vw); background: var(--surface); height: 100%; padding: 20px; overflow-y: auto; box-shadow: -8px 0 30px rgba(0,0,0,0.16); }
   .quote-mark { background: #fff4b8; padding: 2px 3px; border-radius: 3px; font-weight: 500; }
   .toast { position: fixed; bottom: 18px; right: 18px; background: var(--navy); color: #fff; padding: 10px 14px; border-radius: 8px; font-size: 12.5px; display: none; z-index: 120; box-shadow: 0 6px 20px rgba(0,0,0,0.2); }
-  .kv { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px; margin-top: 8px; }
-  .kv div { background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; font-size: 11.5px; }
-  .kv b { display: block; font-size: 10.5px; color: var(--muted); }
+  .kv { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 6px; margin-top: 8px; width: 100%; }
+  .kv div { background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; font-size: 11.5px; min-width: 0; max-width: 100%; overflow-wrap: anywhere; word-break: break-word; }
+  .kv b { display: block; font-size: 10.5px; color: var(--muted); margin-bottom: 2px; }
+  .nested-kv { margin-top: 4px; padding-left: 8px; border-left: 2px solid var(--border); display: flex; flex-direction: column; gap: 3px; font-size: 11px; min-width: 0; }
+  .nested-kv > div { background: transparent; border: none; padding: 1px 0; }
 </style>
 </head>
 <body>
@@ -214,6 +218,10 @@
         <div class="card">
           <h3>Active Session Memory (Quick Delete)</h3>
           <div id="wsMemList" class="muted">No memories.</div>
+          <details id="wsHistMemWrap" style="margin-top:10px; display:none;">
+            <summary>Historical / Stale Memories &amp; Superseded Docs</summary>
+            <div id="wsHistMemList" class="muted" style="margin-top:6px;"></div>
+          </details>
         </div>
       </div>
     </div>
@@ -466,7 +474,7 @@ async function deleteMem(memKey) {
 
 async function runDemoScenario(kind) {
   if (kind === 'brief') {
-    await createNewSession(true);
+    await ensureInteractiveSession();
     currentActorId = 'nisha'; $('actorSel').value = 'nisha'; localStorage.setItem('vaidh_actor_id', 'nisha');
     await submitAsk({
       message: 'Prepare Matter A for review. Give a numbered brief covering both parties\' accounts, missing evidence, and next steps.',
@@ -573,11 +581,24 @@ function drawDagSvg(trace) {
   });
 }
 
+function renderFactValue(v, depth=0) {
+  if (v === null || v === undefined) return '<span class="muted">null</span>';
+  if (typeof v !== 'object') return esc(v);
+  if (Array.isArray(v)) {
+    return `<ul style="margin:3px 0 0 15px; padding:0;">${v.map(item => `<li>${renderFactValue(item, depth + 1)}</li>`).join('')}</ul>`;
+  }
+  if (depth >= 2) return `<code style="white-space:pre-wrap; overflow-wrap:anywhere;">${esc(JSON.stringify(v))}</code>`;
+  return `<div class="nested-kv">${Object.entries(v).map(([sk, sv]) => `<div><span class="muted"><b>${esc(sk)}:</b></span> ${renderFactValue(sv, depth + 1)}</div>`).join('')}</div>`;
+}
+
 function renderChat(messages) {
   window._citeMap = [];
   if (!messages.length) { $('chatFeed').innerHTML = '<div class="muted">No messages visible to this actor in this session yet. Try a Demo Scenario above or ask a question below.</div>'; return; }
   $('chatFeed').innerHTML = messages.map(m => {
     const meta = m.meta || {};
+    const isStale = m.status === 'stale';
+    const staleBanner = isStale
+      ? `<div class="stale-banner">⚠ STALE — ${esc(m.invalidation_reason || 'derived from superseded source')}. Historical output only; do not rely on as current fact.</div>` : '';
     const cites = (meta.citations || []).map(c => {
       const idx = window._citeMap.length;
       window._citeMap.push(c);
@@ -587,16 +608,17 @@ function renderChat(messages) {
       </span>`;
     }).join('');
     const facts = meta.facts && Object.keys(meta.facts).length
-      ? `<div class="kv">${Object.entries(meta.facts).map(([k,v]) => `<div><b>${esc(k)}</b>${esc(typeof v === 'object' ? JSON.stringify(v) : v)}</div>`).join('')}</div>` : '';
+      ? `<div class="kv">${Object.entries(meta.facts).map(([k,v]) => `<div><b>${esc(k)}</b>${renderFactValue(v, 0)}</div>`).join('')}</div>` : '';
     const hyps = (meta.hypotheses || []).length
       ? `<div style="margin-top:8px; font-size:12px;"><b>Hypotheses:</b> ${meta.hypotheses.map(h => `<div>• <b>${esc(h.id)}</b>: ${esc(h.label)} → ${pill(h.status.includes('refuted') ? 'invalidated' : (h.status.includes('leading') ? 'pending' : 'info'))} <span class="muted">${esc(h.status)}</span></div>`).join('')}</div>` : '';
     const clarif = (meta.clarification_questions || []).length
       ? `<div style="margin-top:8px; font-size:12px; background:var(--warn-bg); padding:8px 10px; border-radius:7px;"><b>Open Questions / Missing Evidence:</b><ul style="margin:4px 0 0 18px; padding:0;">${meta.clarification_questions.map(q => `<li>${esc(q)}</li>`).join('')}</ul></div>` : '';
     const u = meta.usage ? `<span class="muted">${meta.usage.model_calls} calls · ${meta.usage.input_tokens} in / ${meta.usage.output_tokens} out · ${meta.usage.elapsed_seconds}s</span>` : '';
     const tech = (meta.execution_steps || []).length
-      ? `<details><summary>Actual execution steps (${meta.execution_steps.length}) &amp; details</summary><pre>${esc(JSON.stringify({steps: meta.execution_steps, citation_hops: meta.citation_hops, stopping_reason: meta.stopping_reason}, null, 2))}</pre></details>` : '';
-    return `<div class="msg ${m.role}">
-      <div class="msg-head"><span><b>${m.role === 'user' ? esc(m.actor_id) : 'VAIDH Assistant'}</b> · ${esc(m.mode)} ${meta.outcome ? pill(meta.outcome) : ''}</span><span>${u}</span></div>
+      ? `<details><summary>Actual execution steps (${meta.execution_steps.length}) &amp; details</summary><pre>${esc(JSON.stringify({steps: meta.execution_steps, source_versions_used: meta.source_versions_used, excluded_stale_memory_keys: meta.excluded_stale_memory_keys, stale_prior_turns_excluded: meta.stale_prior_turns_excluded, citation_hops: meta.citation_hops, stopping_reason: meta.stopping_reason}, null, 2))}</pre></details>` : '';
+    return `<div class="msg ${m.role}${isStale ? ' stale-msg' : ''}">
+      ${staleBanner}
+      <div class="msg-head"><span><b>${m.role === 'user' ? esc(m.actor_id) : 'VAIDH Assistant'}</b> · ${esc(m.mode)} ${isStale ? pill('stale') : (meta.outcome ? pill(meta.outcome) : '')}</span><span>${u}</span></div>
       <div class="msg-body">${esc(m.content)}</div>
       ${facts}${hyps}${clarif}${cites ? `<div class="cite-row">${cites}</div>` : ''}${tech}
     </div>`;
@@ -650,8 +672,18 @@ async function refreshAll() {
   renderChat(hist.messages || []);
   renderProposals(st.proposals || [], a);
   $('wsMemList').innerHTML = (st.memories || []).length
-    ? st.memories.map(m => `<div style="display:flex; justify-content:space-between; align-items:center; padding:5px 0; border-bottom:1px solid var(--border); font-size:12px;"><span><b>${esc(m.key)}</b>: ${esc(String(m.value).slice(0,55))} ${pill(m.visibility)}</span><button class="btn danger" style="padding:3px 7px; font-size:11px;" ${a.may_execute?'':'disabled'} onclick="deleteMem('${esc(m.key)}')">Delete</button></div>`).join('')
+    ? st.memories.map(m => `<div style="display:flex; justify-content:space-between; align-items:center; gap:6px; padding:5px 0; border-bottom:1px solid var(--border); font-size:12px;"><span style="min-width:0; overflow-wrap:anywhere;"><b>${esc(m.key)}</b>: ${esc(String(m.value).slice(0,55))} ${m.source_version ? `<span class="muted">(${esc(m.source_doc_id)}:${esc(m.source_version)})</span>` : ''} ${pill(m.visibility)}</span><button class="btn danger" style="padding:3px 7px; font-size:11px; flex-shrink:0;" ${a.may_execute?'':'disabled'} onclick="deleteMem('${esc(m.key)}')">Delete</button></div>`).join('')
     : '<span class="muted">No active memories visible to this actor.</span>';
+  const hMems = st.inactive_memories || [], hDocs = st.superseded_documents || [];
+  if (hMems.length || hDocs.length) {
+    $('wsHistMemWrap').style.display = '';
+    $('wsHistMemList').innerHTML = [
+      ...hMems.map(m => `<div style="padding:4px 0; border-bottom:1px dashed var(--border); overflow-wrap:anywhere;">${pill(m.status)} <b>${esc(m.key)}</b>: ${esc(String(m.value))} <span class="muted">(from ${esc(m.source_doc_id||'?')}:${esc(m.source_version||'?')}${m.invalidation_reason ? ' · '+esc(m.invalidation_reason) : ''})</span></div>`),
+      ...hDocs.map(d => `<div style="padding:4px 0; border-bottom:1px dashed var(--border); overflow-wrap:anywhere;">${pill('superseded')} <b>${esc(d.document_id)}:${esc(d.version)}</b> <span class="muted">(replaced by ${esc(d.superseded_by||'newer version')})</span></div>`),
+    ].join('');
+  } else {
+    $('wsHistMemWrap').style.display = 'none';
+  }
 
   $('actorInfo').textContent = JSON.stringify(a, null, 2);
   $('docTable').querySelector('tbody').innerHTML = (st.documents || []).map(d => `<tr><td>${esc(d.document_id)}</td><td>${esc(d.version)}</td><td>${esc(d.matter)}</td><td>${pill(d.visibility)}</td><td>${esc(d.kind)}</td><td>${d.authority_rank}</td></tr>`).join('');

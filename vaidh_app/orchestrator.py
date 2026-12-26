@@ -176,15 +176,27 @@ class Orchestrator:
             "actor": actor.actor_id,
             "context_memories": ctx_bundle["memories"],
             "documents": [
-                {"document_id": d["document_id"], "version": d["version"], "text": d.get("text", "")[:2000]}
+                {
+                    "document_id": d["document_id"],
+                    "version": d["version"],
+                    "supersedes": d.get("supersedes"),
+                    "status": d.get("status", "active"),
+                    "text": d.get("text", "")[:2000],
+                }
                 for d in ctx_bundle["documents"]
             ],
+            "superseded_documents": ctx_bundle.get("superseded_documents", []),
+            "historical_stale_memories": ctx_bundle.get("historical_stale_memories", []),
             "lessons": ctx_bundle.get("lessons", []),
             "public_research_hits": research_hits[:3],
             "investigation_findings": compact_inv,
         }
         sys_p = (
             f"{self.system_prompt}\n{role_note}\n"
+            "VERSION & STALE-EVIDENCE RULE: Treat ONLY `documents` (status='active') and `context_memories` (status='active') as current evidence. "
+            "If a document carries `supersedes`, it replaces that prior version; `superseded_documents` and `historical_stale_memories` are historical context ONLY — "
+            "NEVER present superseded/stale values as current facts, and explicitly state when a superseding version revises a date, claim, or chronology. "
+            "Keep unverified party allegations distinct from established facts whenever supporting primary proof (e.g. bank records) is absent.\n"
             "EVIDENCE ATTRIBUTION RULE: Use BOTH `supporting_evidence` AND `counter_evidence` in competing-hypothesis reasoning. "
             "Explicitly distinguish speaker_role, stance, legal_relevance, and precedential_authority. "
             "NEVER present `insufficient_evidence`, `needs_qualification`, `persuasive_or_reasoning`, `non_binding_submission`, "
@@ -198,7 +210,19 @@ class Orchestrator:
             parsed = json.loads(resp.text)
         except Exception:
             parsed = {"outcome": "abstained", "summary": resp.text[:500], "facts": {}, "evidence_ids": [], "rejected_evidence_ids": []}
-        self._trace(actor, "llm_synthesize", "synthesize", "ok", {"tier": tier, "router": rmeta, "context_tokens_est": ctx_bundle["context_tokens_est"], "has_investigation_findings": bool(compact_inv)}, {"outcome": parsed.get("outcome"), "model": resp.model, "in_tok": resp.input_tokens, "out_tok": resp.output_tokens}, deps=deps, start_ts=t0)
+        self._trace(
+            actor, "llm_synthesize", "synthesize", "ok",
+            {
+                "tier": tier, "router": rmeta, "context_tokens_est": ctx_bundle["context_tokens_est"],
+                "has_investigation_findings": bool(compact_inv),
+                "active_doc_versions": [f"{d['document_id']}:{d['version']}" for d in ctx_bundle["documents"]],
+                "superseded_doc_versions": [f"{d['document_id']}:{d['version']}" for d in ctx_bundle.get("superseded_documents", [])],
+                "active_memory_keys": [m["key"] for m in ctx_bundle["memories"]],
+                "historical_stale_memory_keys": [m["key"] for m in ctx_bundle.get("historical_stale_memories", [])],
+            },
+            {"outcome": parsed.get("outcome"), "model": resp.model, "in_tok": resp.input_tokens, "out_tok": resp.output_tokens},
+            deps=deps, start_ts=t0,
+        )
         return parsed
 
     def run(
@@ -209,22 +233,35 @@ class Orchestrator:
         max_model_calls: int = 20,
         include_public_research: bool = True,
         investigation_context: dict[str, Any] | None = None,
+        retrieval_query: str | None = None,
     ) -> dict[str, Any]:
         t_start = time.monotonic()
 
-        # Build ACL-enforced context bundle
+        # Build ACL-enforced context bundle (uses clean retrieval query when supplied!)
+        search_q = (investigation_context or {}).get("focused_query") or retrieval_query or goal
         ctx = build_context_bundle(
             strategy="graph_repair_experiential" if self.mode != "single_react" else "recent_only",
             store=self.store,
             actor=actor,
-            query=goal,
+            query=search_q,
             resources=self.resources,
         )
-        self._trace(actor, "context_built", "ctx", "ok", {"strategy": ctx["strategy"]}, {"doc_count": len(ctx["documents"]), "mem_count": len(ctx["memories"]), "context_tokens_est": ctx["context_tokens_est"]})
+        self._trace(
+            actor, "context_built", "ctx", "ok",
+            {"strategy": ctx["strategy"]},
+            {
+                "doc_count": len(ctx["documents"]),
+                "active_docs": [f"{d['document_id']}:{d['version']}" for d in ctx["documents"]],
+                "superseded_docs": [f"{d['document_id']}:{d['version']}" for d in ctx.get("superseded_documents", [])],
+                "mem_count": len(ctx["memories"]),
+                "active_memories": [{"key": m["key"], "value": m["value"], "source_version": m.get("source_version")} for m in ctx["memories"]],
+                "excluded_stale_memory_keys": ctx.get("excluded_stale_memory_keys", []),
+                "context_tokens_est": ctx["context_tokens_est"],
+            },
+        )
 
         research_hits: list[dict[str, Any]] = []
         unit_outputs: dict[str, Any] = {}
-        search_q = (investigation_context or {}).get("focused_query") or goal
 
         if self.mode == "single_react":
             if include_public_research:
@@ -309,4 +346,10 @@ class Orchestrator:
         out["elapsed_seconds"] = round(time.monotonic() - t_start, 3)
         out["mode"] = self.mode
         out["units_invoked"] = sorted(unit_outputs.keys())
+        out["source_versions_used"] = [
+            {"document_id": d["document_id"], "version": d["version"]}
+            for d in ctx["documents"]
+        ]
+        out["memory_keys_used"] = [m["key"] for m in ctx["memories"]]
+        out["excluded_stale_memory_keys"] = ctx.get("excluded_stale_memory_keys", [])
         return out

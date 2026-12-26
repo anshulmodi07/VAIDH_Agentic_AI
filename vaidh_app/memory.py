@@ -143,22 +143,44 @@ def build_context_bundle(
     """Assemble ACL-filtered memory, document context & lessons for one agent step."""
     docs = store.list_documents(actor, include_superseded=False)
     mems = store.read_memories(actor, include_inactive=False)
+    superseded_docs = store.list_superseded_documents(actor) if use_dep_graph_status else []
 
     stale_keys: set[str] = set()
-    if strategy == "graph_repair_experiential" and use_dep_graph_status:
-        for (nid,) in store.conn.execute(
-            "SELECT node_id FROM graph_nodes WHERE node_type='memory' AND status='stale'"
+    stale_mem_reasons: dict[str, str] = {}
+    if use_dep_graph_status:
+        for (nid, pjson) in store.conn.execute(
+            "SELECT node_id, payload_json FROM graph_nodes WHERE node_type='memory' AND status='stale'"
         ).fetchall():
             parts = nid.split(":", 2)
             if len(parts) == 3:
                 stale_keys.add(parts[2])
+                import json as _json
+                p = _json.loads(pjson or "{}")
+                if p.get("invalidation_reason"):
+                    stale_mem_reasons[parts[2]] = p["invalidation_reason"]
+
+    historical_stale_mems: list[dict[str, Any]] = []
+    if use_dep_graph_status:
+        for hm in store.read_memories(actor, include_inactive=True):
+            if hm.status in {"stale", "superseded"}:
+                stale_keys.add(hm.key)
+                historical_stale_mems.append({
+                    "key": hm.key,
+                    "value": hm.value,
+                    "version": hm.version,
+                    "status": hm.status,
+                    "source_doc_id": hm.source_doc_id,
+                    "source_version": hm.source_version,
+                    "invalidation_reason": stale_mem_reasons.get(hm.key, f"status:{hm.status}"),
+                    "current": False,
+                })
 
     # Strategy 1: recent_only (sliding window of latest 2 docs + 3 memories)
     if strategy == "recent_only":
         docs_sel = docs[-2:]
         mems_sel = mems[-3:]
         doc_blocks = [
-            {"document_id": d.document_id, "version": d.version, "text": d.text[:max_doc_chars], "mode": "recent_window"}
+            {"document_id": d.document_id, "version": d.version, "supersedes": d.supersedes, "status": "active", "text": d.text[:max_doc_chars], "mode": "recent_window"}
             for d in docs_sel
         ]
         lessons_out: list[dict[str, Any]] = []
@@ -166,7 +188,7 @@ def build_context_bundle(
     elif strategy == "full_raw":
         mems_sel = mems
         doc_blocks = [
-            {"document_id": d.document_id, "version": d.version, "text": d.text, "mode": "full_raw"}
+            {"document_id": d.document_id, "version": d.version, "supersedes": d.supersedes, "status": "active", "text": d.text, "mode": "full_raw"}
             for d in docs
         ]
         lessons_out = []
@@ -176,11 +198,11 @@ def build_context_bundle(
         doc_blocks = []
         for d in docs:
             comp = naive_truncate_compress(d.text, max_chars=max_doc_chars)
-            doc_blocks.append({"document_id": d.document_id, "version": d.version, **comp})
+            doc_blocks.append({"document_id": d.document_id, "version": d.version, "supersedes": d.supersedes, "status": "active", **comp})
         lessons_out = []
     # Strategy 4: graph_repair_experiential (full proposed — with single-component ablation toggles!)
     else:
-        mems_sel = [m for m in mems if m.key not in stale_keys]
+        mems_sel = [m for m in mems if m.key not in stale_keys] if use_dep_graph_status else mems
         doc_blocks = []
         for d in docs:
             if use_qual_compression:
@@ -195,7 +217,7 @@ def build_context_bundle(
                 )
             else:
                 comp = naive_truncate_compress(d.text, max_chars=max_doc_chars)
-            doc_blocks.append({"document_id": d.document_id, "version": d.version, "authority_rank": d.authority_rank, **comp})
+            doc_blocks.append({"document_id": d.document_id, "version": d.version, "supersedes": d.supersedes, "status": "active", "authority_rank": d.authority_rank, **comp})
         lessons_out = []
         if enable_lessons:
             gate = ExperientialLessonGate(store)
@@ -217,9 +239,11 @@ def build_context_bundle(
     return {
         "strategy": strategy,
         "memories": [
-            {"key": m.key, "value": m.value, "version": m.version, "source_doc_id": m.source_doc_id, "source_version": m.source_version, "authority_rank": m.authority_rank}
+            {"key": m.key, "value": m.value, "version": m.version, "status": "active", "source_doc_id": m.source_doc_id, "source_version": m.source_version, "authority_rank": m.authority_rank}
             for m in mems_sel
         ],
+        "historical_stale_memories": historical_stale_mems,
+        "superseded_documents": superseded_docs,
         "excluded_stale_memory_keys": sorted(stale_keys),
         "documents": doc_blocks,
         "lessons": lessons_out,
