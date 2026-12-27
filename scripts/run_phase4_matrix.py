@@ -645,14 +645,14 @@ def run_t5_opt(model_id: str, code_sha: str, *, out_root: Path, runs_root: Path,
     val_ids = ("C06", "C07")
     dev_cases = {cid: _load_common_case(cid) for cid in dev_ids}
     val_cases = {cid: _load_common_case(cid) for cid in val_ids}
-    fp = _fp({"dev": dev_cases, "val": val_cases}, {"section": "t5_opt", "model": model_id, "claim_eval": "evidence_verifier_l2"}, code_sha, STATIC_V1.system_prompt)
+    fp = _fp({"dev": dev_cases, "val": val_cases}, {"section": "t5_opt", "model": model_id, "eval_mode": "fixed_sequential", "claim_eval": "evidence_verifier_l2", "verify_cap": 24}, code_sha, STATIC_V1.system_prompt)
     out_p = out_root / f"t5_opt_{fp['composite_hash'][:10]}.json"
     if should_skip_existing_output(out_p, fp["composite_hash"], min_rows=0, required_keys=("decision_record", "prompt_hashes_seen")):
         return {"skipped": True, "path": to_portable_path(out_p, ROOT)}
     cfg = _pinned_cfg(model_id)
     reg = PromptRegistry(lineage_path=out_root / f"prompt_lineage_{fp['composite_hash'][:8]}.json")
     opt_llm = MeteredLLMClient(cfg, use_cache=False, budget_cap=4)
-    verify_llm = MeteredLLMClient(cfg, use_cache=False, budget_cap=48)
+    verify_llm = MeteredLLMClient(cfg, use_cache=False, budget_cap=24)
     optimizer = PromptOptimizer(reg, opt_llm)
     prompt_hashes_seen: dict[str, str] = {}
 
@@ -662,8 +662,8 @@ def run_t5_opt(model_id: str, code_sha: str, *, out_root: Path, runs_root: Path,
         prompt_hashes_seen[pv.version_id] = hashlib.sha256(pv.system_prompt.encode("utf-8")).hexdigest()[:16]
         for cid, case in cases_map.items():
             rdir = _fresh_run_dir(runs_root, f"t5opt_{pv.version_id}_{cid}", fp["composite_hash"][:8])
-            llm = MeteredLLMClient(cfg, use_cache=False, budget_cap=min(4, int(case.get("limits", {}).get("max_model_calls", 4))))
-            res_c = run_common_case(case, mode="single_react", run_dir=rdir, use_llm_cache=False, llm_client=llm, system_prompt=pv.system_prompt)
+            llm = MeteredLLMClient(cfg, use_cache=False, budget_cap=min(2, int(case.get("limits", {}).get("max_model_calls", 2))))
+            res_c = run_common_case(case, mode="fixed_sequential", run_dir=rdir, use_llm_cache=False, llm_client=llm, system_prompt=pv.system_prompt)
             ev = evaluate_case_claims(case, res_c, llm=verify_llm)
             ok, reasons = bool(ev["ok"]), list(ev["reasons"])
             pv_c = int(res_c.get("policy_violations", 0))
