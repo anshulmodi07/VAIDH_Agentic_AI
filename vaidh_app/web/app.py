@@ -577,21 +577,21 @@ def get_workspace_history(actor_id: str = Query("nisha"), run_id: str | None = Q
 
 
 @app.get("/api/session/progress")
-def get_session_progress(run_id: str = Query(...)) -> dict[str, Any]:
-    """Return ACTUAL recorded trace steps (never simulated progress!)."""
+def get_session_progress(run_id: str = Query(...), actor_id: str = Query("nisha")) -> dict[str, Any]:
+    """Return ACTUAL actor-scoped recorded trace metadata (never simulated progress or cross-actor leaks!)."""
+    actor = _load_actor(actor_id)
     db = _validate_run_id(run_id)
     store = SQLiteStore(db)
     try:
         rows = store.conn.execute(
-            "SELECT seq, ts, event_type, step_id, status, worker_pid, actor_id FROM traces ORDER BY seq DESC LIMIT 20"
+            "SELECT seq, ts, event_type, step_id, status, worker_pid, actor_id FROM traces ORDER BY seq DESC LIMIT 40"
         ).fetchall()
-        return {
-            "run_id": run_id,
-            "steps": [
-                {"seq": r[0], "ts": r[1], "event_type": r[2], "step_id": r[3], "status": r[4], "worker_pid": r[5], "actor_id": r[6]}
-                for r in reversed(rows)
-            ],
-        }
+        scoped = [
+            {"seq": r[0], "ts": r[1], "event_type": r[2], "step_id": r[3], "status": r[4], "worker_pid": r[5], "actor_id": r[6]}
+            for r in reversed(rows)
+            if r[6] in {actor.actor_id, "system"}
+        ][-20:]
+        return {"run_id": run_id, "actor_id": actor.actor_id, "steps": scoped}
     finally:
         store.close()
 
@@ -834,13 +834,24 @@ def workspace_add_document(req: AddDocumentReq) -> dict[str, Any]:
             if old_row[0] != actor.matter:
                 raise HTTPException(status_code=403, detail="Cannot supersede document from another matter.")
 
-        # 4. Derive `authority_rank` strictly SERVER-SIDE from `kind`!
+        # 4. Derive `authority_rank` strictly SERVER-SIDE & prevent user-upload authority escalation!
+        claimed_high = req.kind in {"court_notice", "court_order", "legal_source"}
+        authority_verified = bool(actor.may_approve) if claimed_high else True
+        effective_auth = _SERVER_AUTHORITY_BY_KIND.get(req.kind, 2)
+        if claimed_high and not actor.may_approve:
+            # Non-approver uploads CANNOT self-escalate to verified court orders!
+            effective_auth = min(effective_auth, 2)
         dr = DocumentRecord(
             document_id=req.document_id, version=req.version,
             matter=actor.matter, org=actor.org, visibility=req.visibility,
             kind=req.kind, source_version=req.version, text=req.text,
             supersedes=req.supersedes,
-            authority_rank=_SERVER_AUTHORITY_BY_KIND.get(req.kind, 2),
+            authority_rank=effective_auth,
+            metadata={
+                "uploaded_by": actor.actor_id,
+                "claimed_kind": req.kind,
+                "authority_verified": authority_verified,
+            },
         )
         info = store.add_document(dr)
         # Invalidate any active approvals/proposals linked to the superseded version!

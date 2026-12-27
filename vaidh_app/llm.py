@@ -38,6 +38,10 @@ class LLMNotConfiguredError(RuntimeError):
     """Raised when live LLM inference is requested without a configured provider/key."""
 
 
+class BudgetExhaustedError(RuntimeError):
+    """Raised when a call would exceed the run's model-call cap or wall-clock deadline."""
+
+
 class AdaptiveModelRouter:
     """Signal-driven compute & model tier router (`T0_det` / `T1_fast` / `T2_deep`).
 
@@ -86,11 +90,15 @@ class MeteredLLMClient:
         use_cache: bool = False,
         cache_dir: Path | None = None,
         usage_sink: Any = None,
+        budget_cap: int | None = None,
+        deadline_ts: float | None = None,
     ) -> None:
         self.config = config or RuntimeConfig()
         self.use_cache = use_cache
         self.cache_dir = cache_dir
         self.usage_sink = usage_sink  # optional SQLiteStore
+        self.budget_cap = budget_cap
+        self.deadline_ts = deadline_ts
         self.router = AdaptiveModelRouter()
         self._last_call_ts: float = 0.0
 
@@ -149,6 +157,16 @@ class MeteredLLMClient:
                 ),
             )
 
+    def remaining_budget(self) -> int:
+        if self.budget_cap is None:
+            return 999
+        return max(0, self.budget_cap - self.model_calls)
+
+    def remaining_seconds(self) -> float | None:
+        if self.deadline_ts is None:
+            return None
+        return max(0.0, self.deadline_ts - time.monotonic())
+
     def complete(
         self,
         *,
@@ -162,6 +180,11 @@ class MeteredLLMClient:
             raise LLMNotConfiguredError(
                 "LLM provider/API key not configured. Copy `.env.example` to `.env`, set LLM_PROVIDER, model name(s), and API key."
             )
+        if self.budget_cap is not None and self.model_calls >= self.budget_cap:
+            raise BudgetExhaustedError(f"Model call budget exhausted ({self.model_calls}/{self.budget_cap}).")
+        rem_s = self.remaining_seconds()
+        if rem_s is not None and rem_s < 2.0:
+            raise BudgetExhaustedError(f"Wall-clock deadline nearly reached ({rem_s:.1f}s remaining).")
 
         tier_cfg = self.config.tier_config(tier)
         cache_path: Path | None = None
@@ -183,13 +206,20 @@ class MeteredLLMClient:
                 self._record_usage(kind, resp)
                 return resp
 
-        # Respect rate-limit pacing between fresh calls
+        # Respect rate-limit pacing between fresh calls (clamped to remaining deadline!)
         since = time.monotonic() - self._last_call_ts
         if since < self.config.llm_min_interval_seconds:
-            time.sleep(self.config.llm_min_interval_seconds - since)
+            sleep_for = self.config.llm_min_interval_seconds - since
+            rem_p = self.remaining_seconds()
+            if rem_p is not None:
+                sleep_for = min(sleep_for, max(0.0, rem_p - 3.0))
+            if sleep_for > 0:
+                time.sleep(sleep_for)
 
         last_err: Exception | None = None
         for attempt in range(self.config.llm_max_retries + 1):
+            if self.budget_cap is not None and self.model_calls >= self.budget_cap:
+                raise BudgetExhaustedError(f"Model call budget exhausted during retry ({self.model_calls}/{self.budget_cap}).")
             t0 = time.monotonic()
             try:
                 text, in_tok, out_tok = self._dispatch_http(tier_cfg, system_prompt, user_prompt, json_mode)
@@ -233,7 +263,13 @@ class MeteredLLMClient:
                                 pass
                         else:
                             wait_s = 12.0
-                    time.sleep(wait_s)
+                    rem_r = self.remaining_seconds()
+                    if rem_r is not None:
+                        if rem_r < 5.0:
+                            break
+                        wait_s = min(wait_s, max(0.0, rem_r - 5.0))
+                    if wait_s > 0:
+                        time.sleep(wait_s)
         raise RuntimeError(f"LLM call failed after {self.config.llm_max_retries + 1} attempts: {type(last_err).__name__}: {last_err}")
 
     def _dispatch_http(

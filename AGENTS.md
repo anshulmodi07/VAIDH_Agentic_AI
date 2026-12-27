@@ -6,8 +6,8 @@ Any AI coding assistant (Antigravity, Codex, Claude Code, etc.) working in this 
 
 ## 1. Hard Deadlines & Freeze Protocol
 
-- **Code, prompt & threshold freeze:** `26 Dec 2026, 23:00 IST`
-- **Experiments stop:** `27 Dec 2026, 12:00 IST`
+- **Code, prompt & threshold freeze:** Original gate `26 Dec 2026, 23:00 IST`; **user-authorized final engineering upgrade & re-freeze (`27 Dec 2026, Phase 1–5`)** before running official `COMMON_36` + held-out evals (disclosed honestly in report & manifests).
+- **Experiments stop:** Target `27 Dec 2026, ~19:00 IST` (leaving full evening/morning buffer for handwritten PDF + 3–5 min demo video).
 - **Submission deadline:** `28 Dec 2026, 11:00 AM IST`
 - **Cut trigger (`25 Dec 2026, 23:00 IST`):** If orchestration, memory, and investigation do NOT run end-to-end by this gate, trim in exact order:
   1. Two extra ablations (retain 1 single-component ablation)

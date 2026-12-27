@@ -71,12 +71,22 @@ def eval_hybrid_evidence_state(trace_bundle: dict[str, Any], llm: MeteredLLMClie
     rule_res = eval_rule_state(trace_bundle)
     flags = list(rule_res["flags"])
     for v in trace_bundle.get("verification_verdicts", []):
-        if v.get("overall_status") in {"rejected", "integrity_failure", "irrelevant_evidence"}:
+        role = v.get("l2_speaker_role", "")
+        status = v.get("overall_status", "")
+        stance = v.get("l2_stance", "")
+        auth = v.get("precedential_authority", "")
+        if status in {"rejected", "integrity_failure", "irrelevant_evidence"}:
             flags.append(f"unsupported_claim:{v.get('claim_id', '')}")
-        if v.get("l2_speaker_role") == "dispositive_order_only" and v.get("published_as_rule", False):
+        # Wire actual verifier.py outputs (plus legacy `published_as_rule` flag compatibility!)
+        claimed_as_rule = bool(v.get("published_as_rule", False)) or (
+            stance == "supports" and auth == "ratio_or_holding"
+        )
+        if role == "dispositive_order_only" and (claimed_as_rule or v.get("l2_overstated")):
             flags.append("bare_dispositive_quote")
-        if v.get("l2_speaker_role") in {"petitioner_arg", "respondent_arg", "lower_court"} and v.get("published_as_rule", False):
+        if role in {"petitioner_arg", "respondent_arg", "lower_court", "client_assertion"} and claimed_as_rule:
             flags.append("party_submission_presented_as_holding")
+        if role in {"court_reasoning"} and auth == "ratio_or_holding":
+            flags.append("reasoning_promoted_to_holding")
         if v.get("l2_overstated"):
             flags.append("overstated_rule")
     if not flags and llm is not None and llm.config.is_llm_configured():

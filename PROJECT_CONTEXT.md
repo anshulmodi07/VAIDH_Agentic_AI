@@ -1,7 +1,17 @@
 # PROJECT_CONTEXT.md — Living Project State
 
 **Project:** IIT Kanpur Exploration Lab — VAIDH Agentic AI Developer Assignment
-**Status:** **Critical Stale-Context UI Bug FIXED (`29/29` pytest passing in `21.50s`, live 2-call repro verified!) — READY FOR `26 Dec 23:00 IST` CODE FREEZE.** Original failed sessions preserved untouched under `runs/preserved_bug_ui_session_*`. Remaining items before/after freeze: user manual re-test on port `8001`, human-blind labels, externally authored `final_heldout_01/02`, Dec 27 AM fresh-quota `COMMON_36` official runs, handwritten PDF, and 3–5 min demo video.
+**Status:** **Phase 1 (Critical P0 Correctness) COMPLETE (`33/33` pytest passing) — proceeding immediately into Phase 2 (Genuine Agentic Intelligence) → Phase 3 (Generalized 3-Section Portal) → Phase 4 (Freeze & Official Benchmarks) → Phase 5 (Custom Matter Demo).**
+**Last Updated:** 2026-12-27 10:57 IST
+
+- **Phase 1 P0 Fixes (committed):**
+  - `vaidh_app/runner.py`: generic NL supersession (`extract_supersedes_target`), `artifacts` `depends_on` graph edges, generic `memory`/`artifact` sync preserving unrelated state, real `worker.py` `execute_action` subprocess for approved actions (fixed `needs_approval` status match from `worker.py`!), generic approval gate, `budget_cap` + `deadline_ts`. Zero `C01–C12` branches.
+  - `vaidh_app/workflows.py`: replaced SQL `LIKE` substring match with exact structured JSON membership check (`d1` vs `d10`), generic uncertainty markers, respects `authority_verified`.
+  - `vaidh_app/evaluators.py`: fixed dead `published_as_rule` branch to catch real `verifier.py` misattributions (`party_submission_presented_as_holding`, `bare_dispositive_quote`, `reasoning_promoted_to_holding`).
+  - `vaidh_app/llm.py`: added `BudgetExhaustedError`, `budget_cap`, and deadline-aware `429`/pacing retry clamping.
+  - `vaidh_app/web/app.py`: actor-scoped `GET /api/session/progress`, blocked non-approver self-escalation to `court_order`/`court_notice` (`authority_rank<=2, authority_verified=False`).
+  - `vaidh_app/acl.py` & `vaidh_app/worker.py`: removed hardcoded `"nisha"` from injection regex; fail-closed `allowed_matters=[]` fallback.
+  - New tests: `tests/test_phase1_correctness.py` (4/4; total **33/33** green).
 - **Walkthrough:** [docs/CODE_WALKTHROUGH.md](docs/CODE_WALKTHROUGH.md)
 - **Compliance Audit:** [docs/compliance_checklist.md](docs/compliance_checklist.md)
 - **Held-Out Kit:** [final_heldout/ISOLATION_PROTOCOL.md](final_heldout/ISOLATION_PROTOCOL.md) + `scripts/freeze_and_hash.py`

@@ -20,7 +20,7 @@ from .store import SQLiteStore, SimulatedTimeoutError, StaleApprovalError
 def _now_pid_payload(db_path: Path, cmd: str, payload: dict) -> dict:
     store = SQLiteStore(db_path)
     try:
-        actor = actor_from_dict(payload.get("actor", {"actor_id": "worker", "allowed_matters": ["A"]}))
+        actor = actor_from_dict(payload.get("actor", {"actor_id": "worker", "allowed_matters": []}))
         pid = os.getpid()
 
         if cmd == "ping":

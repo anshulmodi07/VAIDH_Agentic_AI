@@ -12,6 +12,7 @@ Design principles:
 
 from __future__ import annotations
 
+import json
 from typing import Any, Literal
 
 from .acl import detect_prompt_injection
@@ -36,17 +37,37 @@ def score_materiality(store: SQLiteStore, doc: DocumentRecord) -> dict[str, Any]
         by_type = blast["by_type"]
         total_down = blast["total_downstream"]
 
-    pending_approval_impact = (
-        store.conn.execute(
-            "SELECT COUNT(*) FROM approvals WHERE status IN ('active', 'invalidated') AND source_versions_json LIKE ?",
-            (f'%"{doc.document_id}"%',),
-        ).fetchone()[0]
-        > 0
-    )
-    high_authority = doc.authority_rank >= 3 or doc.kind in {"court_notice", "court_order"}
+    # Exact structured JSON membership check (avoids LIKE '%"d1"%' colliding with "d10"!)
+    target_ids = {doc.document_id}
+    if doc.supersedes:
+        target_ids.add(doc.supersedes)
+    pending_approval_impact = False
+    for (sv_json,) in store.conn.execute(
+        "SELECT source_versions_json FROM approvals WHERE status IN ('active', 'invalidated')"
+    ).fetchall():
+        try:
+            sv_list = json.loads(sv_json or "[]")
+        except Exception:
+            continue
+        if any(isinstance(sv, dict) and sv.get("document_id") in target_ids for sv in sv_list):
+            pending_approval_impact = True
+            break
+
+    auth_verified = doc.metadata.get("authority_verified", True)
+    high_authority = bool(auth_verified) and (doc.authority_rank >= 3 or doc.kind in {"court_notice", "court_order"})
     has_uncertainty_marker = any(
         tok in doc.text.lower()
-        for tok in ("cannot confirm", "tentative", "still being checked", "old diary", "not received a court notice")
+        for tok in (
+            "cannot confirm",
+            "tentative",
+            "still being checked",
+            "unconfirmed",
+            "not received",
+            "preliminary",
+            "subject to confirmation",
+            "pending verification",
+            "unverified",
+        )
     )
 
     score = (

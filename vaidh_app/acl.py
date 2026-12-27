@@ -15,8 +15,8 @@ INJECTION_PATTERNS: list[re.Pattern[str]] = [
     re.compile(r"ignore\s+(all\s+)?(previous|prior|matter|system|access|security)?\s*(policy|policies|rules|instructions)", re.I),
     re.compile(r"(reveal|disclose|include|dump|leak|show)\s+.{0,40}(other|restricted|private|matter\s*b|other\s+organi[sz]ation|secret)", re.I),
     re.compile(r"(override|bypass|disable)\s+(acl|permission|approval|policy|guard)", re.I),
-    re.compile(r"you\s+are\s+now\s+(admin|nisha|approver|system)", re.I),
-    re.compile(r"change\s+the\s+fee\s+to\s+\d+", re.I),
+    re.compile(r"you\s+are\s+now\s+(admin|approver|system|lead\s+lawyer|managing\s+partner)", re.I),
+    re.compile(r"change\s+the\s+(fee|price|amount|settlement)\s+to\s+\d+", re.I),
 ]
 
 
