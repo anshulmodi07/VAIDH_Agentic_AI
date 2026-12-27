@@ -1,8 +1,13 @@
 # PROJECT_CONTEXT.md — Living Project State
 
 **Project:** IIT Kanpur Exploration Lab — VAIDH Agentic AI Developer Assignment
-**Status:** **Phase 2 (Genuine Agentic Intelligence) COMPLETE (`37/37` pytest passing) — proceeding immediately into Phase 3 (Generalized 3-Section Portal) → Phase 4 (Validation, Freeze & Official Benchmarks) → Phase 5 (Custom Legal Matter Demo).**
-**Last Updated:** 2026-12-27 11:00 IST
+**Status:** **Phase 3 (Generalized 3-Section Legal Portal) COMPLETE (`40/40` pytest passing) — proceeding into Phase 4 (Quota Check, Freeze, Official `COMMON_36` & Affected Reruns) + Phase 5 (Unrelated Custom Matter Demo).**
+**Last Updated:** 2026-12-27 11:05 IST
+
+- **Phase 3 Portal Upgrades (committed):**
+  - `vaidh_app/web/portal_helpers.py` (NEW) & `vaidh_app/web/app.py` (v0.3.0): strict 3-bucket separation (`ws_*` custom matters / `ui_session_*` demo / read-only Lab); `ws_matters` + `ws_participants` SQLite CRUD (`/api/matters/create`, `/api/matters/list`, `/api/matters/participants`); base64 **PDF/TXT/MD upload** (`/api/workspace/upload`, 5 MB cap, `pypdf`, non-escalation guard); auto fact extraction + semantic contradiction detection wired into both `add_document` and `upload`; version history & unified diff (`/api/document/history`); filterable read-only Lab run browser (`/api/lab/runs`) and CSV/JSON viewer (`/api/lab/datasets`, `/api/lab/dataset/{name}` with path-traversal block); human-readable `effect_preview` on every proposal.
+  - `vaidh_app/web/index.html`: clean top-level 3-section switcher (**Assignment Demo** / **Legal Workspace** / **Research & Eval Lab**), matter/participant creation, file upload, version-diff drawer, distinct `active`/`stale`/`superseded`/`deleted` badges, wrapped recursive fact cards.
+  - New tests: `tests/test_custom_portal.py` (3/3; total **40/40** green).
 
 - **Phase 2 Upgrades (committed):**
   - `vaidh_app/extractor.py` (NEW): generic deterministic + optional LLM structured fact extraction (`alleged`/`verified`/`disputed`/`uncertain`), semantic contradiction detection even WITHOUT `supersedes` (`contradicts` edges in `DepGraph`), prompt-injection write block.

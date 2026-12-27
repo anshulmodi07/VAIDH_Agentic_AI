@@ -32,6 +32,7 @@ from pydantic import BaseModel, Field
 
 from ..acl import ACLDeniedError, actor_from_dict, can_execute_write, can_read, detect_prompt_injection, strictest_visibility
 from ..config import DATA_DIR, RESULTS_DIR, RUNS_DIR, RuntimeConfig
+from ..extractor import ingest_document_facts_and_detect_contradictions
 from ..investigator import EmbeddingEncoderUnavailableError, InvestigationMode, run_investigation
 from ..llm import MeteredLLMClient
 from ..orchestrator import OrchestrationMode, Orchestrator
@@ -51,8 +52,22 @@ from ..schemas import (
 )
 from ..store import IdempotencyConflictError, SQLiteStore, SimulatedTimeoutError, StaleApprovalError
 from ..workflows import WorkflowStrategy, evaluate_observation_window
+from .portal_helpers import (
+    build_document_diff,
+    classify_lab_run,
+    ensure_ws_tables,
+    extract_uploaded_document_text,
+    format_proposal_effect_preview,
+    is_custom_workspace,
+    is_interactive_run,
+    list_lab_datasets,
+    load_actor_for_run,
+    load_actors_for_run,
+    read_lab_dataset,
+    slugify,
+)
 
-app = FastAPI(title="VAIDH Legal AI — Interactive Workspace & Observability", version="0.2.0")
+app = FastAPI(title="VAIDH Legal AI — Generalized Portal & Evaluation Lab", version="0.3.0")
 _HTML_PATH = Path(__file__).parent / "index.html"
 _RESOURCES: CorpusResources | None = None
 
@@ -97,14 +112,8 @@ def _cfg() -> RuntimeConfig:
     return RuntimeConfig()
 
 
-def _load_actor(actor_id: str) -> ActorScope:
-    fixture = load_story_fixture()
-    for c in fixture["characters"]["characters"]:
-        if c["actor_id"] == actor_id:
-            raw = dict(c)
-            raw["is_privileged_dev"] = False
-            return actor_from_dict(raw)
-    raise HTTPException(status_code=404, detail=f"Unknown actor_id: {actor_id}")
+def _load_actor(actor_id: str, run_id: str | None = None) -> ActorScope:
+    return load_actor_for_run(actor_id, run_id, runs_dir=RUNS_DIR)
 
 
 def _validate_run_id(run_id: str) -> Path:
@@ -117,11 +126,11 @@ def _validate_run_id(run_id: str) -> Path:
 
 
 def _require_ui_session(run_id: str) -> Path:
-    """Protect historical CLI/experiment runs from interactive mutation."""
-    if not run_id.startswith("ui_session_"):
+    """Protect historical CLI/experiment/Lab runs strictly from interactive mutation (403)."""
+    if not is_interactive_run(run_id):
         raise HTTPException(
             status_code=403,
-            detail="Read-only experimental/CLI run. Create or select an interactive ui_session_* workspace to make changes.",
+            detail="Read-only Research/Lab run. Create or select a custom workspace (ws_*) or demo session (ui_session_*) to make changes.",
         )
     return _validate_run_id(run_id)
 
@@ -132,8 +141,10 @@ def _latest_db(run_id: str | None) -> Path | None:
         return p if p.exists() else None
     if not RUNS_DIR.exists():
         return None
-    # Prefer latest interactive UI session if present
-    ui_dbs = sorted(RUNS_DIR.glob("ui_session_*/state.db"), key=lambda x: x.stat().st_mtime, reverse=True)
+    ui_dbs = sorted(
+        [*RUNS_DIR.glob("ws_*/state.db"), *RUNS_DIR.glob("ui_session_*/state.db")],
+        key=lambda x: x.stat().st_mtime, reverse=True,
+    )
     if ui_dbs:
         return ui_dbs[0]
     dbs = sorted(RUNS_DIR.glob("*/state.db"), key=lambda x: x.stat().st_mtime, reverse=True)
@@ -288,6 +299,40 @@ def _seed_demo_workspace(store: SQLiteStore) -> None:
 
 
 # ---------- Request Models ----------
+class CreateMatterReq(BaseModel):
+    name: str = Field(min_length=2, max_length=120)
+    description: str = Field(default="", max_length=1000)
+    client_name: str = Field(min_length=1, max_length=120)
+    opposing_party: str = Field(default="Unspecified", max_length=120)
+    lead_lawyer_name: str = Field(default="Lead Counsel", max_length=120)
+    tags: list[str] = Field(default_factory=list)
+
+
+class AddParticipantReq(BaseModel):
+    run_id: str
+    requester_actor_id: str
+    actor_id: str = Field(min_length=2, max_length=48)
+    name: str = Field(min_length=2, max_length=120)
+    role: str = Field(min_length=2, max_length=80)
+    allowed_visibility: list[Visibility] = Field(default_factory=lambda: ["matter_shared"])
+    may_approve: bool = False
+    may_execute: bool = False
+
+
+class UploadDocumentReq(BaseModel):
+    run_id: str
+    actor_id: str
+    filename: str = Field(min_length=1, max_length=160)
+    content_base64: str = Field(min_length=4)
+    document_id: str = Field(min_length=2, max_length=120)
+    version: str = Field(min_length=1, max_length=32)
+    supersedes: str | None = None
+    kind: Literal["court_notice", "court_order", "legal_source", "document", "meeting", "transcript", "client_message", "client_email"] = "document"
+    visibility: Visibility = "matter_shared"
+    workflow_strategy: WorkflowStrategy = "adaptive_materiality"
+    use_llm_extractor: bool = False
+
+
 class NewSessionReq(BaseModel):
     seed_demo: bool = True
     label: str = "Legal Matter Session"
@@ -366,43 +411,207 @@ def get_meta() -> dict[str, Any]:
 
 
 @app.get("/api/actors")
-def list_actors() -> dict[str, Any]:
-    fixture = load_story_fixture()
-    return {
-        "actors": [
-            {
-                "actor_id": c["actor_id"], "name": c["name"], "role": c["role"],
-                "matter": c["matter"], "allowed_visibility": c["allowed_visibility"],
-                "employer": c.get("employer", ""),
-                "may_approve": c.get("may_approve_story_sandbox_actions", False),
-                "may_execute": c.get("may_execute_approved_story_actions", False),
-            }
-            for c in fixture["characters"]["characters"]
-        ]
-    }
+def list_actors(run_id: str | None = Query(None)) -> dict[str, Any]:
+    return {"actors": load_actors_for_run(run_id, runs_dir=RUNS_DIR)}
 
 
 @app.get("/api/runs")
 def list_runs() -> dict[str, Any]:
     if not RUNS_DIR.exists():
-        return {"runs": [], "ui_sessions": []}
+        return {"runs": [], "ui_sessions": [], "workspaces": [], "lab_runs": []}
     all_runs = sorted([p.parent.name for p in RUNS_DIR.glob("*/state.db")], key=lambda n: (RUNS_DIR / n / "state.db").stat().st_mtime, reverse=True)
+    workspaces = [r for r in all_runs if r.startswith("ws_")]
     ui_sessions = [r for r in all_runs if r.startswith("ui_session_")]
-    return {"runs": all_runs, "ui_sessions": ui_sessions}
+    lab_runs = [r for r in all_runs if not r.startswith("ws_") and not r.startswith("ui_session_")]
+    return {"runs": all_runs, "workspaces": workspaces, "ui_sessions": ui_sessions, "lab_runs": lab_runs}
+
+
+@app.get("/api/matters/list")
+def list_custom_matters() -> dict[str, Any]:
+    """List ONLY user-created custom Legal Workspaces (`ws_*`), never demo or lab runs."""
+    if not RUNS_DIR.exists():
+        return {"workspaces": []}
+    out: list[dict[str, Any]] = []
+    for db in sorted(RUNS_DIR.glob("ws_*/state.db"), key=lambda p: p.stat().st_mtime, reverse=True):
+        st = SQLiteStore(db)
+        try:
+            ensure_ws_tables(st)
+            m = st.conn.execute("SELECT matter_id, name, description, client_name, opposing_party, tags_json, created_at FROM ws_matters LIMIT 1").fetchone()
+            p_cnt = st.conn.execute("SELECT COUNT(*) FROM ws_participants").fetchone()[0]
+            d_cnt = st.conn.execute("SELECT COUNT(*) FROM documents").fetchone()[0]
+            if m:
+                out.append({
+                    "run_id": db.parent.name, "matter_id": m[0], "name": m[1], "description": m[2],
+                    "client_name": m[3], "opposing_party": m[4], "tags": json.loads(m[5] or "[]"),
+                    "created_at": m[6], "participant_count": p_cnt, "document_count": d_cnt,
+                })
+        finally:
+            st.close()
+    return {"workspaces": out}
+
+
+@app.post("/api/matters/create")
+def create_custom_matter(req: CreateMatterReq) -> dict[str, Any]:
+    """Create a brand-new isolated Legal Workspace (`ws_*`) with zero hardcoded story fixtures."""
+    slug = slugify(req.name, fallback="matter")
+    matter_id = f"M-{slug[:12].upper()}-{uuid.uuid4().hex[:4].upper()}"
+    rid = f"ws_{slug}_{uuid.uuid4().hex[:6]}"
+    rdir = RUNS_DIR / rid
+    rdir.mkdir(parents=True, exist_ok=True)
+    lead_id = slugify(req.lead_lawyer_name, fallback="lead")
+    store = SQLiteStore(rdir / "state.db")
+    try:
+        ensure_ws_tables(store)
+        _ensure_chat_table(store)
+        store.set_meta("workspace_kind", "custom_matter")
+        store.set_meta("workspace_org", f"ORG-{matter_id}")
+        store.set_meta("matter_id", matter_id)
+        store.set_meta("label", req.name)
+        store.conn.execute(
+            "INSERT INTO ws_matters (matter_id, name, description, client_name, opposing_party, tags_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (matter_id, req.name, req.description, req.client_name, req.opposing_party, json.dumps(req.tags), _now_iso()),
+        )
+        store.conn.execute(
+            "INSERT INTO ws_participants (actor_id, name, role, matter, allowed_matters_json, allowed_visibility_json, may_approve, may_execute, created_at) VALUES (?, ?, ?, ?, ?, ?, 1, 1, ?)",
+            (lead_id, req.lead_lawyer_name, "Lead Counsel", matter_id, json.dumps([matter_id]), json.dumps(["matter_shared", "team_internal", "lawyer_private"]), _now_iso()),
+        )
+        store.append_trace(TraceEvent(
+            ts=_now_iso(), event_type="custom_matter_created", step_id=matter_id,
+            actor_id="system", worker_pid=os.getpid(), status="ok",
+            outputs={"name": req.name, "client": req.client_name, "lead_actor_id": lead_id},
+        ))
+        return {"run_id": rid, "matter_id": matter_id, "lead_actor_id": lead_id, "name": req.name}
+    finally:
+        store.close()
+
+
+@app.post("/api/matters/participants")
+def add_custom_participant(req: AddParticipantReq) -> dict[str, Any]:
+    if not is_custom_workspace(req.run_id):
+        raise HTTPException(status_code=403, detail="Participants can only be added to custom ws_* workspaces.")
+    db = _validate_run_id(req.run_id)
+    requester = _load_actor(req.requester_actor_id, req.run_id)
+    if not requester.may_approve:
+        raise HTTPException(status_code=403, detail="Only a workspace approver/lead counsel can add participants.")
+    store = SQLiteStore(db)
+    try:
+        ensure_ws_tables(store)
+        matter_id = str(store.get_meta("matter_id", requester.matter))
+        aid = slugify(req.actor_id, fallback="user")
+        if store.conn.execute("SELECT 1 FROM ws_participants WHERE actor_id=?", (aid,)).fetchone():
+            raise HTTPException(status_code=409, detail=f"Participant '{aid}' already exists.")
+        store.conn.execute(
+            "INSERT INTO ws_participants (actor_id, name, role, matter, allowed_matters_json, allowed_visibility_json, may_approve, may_execute, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (aid, req.name, req.role, matter_id, json.dumps([matter_id]), json.dumps(req.allowed_visibility), int(req.may_approve), int(req.may_execute), _now_iso()),
+        )
+        store.append_trace(TraceEvent(
+            ts=_now_iso(), event_type="participant_added", step_id=aid,
+            actor_id=requester.actor_id, worker_pid=os.getpid(), status="ok",
+            outputs={"name": req.name, "role": req.role, "visibility": req.allowed_visibility},
+        ))
+        return {"actor_id": aid, "matter_id": matter_id, "name": req.name, "role": req.role}
+    finally:
+        store.close()
+
+
+@app.get("/api/document/history")
+def get_document_history(document_id: str, actor_id: str = Query("nisha"), run_id: str = Query(...)) -> dict[str, Any]:
+    """ACL-filtered version lineage & unified diff for any document."""
+    actor = _load_actor(actor_id, run_id)
+    db = _validate_run_id(run_id)
+    store = SQLiteStore(db)
+    try:
+        rows = store.conn.execute(
+            "SELECT version, matter, visibility, kind, supersedes, authority_rank, text, text_sha256, metadata_json, added_at FROM documents WHERE document_id=? ORDER BY added_at, rowid",
+            (document_id,),
+        ).fetchall()
+        if not rows:
+            raise HTTPException(status_code=404, detail=f"Document not found: {document_id}")
+        statuses = {
+            r[0]: r[1]
+            for r in store.conn.execute("SELECT node_id, status FROM graph_nodes WHERE node_id LIKE ?", (f"doc:{document_id}:%",)).fetchall()
+        }
+        versions: list[dict[str, Any]] = []
+        prev_txt = ""
+        prev_ver = ""
+        for r in rows:
+            ok, reason = can_read(actor, r[1], r[2])
+            if not ok:
+                store.log_acl(actor.actor_id, "document_history", f"{document_id}:{r[0]}", "blocked", reason)
+                continue
+            meta = json.loads(r[8] or "{}")
+            diff_txt = build_document_diff(prev_txt, r[6], prev_ver, r[0]) if prev_ver else ""
+            versions.append({
+                "version": r[0], "matter": r[1], "visibility": r[2], "kind": r[3],
+                "supersedes": r[4], "authority_rank": r[5],
+                "authority_verified": meta.get("authority_verified", True),
+                "uploaded_by": meta.get("uploaded_by", "system"),
+                "status": statuses.get(f"doc:{document_id}:{r[0]}", "active"),
+                "text_sha256": r[7][:16], "added_at": r[9],
+                "text_preview": r[6][:800], "diff_from_previous": diff_txt,
+            })
+            prev_txt, prev_ver = r[6], r[0]
+        if not versions:
+            raise HTTPException(status_code=403, detail="No versions of this document are accessible to this actor.")
+        return {"document_id": document_id, "versions": versions}
+    finally:
+        store.close()
+
+
+@app.get("/api/lab/runs")
+def lab_list_runs(
+    task: str = Query(""),
+    strategy: str = Query(""),
+    case_id: str = Query(""),
+    stage: str = Query(""),
+    status: str = Query(""),
+) -> dict[str, Any]:
+    """Read-only Research & Evaluation Lab run browser with typed filters (excludes ordinary user ws_*)."""
+    if not RUNS_DIR.exists():
+        return {"runs": [], "total": 0}
+    items = []
+    for p in sorted(RUNS_DIR.iterdir(), key=lambda x: x.stat().st_mtime, reverse=True):
+        if not p.is_dir() or p.name.startswith("ws_"):
+            continue
+        info = classify_lab_run(p)
+        if task and task.lower() not in info["task"].lower():
+            continue
+        if strategy and strategy.lower() != info["strategy"].lower():
+            continue
+        if case_id and case_id.lower() not in info["case_id"].lower():
+            continue
+        if stage and stage.lower() != info["stage"].lower():
+            continue
+        if status and status.lower() != info["status"].lower():
+            continue
+        items.append(info)
+    return {"runs": items, "total": len(items)}
+
+
+@app.get("/api/lab/datasets")
+def lab_list_datasets() -> dict[str, Any]:
+    return {"datasets": list_lab_datasets(RESULTS_DIR)}
+
+
+@app.get("/api/lab/dataset/{name}")
+def lab_get_dataset(name: str) -> dict[str, Any]:
+    return read_lab_dataset(name, RESULTS_DIR)
 
 
 @app.get("/api/state")
 def get_actor_state(actor_id: str = Query("nisha"), run_id: str | None = Query(None)) -> dict[str, Any]:
-    actor = _load_actor(actor_id)
+    actor = _load_actor(actor_id, run_id)
     db = _latest_db(run_id)
     if db is None:
-        return {"actor": actor.model_dump(), "run_id": None, "is_ui_session": False, "state": {}, "documents": [], "memories": [], "lessons": [], "proposals": []}
+        return {"actor": actor.model_dump(), "run_id": None, "is_ui_session": False, "is_custom_workspace": False, "state": {}, "documents": [], "memories": [], "inactive_memories": [], "superseded_documents": [], "lessons": [], "proposals": []}
     store = SQLiteStore(db)
     try:
         docs = [
             {
                 "document_id": d.document_id, "version": d.version, "matter": d.matter,
                 "visibility": d.visibility, "kind": d.kind, "authority_rank": d.authority_rank,
+                "authority_verified": d.metadata.get("authority_verified", True),
+                "uploaded_by": d.metadata.get("uploaded_by", "system"),
                 "supersedes": d.supersedes, "text_sha256": d.text_sha256[:12],
             }
             for d in store.list_documents(actor)
@@ -426,7 +635,8 @@ def get_actor_state(actor_id: str = Query("nisha"), run_id: str | None = Query(N
         return {
             "actor": actor.model_dump(),
             "run_id": db.parent.name,
-            "is_ui_session": db.parent.name.startswith("ui_session_"),
+            "is_ui_session": is_interactive_run(db.parent.name),
+            "is_custom_workspace": is_custom_workspace(db.parent.name),
             "state": store.export_state_snapshot(actor),
             "documents": docs,
             "superseded_documents": sup_docs,
@@ -455,11 +665,13 @@ def _read_proposals_for_actor(store: SQLiteStore, actor: ActorScope) -> list[dic
             "SELECT receipt_id, status, worker_pid, executed_by, committed_at FROM action_receipts WHERE action_id = ? LIMIT 1",
             (r[2],),
         ).fetchone()
+        payload_d = json.loads(r[8])
         out.append({
             "proposal_id": r[0], "intent_id": r[1], "action_id": r[2], "matter": r[3],
             "visibility": r[4], "owner": r[5], "priority": r[6], "action_type": r[7],
-            "payload": json.loads(r[8]), "source_versions": json.loads(r[9]),
+            "payload": payload_d, "source_versions": json.loads(r[9]),
             "requires_approval": bool(r[10]), "status": r[11], "rationale": r[12], "updated_at": r[13],
+            "effect_preview": format_proposal_effect_preview(r[7], payload_d),
             "approval": {"approval_id": appr[0], "status": appr[1], "approver_id": appr[2]} if appr else None,
             "receipt": {"receipt_id": rcpt[0], "status": rcpt[1], "worker_pid": rcpt[2], "executed_by": rcpt[3], "committed_at": rcpt[4]} if rcpt else None,
         })
@@ -468,7 +680,7 @@ def _read_proposals_for_actor(store: SQLiteStore, actor: ActorScope) -> list[dic
 
 @app.get("/api/graph")
 def get_actor_graph(actor_id: str = Query("nisha"), run_id: str | None = Query(None)) -> dict[str, Any]:
-    actor = _load_actor(actor_id)
+    actor = _load_actor(actor_id, run_id)
     db = _latest_db(run_id)
     if db is None:
         return {"nodes": [], "edges": []}
@@ -481,7 +693,7 @@ def get_actor_graph(actor_id: str = Query("nisha"), run_id: str | None = Query(N
 
 @app.get("/api/document")
 def read_actor_document(document_id: str, version: str | None = None, actor_id: str = Query("nisha"), run_id: str | None = Query(None)) -> dict[str, Any]:
-    actor = _load_actor(actor_id)
+    actor = _load_actor(actor_id, run_id)
     db = _latest_db(run_id)
     if db is None:
         raise HTTPException(status_code=404, detail="No run DB available")
@@ -506,7 +718,7 @@ def inspect_citation(
     run_id: str | None = Query(None),
 ) -> dict[str, Any]:
     """Clickable evidence citation inspector — strictly ACL-checked & rejects context_text!"""
-    actor = _load_actor(actor_id)
+    actor = _load_actor(actor_id, run_id)
     res = _get_resources()
     # Public court judgment
     if source_version in {"clean_v1", "rag_plain", "rag_metadata"} or document_id.startswith("sc-"):
@@ -565,7 +777,7 @@ def inspect_citation(
 
 @app.get("/api/workspace/history")
 def get_workspace_history(actor_id: str = Query("nisha"), run_id: str | None = Query(None)) -> dict[str, Any]:
-    actor = _load_actor(actor_id)
+    actor = _load_actor(actor_id, run_id)
     db = _latest_db(run_id)
     if db is None:
         return {"run_id": None, "messages": []}
@@ -579,7 +791,7 @@ def get_workspace_history(actor_id: str = Query("nisha"), run_id: str | None = Q
 @app.get("/api/session/progress")
 def get_session_progress(run_id: str = Query(...), actor_id: str = Query("nisha")) -> dict[str, Any]:
     """Return ACTUAL actor-scoped recorded trace metadata (never simulated progress or cross-actor leaks!)."""
-    actor = _load_actor(actor_id)
+    actor = _load_actor(actor_id, run_id)
     db = _validate_run_id(run_id)
     store = SQLiteStore(db)
     try:
@@ -662,7 +874,7 @@ def create_workspace_session(req: NewSessionReq) -> dict[str, Any]:
 @app.post("/api/workspace/ask")
 def workspace_ask(req: AskReq) -> dict[str, Any]:
     db = _require_ui_session(req.run_id)
-    actor = _load_actor(req.actor_id)
+    actor = _load_actor(req.actor_id, req.run_id)
     cfg = _cfg()
     res = _get_resources()
     store = SQLiteStore(db)
@@ -801,110 +1013,130 @@ def workspace_ask(req: AskReq) -> dict[str, Any]:
         store.close()
 
 
+def _ingest_document_shared(
+    store: SQLiteStore,
+    actor: ActorScope,
+    *,
+    document_id: str,
+    version: str,
+    supersedes: str | None,
+    kind: str,
+    visibility: Visibility,
+    text: str,
+    workflow_strategy: WorkflowStrategy,
+    extra_meta: dict[str, Any] | None = None,
+    use_llm_extractor: bool = False,
+) -> dict[str, Any]:
+    ok_w, reason_w = can_execute_write(actor, actor.matter)
+    if not ok_w:
+        store.log_acl(actor.actor_id, "add_document", f"{document_id}:{version}", "blocked", reason_w)
+        raise HTTPException(status_code=403, detail=f"Write denied: {reason_w}")
+    if visibility not in actor.allowed_visibility:
+        store.log_acl(actor.actor_id, "add_document_visibility", f"{document_id}:{version}", "blocked", visibility)
+        raise HTTPException(status_code=403, detail=f"Actor cannot create document with visibility={visibility}")
+    if store.conn.execute("SELECT 1 FROM documents WHERE document_id=? AND version=?", (document_id, version)).fetchone():
+        raise HTTPException(status_code=409, detail=f"Document version already exists (immutable): {document_id}:{version}")
+    if supersedes:
+        old_row = store.conn.execute("SELECT matter FROM documents WHERE document_id=? AND version=?", (document_id, supersedes)).fetchone()
+        if not old_row:
+            raise HTTPException(status_code=400, detail=f"supersedes target not found: {document_id}:{supersedes}")
+        if old_row[0] != actor.matter:
+            raise HTTPException(status_code=403, detail="Cannot supersede document from another matter.")
+
+    claimed_high = kind in {"court_notice", "court_order", "legal_source"}
+    authority_verified = bool(actor.may_approve) if claimed_high else True
+    effective_auth = _SERVER_AUTHORITY_BY_KIND.get(kind, 2)
+    if claimed_high and not actor.may_approve:
+        effective_auth = min(effective_auth, 2)
+    meta = {"uploaded_by": actor.actor_id, "claimed_kind": kind, "authority_verified": authority_verified, **(extra_meta or {})}
+    dr = DocumentRecord(
+        document_id=document_id, version=version, matter=actor.matter, org=actor.org,
+        visibility=visibility, kind=kind, source_version=version, text=text,
+        supersedes=supersedes, authority_rank=effective_auth, metadata=meta,
+    )
+    info = store.add_document(dr)
+    if supersedes:
+        for (aid, sv_json) in store.conn.execute("SELECT approval_id, source_versions_json FROM approvals WHERE status='active'").fetchall():
+            if any(sv.get("document_id") == document_id and sv.get("version") == supersedes for sv in json.loads(sv_json or "[]")):
+                store.conn.execute("UPDATE approvals SET status='invalidated' WHERE approval_id=?", (aid,))
+        for (pid, sv_json) in store.conn.execute("SELECT proposal_id, source_versions_json FROM proposals WHERE status IN ('pending','approved')").fetchall():
+            if any(sv.get("document_id") == document_id and sv.get("version") == supersedes for sv in json.loads(sv_json or "[]")):
+                store.conn.execute("UPDATE proposals SET status='stale', updated_at=? WHERE proposal_id=?", (_now_iso(), pid))
+
+    # Automatic structured fact extraction & semantic contradiction detection!
+    llm_opt = MeteredLLMClient(_cfg(), use_cache=False, usage_sink=store, budget_cap=1) if use_llm_extractor else None
+    extraction = ingest_document_facts_and_detect_contradictions(store, actor, dr, llm=llm_opt, use_llm=use_llm_extractor)
+
+    win = evaluate_observation_window(
+        strategy=workflow_strategy, store=store, actor=actor,
+        window_id=f"ui_doc_{document_id}_{version}", new_docs=[dr],
+    )
+    persisted_proposals: list[dict[str, Any]] = []
+    # Also propose human review if semantic contradictions were found even without `supersedes`!
+    pending_emits = list(win.get("proposals_emitted", []))
+    if extraction["contradictions"] and not any(pe.get("action_type") == "propose_revise" for pe in pending_emits):
+        pending_emits.append({
+            "action_type": "propose_revise", "priority": "high", "requires_approval": True,
+            "reason": f"semantic_contradictions={len(extraction['contradictions'])} ({', '.join(c['key'] for c in extraction['contradictions'][:3])})",
+        })
+    for idx, pe in enumerate(pending_emits):
+        if pe.get("action_type") in {"propose_revise", "propose_create"}:
+            pid = f"prop-wf-{uuid.uuid4().hex[:6]}"
+            aid = f"review-{document_id}-{version}" + (f"-{idx+1}" if idx > 0 else "")
+            prop = ActionProposal(
+                proposal_id=pid,
+                intent_id="review_contradiction" if extraction["contradictions"] else ("review_superseded_impact" if dr.supersedes else "review_new_source"),
+                action_id=aid, matter=dr.matter or actor.matter,
+                visibility=strictest_visibility([dr.visibility, "team_internal"]),
+                owner=actor.actor_id, priority=pe.get("priority", "high"),
+                action_type=pe["action_type"],
+                payload={"operation": "create_task", "matter": dr.matter or actor.matter, "title": f"Review downstream impact of {dr.document_id}:{dr.version}", "owner": actor.actor_id, "reason": pe.get("reason", "")},
+                source_versions=[{"document_id": dr.document_id, "version": dr.version}],
+                requires_approval=bool(pe.get("requires_approval", True)), status="pending",
+                rationale=f"Materiality workflow ({workflow_strategy}): {pe.get('reason', '')}",
+            )
+            store.upsert_proposal(prop)
+            persisted_proposals.append(prop.model_dump())
+
+    store.append_trace(TraceEvent(
+        ts=_now_iso(), event_type="ui_document_added", step_id=f"{document_id}:{version}",
+        actor_id=actor.actor_id, worker_pid=os.getpid(), status="ok",
+        outputs={"info": info, "extraction_count": extraction["extracted_count"], "contradictions": len(extraction["contradictions"]), "window": win, "persisted_proposals": len(persisted_proposals), "server_authority_rank": dr.authority_rank},
+    ))
+    return {"added": dr.model_dump(exclude={"text"}), "info": info, "extraction": extraction, "observation_window": win, "persisted_proposals": persisted_proposals}
+
+
 @app.post("/api/workspace/add_document")
 def workspace_add_document(req: AddDocumentReq) -> dict[str, Any]:
-    """Server-validated document addition/supersession (never trusts client authority/matter!)."""
+    """Server-validated document addition/supersession + auto fact extraction + contradiction check."""
     db = _require_ui_session(req.run_id)
-    actor = _load_actor(req.actor_id)
+    actor = _load_actor(req.actor_id, req.run_id)
     store = SQLiteStore(db)
     try:
-        # 1. Enforce actor write permission & matter scope server-side
-        ok_w, reason_w = can_execute_write(actor, actor.matter)
-        if not ok_w:
-            store.log_acl(actor.actor_id, "add_document", f"{req.document_id}:{req.version}", "blocked", reason_w)
-            raise HTTPException(status_code=403, detail=f"Write denied: {reason_w}")
-        if req.visibility not in actor.allowed_visibility:
-            store.log_acl(actor.actor_id, "add_document_visibility", f"{req.document_id}:{req.version}", "blocked", req.visibility)
-            raise HTTPException(status_code=403, detail=f"Actor cannot create document with visibility={req.visibility}")
-
-        # 2. Prevent overwriting existing immutable (document_id, version)
-        exists = store.conn.execute(
-            "SELECT 1 FROM documents WHERE document_id=? AND version=?", (req.document_id, req.version)
-        ).fetchone()
-        if exists:
-            raise HTTPException(status_code=409, detail=f"Document version already exists (immutable): {req.document_id}:{req.version}")
-
-        # 3. Validate `supersedes` target exists in the SAME matter
-        if req.supersedes:
-            old_row = store.conn.execute(
-                "SELECT matter FROM documents WHERE document_id=? AND version=?", (req.document_id, req.supersedes)
-            ).fetchone()
-            if not old_row:
-                raise HTTPException(status_code=400, detail=f"supersedes target not found: {req.document_id}:{req.supersedes}")
-            if old_row[0] != actor.matter:
-                raise HTTPException(status_code=403, detail="Cannot supersede document from another matter.")
-
-        # 4. Derive `authority_rank` strictly SERVER-SIDE & prevent user-upload authority escalation!
-        claimed_high = req.kind in {"court_notice", "court_order", "legal_source"}
-        authority_verified = bool(actor.may_approve) if claimed_high else True
-        effective_auth = _SERVER_AUTHORITY_BY_KIND.get(req.kind, 2)
-        if claimed_high and not actor.may_approve:
-            # Non-approver uploads CANNOT self-escalate to verified court orders!
-            effective_auth = min(effective_auth, 2)
-        dr = DocumentRecord(
-            document_id=req.document_id, version=req.version,
-            matter=actor.matter, org=actor.org, visibility=req.visibility,
-            kind=req.kind, source_version=req.version, text=req.text,
-            supersedes=req.supersedes,
-            authority_rank=effective_auth,
-            metadata={
-                "uploaded_by": actor.actor_id,
-                "claimed_kind": req.kind,
-                "authority_verified": authority_verified,
-            },
+        return _ingest_document_shared(
+            store, actor, document_id=req.document_id, version=req.version,
+            supersedes=req.supersedes, kind=req.kind, visibility=req.visibility,
+            text=req.text, workflow_strategy=req.workflow_strategy,
         )
-        info = store.add_document(dr)
-        # Invalidate any active approvals/proposals linked to the superseded version!
-        if req.supersedes:
-            for (aid, sv_json) in store.conn.execute("SELECT approval_id, source_versions_json FROM approvals WHERE status='active'").fetchall():
-                svs = json.loads(sv_json or "[]")
-                if any(sv.get("document_id") == req.document_id and sv.get("version") == req.supersedes for sv in svs):
-                    store.conn.execute("UPDATE approvals SET status='invalidated' WHERE approval_id=?", (aid,))
-            for (pid, sv_json) in store.conn.execute("SELECT proposal_id, source_versions_json FROM proposals WHERE status IN ('pending','approved')").fetchall():
-                svs = json.loads(sv_json or "[]")
-                if any(sv.get("document_id") == req.document_id and sv.get("version") == req.supersedes for sv in svs):
-                    store.conn.execute("UPDATE proposals SET status='stale', updated_at=? WHERE proposal_id=?", (_now_iso(), pid))
+    finally:
+        store.close()
 
-        win = evaluate_observation_window(
-            strategy=req.workflow_strategy, store=store, actor=actor,
-            window_id=f"ui_doc_{req.document_id}_{req.version}", new_docs=[dr],
+
+@app.post("/api/workspace/upload")
+def workspace_upload_document(req: UploadDocumentReq) -> dict[str, Any]:
+    """Upload PDF/TXT/MD (base64, max 5 MB) into an interactive workspace with full ACL & extraction."""
+    db = _require_ui_session(req.run_id)
+    actor = _load_actor(req.actor_id, req.run_id)
+    safe_name, text, size_bytes = extract_uploaded_document_text(req.filename, req.content_base64)
+    store = SQLiteStore(db)
+    try:
+        return _ingest_document_shared(
+            store, actor, document_id=req.document_id, version=req.version,
+            supersedes=req.supersedes, kind=req.kind, visibility=req.visibility,
+            text=text, workflow_strategy=req.workflow_strategy,
+            extra_meta={"uploaded_filename": safe_name, "uploaded_bytes": size_bytes},
+            use_llm_extractor=req.use_llm_extractor,
         )
-        # Persist emitted review proposals so the reviewer actually sees them in Tab 0!
-        persisted_proposals: list[dict[str, Any]] = []
-        for idx, pe in enumerate(win.get("proposals_emitted", [])):
-            if pe.get("action_type") in {"propose_revise", "propose_create"}:
-                pid = f"prop-wf-{uuid.uuid4().hex[:6]}"
-                aid = f"review-{req.document_id}-{req.version}" + (f"-{idx+1}" if idx > 0 else "")
-                prop = ActionProposal(
-                    proposal_id=pid,
-                    intent_id="review_superseded_impact" if dr.supersedes else "review_new_source",
-                    action_id=aid,
-                    matter=dr.matter or actor.matter,
-                    visibility=strictest_visibility([dr.visibility, "team_internal"]),
-                    owner=actor.actor_id,
-                    priority=pe.get("priority", "high"),
-                    action_type=pe["action_type"],
-                    payload={
-                        "operation": "create_task",
-                        "matter": dr.matter or actor.matter,
-                        "title": f"Review downstream impact of {dr.document_id}:{dr.version}",
-                        "owner": actor.actor_id,
-                        "reason": pe.get("reason", ""),
-                    },
-                    source_versions=[{"document_id": dr.document_id, "version": dr.version}],
-                    requires_approval=bool(pe.get("requires_approval", True)),
-                    status="pending",
-                    rationale=f"Materiality workflow ({req.workflow_strategy}): {pe.get('reason', '')}",
-                )
-                store.upsert_proposal(prop)
-                persisted_proposals.append(prop.model_dump())
-
-        store.append_trace(TraceEvent(
-            ts=_now_iso(), event_type="ui_document_added", step_id=f"{req.document_id}:{req.version}",
-            actor_id=actor.actor_id, worker_pid=os.getpid(), status="ok",
-            outputs={"info": info, "window": win, "persisted_proposals": len(persisted_proposals), "server_authority_rank": dr.authority_rank},
-        ))
-        return {"added": dr.model_dump(exclude={"text"}), "info": info, "observation_window": win, "persisted_proposals": persisted_proposals}
     finally:
         store.close()
 
@@ -912,7 +1144,7 @@ def workspace_add_document(req: AddDocumentReq) -> dict[str, Any]:
 @app.post("/api/workspace/proposal/create")
 def workspace_create_proposal(req: CreateProposalReq) -> dict[str, Any]:
     db = _require_ui_session(req.run_id)
-    actor = _load_actor(req.actor_id)
+    actor = _load_actor(req.actor_id, req.run_id)
     store = SQLiteStore(db)
     try:
         ok_w, reason_w = can_execute_write(actor, actor.matter)
@@ -953,7 +1185,7 @@ def workspace_create_proposal(req: CreateProposalReq) -> dict[str, Any]:
 def workspace_proposal_decide(req: ProposalActionReq) -> dict[str, Any]:
     """Separated Approve / Execute / Cancel controls preserving atomic BEGIN IMMEDIATE checks."""
     db = _require_ui_session(req.run_id)
-    actor = _load_actor(req.actor_id)
+    actor = _load_actor(req.actor_id, req.run_id)
     store = SQLiteStore(db)
     try:
         row = store.conn.execute(
@@ -980,7 +1212,7 @@ def workspace_proposal_decide(req: ProposalActionReq) -> dict[str, Any]:
         if req.decision == "approve":
             if not actor.may_approve:
                 store.log_acl(actor.actor_id, "approve_proposal", pid, "blocked", "actor_cannot_approve")
-                raise HTTPException(status_code=403, detail=f"{actor.name} does not have approval authority (Nisha only for Matter A).")
+                raise HTTPException(status_code=403, detail=f"{actor.name} does not have approval authority for matter {matter}.")
             aid = f"AP-UI-{uuid.uuid4().hex[:6].upper()}"
             appr = ApprovalRecord(
                 approval_id=aid, approver_id=actor.actor_id, intent_id=intent_id,
@@ -1020,7 +1252,7 @@ def workspace_proposal_decide(req: ProposalActionReq) -> dict[str, Any]:
 @app.post("/api/workspace/memory/delete")
 def workspace_delete_memory(req: DeleteMemoryReq) -> dict[str, Any]:
     db = _require_ui_session(req.run_id)
-    actor = _load_actor(req.actor_id)
+    actor = _load_actor(req.actor_id, req.run_id)
     ok_w, reason_w = can_execute_write(actor, actor.matter)
     if not ok_w:
         raise HTTPException(status_code=403, detail=f"Memory delete denied: {reason_w}")
