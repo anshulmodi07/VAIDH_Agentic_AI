@@ -1,8 +1,8 @@
 # PROJECT_CONTEXT.md — Living Project State
 
 **Project:** IIT Kanpur Exploration Lab — VAIDH Agentic AI Developer Assignment
-**Status:** **Phase B Live Experiments IN PROGRESS (`2026-12-27`, extended deadline `29 Dec 2026, 12:00 noon IST`). `v1.1-post-audit-freeze` (`de1c63e`) cleared by Codex for ALL 10 sections; 5/9 cleared sections DONE live (`t4_wf`, `t1_orch`, `t2_mem`, `ablation`, `t2_models`). Minimal 3-file bug-fix tag `v1.1.1-budget-guards` fixes live-discovered `BudgetExhaustedError` crashes in `t2_lesson`/`t3_inv`/`t5_opt` (`148/148` pytest).** Historical baseline `v1.0-final-freeze` (`b9940a6`, `36/36` `COMMON_36` runs, strict `common/check.py` `t1=3/12`) preserved **completely untouched**.
-**Last Updated:** 2026-12-27 20:10 IST
+**Status:** **Phase B Live Experiments: 8 / 9 CLEARED SECTIONS DONE (`t4_wf`, `t1_orch`, `t2_mem`, `ablation`, `t2_models`, `t2_lesson`, `budget`, `t3_inv`) — see [docs/PHASE4_LIVE_RESULTS.md](docs/PHASE4_LIVE_RESULTS.md)! `t5_opt` ready for clean retry on `28 Dec ~11:20 IST` (`qwen3.8-27b` reset; `budget_cap=4` for `C01` 2-pass `after_task_completed` synth); `t5_eval` awaiting human CSV; Phase D `COMMON_36` corrected runs scheduled across `28 Dec` fresh resets well ahead of extended deadline `29 Dec 2026, 12:00 noon IST`.** Historical baseline `v1.0-final-freeze` (`b9940a6`, `36/36` `COMMON_36` runs, strict `common/check.py` `t1=3/12`) preserved **completely untouched**.
+**Last Updated:** 2026-12-27 20:30 IST
 
 - **Review 8 Exact Run-Isolation Fix (`docs/REVIEW_HANDOFF.md` @ `e238869` → `docs/DEVELOPER_HANDOFF.md`):**
   - Reproduced `e238869` `meta.case_id` fallback (`admitted: true` on unscoped traces matching `CASE_SHARED`).

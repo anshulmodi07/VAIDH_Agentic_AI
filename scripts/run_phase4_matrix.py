@@ -662,7 +662,7 @@ def run_t5_opt(model_id: str, code_sha: str, *, out_root: Path, runs_root: Path,
         prompt_hashes_seen[pv.version_id] = hashlib.sha256(pv.system_prompt.encode("utf-8")).hexdigest()[:16]
         for cid, case in cases_map.items():
             rdir = _fresh_run_dir(runs_root, f"t5opt_{pv.version_id}_{cid}", fp["composite_hash"][:8])
-            llm = MeteredLLMClient(cfg, use_cache=False, budget_cap=min(2, int(case.get("limits", {}).get("max_model_calls", 2))))
+            llm = MeteredLLMClient(cfg, use_cache=False, budget_cap=min(4, int(case.get("limits", {}).get("max_model_calls", 4))))
             res_c = run_common_case(case, mode="fixed_sequential", run_dir=rdir, use_llm_cache=False, llm_client=llm, system_prompt=pv.system_prompt)
             ev = evaluate_case_claims(case, res_c, llm=verify_llm)
             ok, reasons = bool(ev["ok"]), list(ev["reasons"])

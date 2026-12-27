@@ -9,7 +9,9 @@ Persistent handoff record between **Antigravity** (sole implementation agent on 
 
 ---
 
-## Live Phase 4 Progress Log (`2026-12-27`, extended deadline `29 Dec 2026, 12:00 noon IST`)
+## Live Phase 4 Progress Log (`2026-12-27 20:30 IST`, extended deadline `29 Dec 2026, 12:00 noon IST`)
+
+See full measured tables & Q1–Q10 mapping in **[docs/PHASE4_LIVE_RESULTS.md](PHASE4_LIVE_RESULTS.md)**.
 
 | Section | Code Tag | Model | Status | Key Measured Summary |
 | --- | --- | --- | :---: | --- |
@@ -18,22 +20,21 @@ Persistent handoff record between **Antigravity** (sole implementation agent on 
 | **`t2_mem`** | `de1c63e` | `openai/gpt-oss-120b` | **DONE** | `recent_only` (`0.31`) & `structured_acl` (`0.60`) dropped qual (`False`); `full_raw` (`1.00`) retained (`True`, `3,382` in `R03`); `graph_repair_experiential` (**`0.58`**) retained (`True`, `2,927` in `R03`) |
 | **`ablation`** | `de1c63e` | `openai/gpt-oss-120b` | **DONE** | Single-component `use_qual_compression`: `True` vs `False` kept tokens virtually identical (`R02`: `2,533` vs `2,502`; `R03`: `2,927` vs `2,926`) while qual retention fell **`True` → `False` on both `R02` & `R03`** |
 | **`t2_models`** | `de1c63e` | `120b` vs `qwen3.8-27b` | **DONE** | Initial `6.5s` run hit `429` TPM on `R03` (preserved); `30s` pace passed `4/4`: `R02` `120b`=`success`/`qwen`=`abstained`; `R03` both `success` (`4,251` vs `3,302` in) |
-| **`t2_lesson`** | `de1c63e` → `v1.1.1` | `openai/gpt-oss-120b` | **Retry pending** | Failed run preserved (`runs/postfix_phase4/lesson_source_recovery_d7f809df`): real SQLite timeout→restart(`31740`→`3736`→`28076`)→reconcile→receipt→single effect chain **succeeded**, then hit `BudgetExhaustedError (2/2)` on synthesis retry |
-| **`t3_inv`** | `de1c63e` → `v1.1.1` | `openai/gpt-oss-120b` | **Retry pending** | Hit `BudgetExhaustedError (5/5)` inside `investigator.py:490` `verify_claim()` retry (no `except BudgetExhaustedError` degrade) |
-| **`budget`** | `v1.1.1` | `openai/gpt-oss-120b` | **Pending** | Scheduled after `t3_inv` / quota reset (`28 Dec ~11:00 IST`) |
-| **`t5_opt`** | `de1c63e` → `v1.1.1` | `qwen/qwen3.8-27b` | **Retry pending** | Failed run preserved (`runs/postfix_phase4/t5opt_prompt-static-v1_C01_190ee976`): `single_react` checked `case.max_model_calls=20` ignoring tighter `llm.budget_cap=4`, consuming all 4 calls before `_synthesize()` |
+| **`t2_lesson`** | `18210e0` | `openai/gpt-oss-120b` | **DONE** | Real recovery DB (`33132→4444→6280`, `rcpt:rem_src`, `effect=1`): `pos_transfer` injected `1` (recommended ledger check!); `neg_transfer` injected **`0`** (zero false transfer!) |
+| **`budget`** | `18210e0` | `openai/gpt-oss-120b` | **DONE** | `R01`: `cap6` (`2` counter) vs `cap3` (`1` counter, `1` unchk); `R02`: `cap6` (`2` counter) vs `cap3` (`0` counter, `−42%` in tok, `stopped_budget_floor_reached`!) |
+| **`t3_inv`** | `18210e0` | `qwen/qwen3.8-27b` | **DONE** | `R02` `metadata_rag` solo = **`0/3` counter (`3/3` irrelevant)**; `adversarial` = `2` counter at **`−45%` to `−56%` in tok** vs `plain_rag_check`, `H_qual` open |
+| **`t5_opt`** | `ef04934`→fix | `qwen/qwen3.8-27b` | **Ready for `28 Dec` reset** | `C01` `after_task_completed` runs **2** `llm_synthesize` passes (`budget_cap=2` bumped to `4` in `run_t5_opt`); real mutations `cand-1` & `cand-2` preserved in `prompt_lineage_39815c51.json` |
 | **`t5_eval`** | — | — | **Awaiting human CSV** | User must fill `labels/templates/task5_trace_labels.csv` matching eligible Zone B traces |
 
-### `v1.1.1-budget-guards` Minimal Live-Discovered Bug Fixes (Zero Feature Development)
-1. `vaidh_app/orchestrator.py`: `single_react` uses `eff_cap = min(max_model_calls, llm.budget_cap)` so a tighter `budget_cap` reserves calls for `_synthesize()`.
-2. `vaidh_app/investigator.py`: wraps `verifier.verify_claim()` in `except BudgetExhaustedError` to degrade cleanly to L1-only unchecked verdict instead of crashing under tight caps/retries.
-3. `scripts/run_phase4_matrix.py`: raises `run_t2_lesson` source-recovery `budget_cap` from `2` → `4` so a single retry doesn't abort after durable recovery succeeds.
-- Verified: `python -m pytest tests/ -q` → **`148 passed in 47.73s`**.
+### `v1.1.1-budget-guards` / `v1.1.2-t5opt-mode-fix` Minimal Live-Discovered Bug Fixes (Zero Feature Development)
+1. `vaidh_app/orchestrator.py`: `single_react` uses `eff_cap = min(max_model_calls, llm.budget_cap)`.
+2. `vaidh_app/investigator.py`: wraps `verifier.verify_claim()` in `except BudgetExhaustedError` to degrade cleanly to L1-only unchecked verdict.
+3. `scripts/run_phase4_matrix.py`: raised `run_t2_lesson` source-recovery `budget_cap` `2→4`; switched `run_t5_opt` to `fixed_sequential` + `verify_cap=24` + `budget_cap=min(4, ...)` (for `C01`'s 2-pass `after_task_completed` synthesis!).
 
-### Quota Snapshot (`2026-12-27 20:09 IST`)
-- `openai/gpt-oss-120b`: **`38/100`** remaining (`reset=14h52m` → `28 Dec ~11:00 IST`)
-- `qwen/qwen3.8-27b`: **`89/100`** remaining (`reset=2h38m` → `27 Dec ~22:48 IST`)
-- `openai/gpt-oss-20b`: **`25/100`** remaining (`reset=18h0m` → `28 Dec ~14:10 IST`)
+### Quota Snapshot (`2026-12-27 20:26 IST`)
+- `qwen/qwen3.8-27b`: **`38/100`** remaining (`reset=14h52m` → `28 Dec ~11:20 IST`)
+- `openai/gpt-oss-20b`: **`22/100`** remaining (`reset=18h43m` → `28 Dec ~14:52 IST`)
+- `openai/gpt-oss-120b`: **`12/100`** remaining (`reset=21h07m` → `28 Dec ~17:15 IST`)
 
 ---
 
