@@ -31,6 +31,11 @@ See full measured tables & Q1–Q10 mapping in **[docs/PHASE4_LIVE_RESULTS.md](P
 2. `vaidh_app/investigator.py`: wraps `verifier.verify_claim()` in `except BudgetExhaustedError` to degrade cleanly to L1-only unchecked verdict.
 3. `scripts/run_phase4_matrix.py`: raised `run_t2_lesson` source-recovery `budget_cap` `2→4`; switched `run_t5_opt` to `fixed_sequential` + `verify_cap=24` + `budget_cap=min(4, ...)` (for `C01`'s 2-pass `after_task_completed` synthesis!).
 
+### Offline Prep Completed (`2026-12-27 21:28 IST`, `0` live API calls spent)
+- Verified latest minimal budget-fix code (`120cb73`) offline: **`148 passed in 46.61s`**, `--mock-rehearsal` **`mock_rehearsal_ok: true`** (`7/7` assertions `true`, `distinct_sys_prompt_hashes_seen: 16`).
+- Exported & SHA-256 froze **`20` eligible Zone B trace bundles** into `results/dev_traces/` + `results/dev_traces/MANIFEST.json` (self-verified `resolve_and_validate_trace_bundles == "ok"`, zero fabricated labels).
+- Wrote **[docs/REPORT_EVIDENCE_Q1_Q10.md](REPORT_EVIDENCE_Q1_Q10.md)** (cohort version lineage + report-ready Q1–Q10 table) and **[docs/POST_AUDIT_COMMON36_PLAN.md](POST_AUDIT_COMMON36_PLAN.md)** (measured quota math, reset schedule, `runs/official_*` archival warning, post-reset CLI queue).
+
 ### Quota Snapshot (`2026-12-27 20:26 IST`)
 - `qwen/qwen3.8-27b`: **`38/100`** remaining (`reset=14h52m` → `28 Dec ~11:20 IST`)
 - `openai/gpt-oss-20b`: **`22/100`** remaining (`reset=18h43m` → `28 Dec ~14:52 IST`)
