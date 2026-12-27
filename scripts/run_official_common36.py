@@ -34,8 +34,8 @@ def main() -> None:
     ap.add_argument("--pace", type=float, default=14.0, help="Seconds sleep between runs for TPM safety")
     ap.add_argument("--score", action="store_true", help="Invoke official common/check.py post-freeze")
     ap.add_argument("--git-sha", default="", help="Frozen git commit SHA recorded in outputs")
-    ap.add_argument("--out-subdir", default="official_common36_outputs", help="Subdir under results/ (never overwrite frozen v1.0!)")
-    ap.add_argument("--csv-name", default="results.csv", help="Output CSV filename under results/")
+    ap.add_argument("--out-subdir", default="postfix_common36_outputs", help="Subdir under results/ (never overwrites frozen v1.0 official_common36_outputs!)")
+    ap.add_argument("--csv-name", default="postfix_results.csv", help="Output CSV filename under results/ (never overwrites frozen results.csv!)")
     args = ap.parse_args()
 
     cases = json.loads((DATA_DIR / "common" / "cases.json").read_text(encoding="utf-8"))

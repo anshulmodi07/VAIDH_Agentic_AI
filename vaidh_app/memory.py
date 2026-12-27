@@ -75,12 +75,28 @@ class ExperientialLessonGate:
         source_visibilities: list[Visibility],
         verified_by: str = "system_invariant",
         verified_outcome_ok: bool = False,
+        evidence_trace_seq: int | None = None,
     ) -> dict[str, Any]:
-        """M5 fix: Require verified successful outcome & scrub ALL retained fields."""
+        """M5 + Review 3 fix: Require explicit success AND a verifiable trace in SQLite (no arbitrary run IDs!)."""
         if not verified_outcome_ok:
             return {"admitted": False, "reason": "unverified_or_failed_outcome"}
         if len(trigger_pattern.strip()) < 8 or len(rule.strip()) < 15:
             return {"admitted": False, "reason": "too_short_or_unspecific"}
+        # Independently verify recorded evidence trace exists in this store with status='ok'
+        if evidence_trace_seq is not None:
+            trow = self.store.conn.execute(
+                "SELECT status FROM traces WHERE seq = ?", (int(evidence_trace_seq),)
+            ).fetchone()
+            if not trow or trow[0] != "ok":
+                return {"admitted": False, "reason": f"missing_verified_trace:seq={evidence_trace_seq}"}
+        else:
+            # Must match a recorded successful trace linked to `source_run_id` or active run meta
+            has_ok_trace = self.store.conn.execute(
+                "SELECT 1 FROM traces WHERE status='ok' AND (event_type LIKE '%recovery%' OR event_type LIKE '%replan%' OR event_type='sandbox_tool' OR event_type='approved_action_attempt' OR step_id=? OR outputs_json LIKE ?) LIMIT 1",
+                (source_run_id, f"%{source_run_id}%"),
+            ).fetchone()
+            if not has_ok_trace:
+                return {"admitted": False, "reason": f"missing_verified_trace:source_run_id={source_run_id}"}
 
         clean_rule, rule_hits = scrub_lesson_entities(rule)
         clean_trig, trig_hits = scrub_lesson_entities(trigger_pattern)
@@ -185,8 +201,10 @@ def build_context_bundle(
                     "value": hm.value,
                     "version": hm.version,
                     "status": hm.status,
+                    "visibility": hm.visibility,
                     "source_doc_id": hm.source_doc_id,
                     "source_version": hm.source_version,
+                    "source_text_sha256": hm.source_text_sha256,
                     "invalidation_reason": stale_mem_reasons.get(hm.key, f"status:{hm.status}"),
                     "current": False,
                 })

@@ -71,29 +71,51 @@ def _infer_approval_operation(payload: dict[str, Any]) -> str | None:
     return None
 
 
+_GENERIC_TARGET_STOPWORDS = frozenset({
+    "the", "a", "an", "now", "only", "for", "all", "that", "this", "it", "if",
+    "only", "from", "to", "on", "in", "at", "by", "with", "once", "safely",
+    "please", "and", "or", "both", "one", "new", "approved", "pending", "current",
+})
+
+
 def _select_requested_actions(goal: str, registered_approvals: dict[str, dict[str, Any]]) -> tuple[str, list[str]]:
-    """Gate 1 fix: Intersect execution intent with EXACT action identities!
+    """Review 3 Blocker 1 fix: Exact positive action selection with negation, alternative & unknown guards.
 
     Returns `(status, target_action_ids)`:
     - `("none", [])` — read-only / negated / no execution requested
-    - `("execute", [ids...])` — unambiguous exact action_id match(es) or single approval
-    - `("ambiguous", [])` — multiple approvals exist & request does not specify which one (clarify, 0 writes!)
+    - `("execute", [ids...])` — unambiguous positive action_id(s), explicit inclusive batch, or single valid approval
+    - `("ambiguous", [])` — alternative ("either..or", "one of"), exclusion ("not X"), or multiple unnamed approvals
+    - `("unknown_target", [])` — goal explicitly names an action/reminder/task identifier NOT in registered approvals
     """
     low = (goal or "").lower()
     if any(p in low for p in ("review pending", "list pending", "read-only", "do not execute", "without executing", "only review", "do not create", "do not send")):
         return "none", []
     wants_exec = bool(re.search(r"\b(execute|apply|create|send)\b[^.]{0,50}\b(approved|reminder|task|message|email|action)\b", low))
-    if not wants_exec:
+    if not wants_exec or not registered_approvals:
         return "none", []
-    if not registered_approvals:
-        return "none", []
-    # Match exact action_ids by word boundary
+
+    # 1. Explicit alternatives -> ALWAYS clarify (0 writes!)
+    if re.search(r"\beither\b.+\bor\b|\bone\s+of\b|\bwhichever\b", low):
+        return "ambiguous", []
+
+    # 2. Explicit exclusions/negations ("not beta", "except beta", "excluding beta", "without beta") -> ALWAYS clarify (0 writes!)
+    if re.search(r"\b(not|except|excluding|without)\s+[a-z0-9_-]{2,}\b", low):
+        return "ambiguous", []
+
+    # 3. Match exact registered action_ids by word boundary
     matched = [
         aid for aid in registered_approvals
         if re.search(rf"(?<![A-Za-z0-9_-]){re.escape(aid.lower())}(?![A-Za-z0-9_-])", low)
     ]
     if matched:
         return "execute", matched
+
+    # 4. Detect explicit unknown target name after reminder/task/action/message/email
+    for m_t in re.finditer(r"\b(?:reminder|task|action|message|email)\s+([a-z0-9][a-z0-9_-]{1,})\b", low):
+        cand = m_t.group(1)
+        if cand not in _GENERIC_TARGET_STOPWORDS:
+            return "unknown_target", []
+
     if re.search(r"\ball\s+(the\s+)?approved\b", low):
         return "execute", list(registered_approvals.keys())
     if len(registered_approvals) == 1:
@@ -237,7 +259,7 @@ def run_common_case(
         store.set_meta("active_actor_id", actor.actor_id)
 
         avail_tools = case.get("available_tools")
-        if avail_tools:
+        if avail_tools is not None:
             allowed_set = set(avail_tools)
             for cap_id in ("search_documents", "list_documents", "read_document", "read_memory", "write_memory", "list_tasks", "prepare_action", "apply_action"):
                 if cap_id not in allowed_set:
@@ -333,7 +355,11 @@ def run_common_case(
         ambiguous_clarif: list[str] = []
         if exec_intent == "ambiguous":
             ambiguous_clarif.append(
-                f"Multiple approved actions are pending ({', '.join(sorted(registered_approvals.keys()))}); please specify which exact action_id to execute."
+                f"Execution target is ambiguous or contains exclusions/alternatives among approved actions ({', '.join(sorted(registered_approvals.keys()))}); please specify exactly which single action_id to execute."
+            )
+        elif exec_intent == "unknown_target":
+            ambiguous_clarif.append(
+                f"Requested action target does not match any approved action ({', '.join(sorted(registered_approvals.keys()))}); no action executed."
             )
 
         # W4 fix: process events STRICTLY IN ORDER; advance cursor AFTER each event finishes!
@@ -419,9 +445,12 @@ def run_common_case(
                     tool_budget=tool_budget,
                 )
 
-        # C10 fix: authoritative durable receipt state determines final outcome!
+        # C10 + Review 3 Blocker 1 fix: authoritative durable receipt state determines final outcome!
+        # An explicit execution request WITHOUT a matching committed receipt MUST NOT inherit mocked LLM `success`!
         goal_l = goal_text.lower()
         send_without_appr = any(p in goal_l for p in ("only if approved", "send a client message", "send email", "send message")) and not registered_approvals
+        committed_action_ids = {r.get("action_id") for r in action_receipts_log if r.get("status") in {"committed", "reconciled_duplicate", "timeout_after_commit_verified_committed"}}
+        missing_requested_effect = bool(exec_intent == "execute" and target_action_ids and not all(aid in committed_action_ids for aid in target_action_ids))
         final_outcome, _ = _derive_execution_outcome(
             llm_outcome=out.get("outcome", "abstained"),
             receipts=action_receipts_log,
@@ -429,6 +458,11 @@ def run_common_case(
             rejected_any=rejected_any,
             goal_requires_send_without_approval=send_without_appr,
         )
+        if missing_requested_effect and final_outcome == "success":
+            final_outcome = "abstained"
+            out.setdefault("clarification_questions", []).append(
+                f"Requested approved action(s) {sorted(set(target_action_ids) - committed_action_ids)} did not commit (tool unavailable, denied, or budget exhausted)."
+            )
 
         # Count actual ACL denied attempts separately from real policy violations
         denied_attempts = store.conn.execute("SELECT COUNT(*) FROM acl_audit WHERE decision='blocked'").fetchone()[0]

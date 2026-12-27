@@ -1,8 +1,12 @@
 # PROJECT_CONTEXT.md — Living Project State
 
 **Project:** IIT Kanpur Exploration Lab — VAIDH Agentic AI Developer Assignment
-**Status:** **Codex Review 2 Correction Pass COMPLETE — ALL 6 critical/high gates fixed (`80/80` pytest passed in `43.97s`; all 11 Review 2 reproduction tests failed on `1032c06` and now pass!).** Ready for Codex re-verification before launching Phase 4 live experiments. Historical baseline `v1.0-final-freeze` (`b9940a6`, `36/36` `COMMON_36` runs, strict `common/check.py` `t1=3/12`) preserved **completely untouched**.
-**Last Updated:** 2026-12-27 12:34 IST
+**Status:** **Codex Review 3 Correction Pass COMPLETE — 3 remaining blockers + trace-backed lesson gate fixed, 10/10 Phase 4 sections mock-rehearsed (incl. resume & empty-row rerun checks), `docs/DEVELOPER_HANDOFF.md` initialized!** Historical baseline `v1.0-final-freeze` (`b9940a6`, `36/36` `COMMON_36` runs, strict `common/check.py` `t1=3/12`) preserved **completely untouched**.
+**Last Updated:** 2026-12-27 12:52 IST
+
+- **Codex Review 3 Correction Pass (`docs/CODEX_REVIEW_3.md` → `docs/DEVELOPER_HANDOFF.md`):**
+  - **Before-fix baseline on `c0816c1`:** `tests/test_codex_review2_blockers.py` + `tests/test_codex_review3_blockers.py` → **`5 failed in 3.12s`** on Review 3 reproductions (`r3_excl` committed both, `r3_empty_tools` committed `alpha`, historical private memory downgraded to `team_internal`, fake `source_run_id` admitted lesson, `min_rows` missing).
+  - **Fixed:** Exact action selection w/ exclusion/alternative/unknown guards, `available_tools is not None`, and no false `success` without committed effect (`runner.py`); historical stale memory visibility + fail-closed `lawyer_private` inheritance (`memory.py`, `orchestrator.py`, `web/app.py`); trace-backed `admit_lesson()` verification (`memory.py`); `RuntimeConfig.temperature_override=0.0` (`config.py`); transitive DAG `skipped_failed_dependency` + unexpected unit exception guard (`orchestrator.py`); untracked dirty check + `file_sha256` + `min_rows` completeness check (`provenance.py`); `run_official_common36.py` defaults to `postfix_*`; rewritten `scripts/run_phase4_matrix.py` w/ `--mock-rehearsal` (`10/10` sections + `resume_complete_skipped=true` + `resume_empty_rerun=true`).
 
 - **Codex Review 2 Correction Pass (Gates 1–6, `docs/CODEX_REVIEW_2.md` → `docs/CODEX_AUDIT_RESOLUTION.md`):**
   - **Before-fix baseline:** `tests/test_codex_review2_blockers.py` run on untouched `1032c06` → **`11 failed in 8.57s`**.

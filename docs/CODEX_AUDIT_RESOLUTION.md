@@ -10,7 +10,16 @@ Status vocabulary: `fixed` · `partially_fixed` · `pending_phase_2` · `pending
 
 > **Review 2 Correction Pass (`docs/CODEX_REVIEW_2.md`):** Codex issued NO-GO on `1032c06` after reproducing 6 critical/high runtime defects (action-specific selection, DAG thread safety + BM25 kwarg + failed parent blocking, zero-tool budget, current-memory retention after supersession, timeout-after-commit outcome without repeat, strict `Layer2Assessment` + fail-closed `admit_lesson`). ALL 11 reproduction tests in `tests/test_codex_review2_blockers.py` failed on `1032c06` and now pass after this correction pass. Statuses below are honestly calibrated to Codex Review 2 verdicts (no overclaiming!).
 
-## 0. Codex Review 2 Critical Gate Verdicts (Post-`1032c06` Fix Pass)
+> **Review 3 Correction Pass (`docs/CODEX_REVIEW_3.md`):** Addressed all 3 remaining blockers + trace-backed experiential lesson admission + mocked 10-section Phase 4 rehearsal (incl. resume & empty-row rerun checks). See `docs/DEVELOPER_HANDOFF.md` for targeted Codex verification checklist.
+
+## 0. Codex Review 2 & 3 Critical Gate Verdicts (Post-`c0816c1` Fix Pass)
+
+| Blocker | Finding(s) | Status After Fix | Root Cause Fixed | Regression Test |
+| --- | --- | --- | --- | --- |
+| **R3-1** | `W5`, `B2`, `C10` | `fixed` | `_select_requested_actions()` rejects exclusions (`not/except/excluding/without`), alternatives (`either..or`/`one of`), and explicit unknown targets (0 writes, clarify); `if avail_tools is not None:` blocks writes on `available_tools=[]`; explicit execution request missing committed effect NEVER inherits mocked LLM `success` | `test_exclusion_alternative_and_unknown_target_write_nothing`, `test_empty_available_tools_and_zero_budget_block_write_and_prevent_false_success` |
+| **R3-2** | `S1`, `M4` | `fixed` | `build_context_bundle()` exports `visibility` & `source_text_sha256` on EVERY `historical_stale_memories` entry; `orchestrator.py` & `web/app.py` fail closed to `lawyer_private` whenever any contributing visibility is missing | `test_historical_private_memory_never_leaks_to_internal_derived_answer` |
+| **R3-3** | `R10`, `R5`, `R7`, `M6`, `R3` | `fixed` (rehearsed offline) | `RuntimeConfig.temperature_override=0.0` w/ `dataclasses.replace`; `monotonic()` timing; untracked files + `file_sha256(runner)` + `min_rows` completeness check in `provenance.py`; fresh unique attempt dirs; real memory extraction in `t2_mem`/`ablation`; trace-backed lesson in `t2_lesson`; 2 matched cases in `t2_models`; full 4-evaluator `t5_eval`; real event-aware `t5_opt` w/ 2 bounded mutations & case-level quality/safety scoring; `run_official_common36.py` defaults to `postfix_*` | `python scripts/run_phase4_matrix.py --mock-rehearsal` (`10/10` sections + `resume_complete_skipped=true` + `resume_empty_rerun=true`), `test_provenance_skip_rejects_empty_rows_even_on_hash_match` |
+| **R3-L** | `M5` | `fixed` | `ExperientialLessonGate.admit_lesson()` requires real recorded `status='ok'` trace (`evidence_trace_seq` or matching trace row); rejects arbitrary nonexistent `source_run_id` | `test_lesson_admission_requires_verified_trace_not_arbitrary_run_id` |
 
 | Gate | Finding(s) | Status After Fix | Root Cause Fixed | Regression Test (`tests/test_codex_review2_blockers.py`) |
 | --- | --- | --- | --- | --- |

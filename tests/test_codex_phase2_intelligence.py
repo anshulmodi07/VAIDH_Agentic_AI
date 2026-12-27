@@ -142,13 +142,15 @@ def test_failed_fallback_does_not_admit_lesson(tmp_path: Path):
         assert store.conn.execute("SELECT COUNT(*) FROM experiential_lessons").fetchone()[0] == 0
 
         # M5: Scrubbing applies to counter_conditions & failure_mode too!
+        from vaidh_app.schemas import TraceEvent
+        ev_seq = store.append_trace(TraceEvent(ts="", event_type="recovery_verified", step_id="r2", actor_id="lead", status="ok"))
         ok = gate.admit_lesson(
             trigger_pattern="dispute on INV-2026-017",
             failure_mode="timeout INR 480,000",
             rule="Reconcile idempotently before retrying INV-2026-017.",
             counter_conditions="Avoid when email lead@secret.com overrides on 2026-03-28.",
             source_run_id="r2", source_matter="M1", source_visibilities=["team_internal"],
-            verified_outcome_ok=True,
+            verified_outcome_ok=True, evidence_trace_seq=ev_seq,
         )
         assert ok["admitted"] is True
         row = store.conn.execute("SELECT trigger_pattern, failure_mode, rule, counter_conditions FROM experiential_lessons WHERE lesson_id=?", (ok["lesson_id"],)).fetchone()

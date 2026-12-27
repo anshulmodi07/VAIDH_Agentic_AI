@@ -235,6 +235,8 @@ def test_lesson_utility_auto_retires_after_repeated_failures(tmp_path: Path):
     store = SQLiteStore(tmp_path / "ut.db")
     try:
         gate = ExperientialLessonGate(store)
+        from vaidh_app.schemas import TraceEvent
+        ev_seq = store.append_trace(TraceEvent(ts="", event_type="recovery_verified", step_id="dev-1", actor_id="nisha", status="ok"))
         ad = gate.admit_lesson(
             trigger_pattern="repeated timeout reconciliation check",
             failure_mode="duplicate_write",
@@ -244,6 +246,7 @@ def test_lesson_utility_auto_retires_after_repeated_failures(tmp_path: Path):
             source_matter="A",
             source_visibilities=["team_internal"],
             verified_outcome_ok=True,
+            evidence_trace_seq=ev_seq,
         )
         lid = ad["lesson_id"]
         gate.record_outcome(lid, helped=False)

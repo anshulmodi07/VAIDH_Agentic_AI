@@ -67,6 +67,7 @@ class RuntimeConfig:
     enable_dev_inspector: bool = field(
         default_factory=lambda: _bool_env("VAIDH_ENABLE_DEV_INSPECTOR", False)
     )
+    temperature_override: float | None = None
 
     def get_api_key(self) -> str | None:
         """Return API key for the active provider without exposing it in repr/logs."""
@@ -96,14 +97,14 @@ class RuntimeConfig:
             return ModelTierConfig(
                 "T1_fast",
                 self.model_fast or self.model_deep or "unconfigured",
-                temperature=0.0,
+                temperature=0.0 if self.temperature_override is None else self.temperature_override,
                 max_output_tokens=1024,
                 context_token_cap=6000,
             )
         return ModelTierConfig(
             "T2_deep",
             self.model_deep or self.model_fast or "unconfigured",
-            temperature=0.1,
+            temperature=0.1 if self.temperature_override is None else self.temperature_override,
             max_output_tokens=2048,
             context_token_cap=12000,
         )

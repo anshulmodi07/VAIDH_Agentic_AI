@@ -47,6 +47,8 @@ def test_experiential_lesson_scrubbing_and_acl(tmp_path: Path):
     store = SQLiteStore(tmp_path / "les.db")
     try:
         gate = ExperientialLessonGate(store)
+        from vaidh_app.schemas import TraceEvent
+        ev_seq = store.append_trace(TraceEvent(ts="", event_type="recovery_verified", step_id="run-1", actor_id="nisha", status="ok"))
         admitted = gate.admit_lesson(
             trigger_pattern="conflicting court notice supersedes earlier hearing 2026-04-20",
             failure_mode="stale_approval",
@@ -56,6 +58,7 @@ def test_experiential_lesson_scrubbing_and_acl(tmp_path: Path):
             source_matter="A",
             source_visibilities=["matter_shared", "lawyer_private"],
             verified_outcome_ok=True,
+            evidence_trace_seq=ev_seq,
         )
         assert admitted["admitted"] is True
         assert admitted["inherited_visibility"] == "lawyer_private"

@@ -29,7 +29,7 @@ def current_git_sha(cwd: Path | None = None) -> str:
 def is_git_dirty(cwd: Path | None = None) -> bool:
     try:
         proc = subprocess.run(
-            ["git", "status", "--porcelain", "--untracked-files=no"],
+            ["git", "status", "--porcelain", "--", "vaidh_app", "scripts", "adapters"],
             cwd=str(cwd) if cwd else None,
             capture_output=True, text=True, timeout=5,
         )
@@ -38,22 +38,36 @@ def is_git_dirty(cwd: Path | None = None) -> bool:
         return False
 
 
+def file_sha256(path: Path | str) -> str:
+    p = Path(path)
+    if not p.exists():
+        return "missing"
+    h = hashlib.sha256()
+    with p.open("rb") as f:
+        for chunk in iter(lambda: f.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
 def build_run_fingerprint(
     *,
     input_payload: Any,
     config: dict[str, Any],
     prompt_text: str = "",
     code_sha: str | None = None,
+    runner_path: Path | str | None = None,
 ) -> dict[str, Any]:
-    """Build deterministic provenance fingerprint binding code SHA, dirty state, input, prompt & config."""
+    """Build deterministic provenance fingerprint binding code SHA, dirty state, runner hash, input, prompt & config."""
     sha = code_sha or current_git_sha()
     dirty = is_git_dirty()
+    runner_hash = file_sha256(runner_path) if runner_path else ""
     input_hash = _sha256_canonical(input_payload)
     prompt_hash = hashlib.sha256((prompt_text or "").encode("utf-8")).hexdigest()
     config_hash = _sha256_canonical(config)
     composite_hash = _sha256_canonical({
         "code_sha": sha,
         "dirty": dirty,
+        "runner_hash": runner_hash,
         "input_hash": input_hash,
         "prompt_hash": prompt_hash,
         "config_hash": config_hash,
@@ -61,6 +75,7 @@ def build_run_fingerprint(
     return {
         "code_sha": sha,
         "dirty": dirty,
+        "runner_hash": runner_hash,
         "input_hash": input_hash,
         "prompt_hash": prompt_hash,
         "config_hash": config_hash,
@@ -68,8 +83,14 @@ def build_run_fingerprint(
     }
 
 
-def should_skip_existing_output(out_path: Path, expected_composite_hash: str) -> bool:
-    """R10 invariant: NEVER skip/resume an existing result file unless its fingerprint matches!"""
+def should_skip_existing_output(
+    out_path: Path,
+    expected_composite_hash: str,
+    *,
+    min_rows: int = 1,
+    required_keys: tuple[str, ...] = (),
+) -> bool:
+    """R10 + Review 3 invariant: NEVER skip/resume unless fingerprint matches AND output is complete!"""
     if not out_path.exists():
         return False
     try:
@@ -77,7 +98,16 @@ def should_skip_existing_output(out_path: Path, expected_composite_hash: str) ->
     except Exception:
         return False
     prov = data.get("provenance") or {}
-    return bool(prov.get("composite_hash") and prov.get("composite_hash") == expected_composite_hash)
+    if not prov.get("composite_hash") or prov.get("composite_hash") != expected_composite_hash:
+        return False
+    for k in required_keys:
+        if not data.get(k):
+            return False
+    if "rows" in data:
+        rows = data.get("rows")
+        if not isinstance(rows, list) or len(rows) < min_rows:
+            return False
+    return True
 
 
 def to_portable_path(path: Path | str, root: Path) -> str:

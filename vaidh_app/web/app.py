@@ -1051,16 +1051,14 @@ def workspace_ask(req: AskReq) -> dict[str, Any]:
         contrib_vis: list[Visibility | str] = [turn_vis, *prior_vis_list]
         for sv in meta.get("source_versions_used", []):
             dv = doc_vis_map.get((sv.get("document_id", ""), sv.get("version", "")))
-            if dv:
-                contrib_vis.append(dv)
+            contrib_vis.append(dv if dv else "lawyer_private")
         for mk in meta.get("memory_keys_used", []):
             mv = mem_vis_map.get(mk)
-            if mv:
-                contrib_vis.append(mv)
+            contrib_vis.append(mv if mv else "lawyer_private")
         for lv in out.get("lesson_visibilities_used", []):
-            contrib_vis.append(lv)
+            contrib_vis.append(lv if lv else "lawyer_private")
         for ov in out.get("observed_visibilities_used", []):
-            contrib_vis.append(ov)
+            contrib_vis.append(ov if ov else "lawyer_private")
         answer_vis = strictest_visibility(contrib_vis)
         meta["visibility"] = answer_vis
         msg_id = _append_chat(

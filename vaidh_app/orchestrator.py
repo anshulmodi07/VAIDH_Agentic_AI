@@ -454,12 +454,13 @@ class Orchestrator:
         )
 
         observed_vis: set[str] = set()
+        # Review 3 Blocker 2: FAIL CLOSED to `lawyer_private` if any contributing historical/superseded/lesson item lacks visibility!
         for d_meta in ctx.get("superseded_documents", []):
-            if d_meta.get("visibility"):
-                observed_vis.add(str(d_meta["visibility"]))
+            observed_vis.add(str(d_meta["visibility"]) if d_meta.get("visibility") else "lawyer_private")
         for hm_meta in ctx.get("historical_stale_memories", []):
-            if hm_meta.get("visibility"):
-                observed_vis.add(str(hm_meta["visibility"]))
+            observed_vis.add(str(hm_meta["visibility"]) if hm_meta.get("visibility") else "lawyer_private")
+        for les_meta in ctx.get("lessons", []):
+            observed_vis.add(str(les_meta["visibility"]) if les_meta.get("visibility") else "lawyer_private")
         # Also include active doc/mem visibilities directly from store so S1 covers everything read into ctx!
         for d_obj in self.store.list_documents(actor, include_superseded=False):
             observed_vis.add(d_obj.visibility)
@@ -590,15 +591,18 @@ class Orchestrator:
                     wave_num = 0
                     while pending and wave_num < max_waves:
                         wave_num += 1
-                        # First skip any nodes whose dependency already failed!
-                        blocked_now = [
-                            nid for nid, n in pending.items()
-                            if any(str(dep) in failed_nodes for dep in (n.get("depends_on") or []))
-                        ]
-                        for nid in blocked_now:
-                            node = pending.pop(nid)
-                            failed_nodes.add(nid)
-                            self._trace(actor, "dag_node_executed", f"dag:{nid}", "skipped_failed_dependency", {"capability": node["capability"], "wave": wave_num}, {"deps": list(node.get("depends_on") or [])})
+                        # Transitively skip ALL descendants of failed/skipped nodes before cycle check!
+                        while True:
+                            blocked_now = [
+                                nid for nid, n in pending.items()
+                                if any(str(dep) in failed_nodes for dep in (n.get("depends_on") or []))
+                            ]
+                            if not blocked_now:
+                                break
+                            for nid in blocked_now:
+                                node = pending.pop(nid)
+                                failed_nodes.add(nid)
+                                self._trace(actor, "dag_node_executed", f"dag:{nid}", "skipped_failed_dependency", {"capability": node["capability"], "wave": wave_num}, {"deps": list(node.get("depends_on") or [])})
                         if not pending:
                             break
                         ready = [
@@ -708,11 +712,17 @@ class Orchestrator:
                             with ThreadPoolExecutor(max_workers=min(4, len(reserved_units))) as ex:
                                 futs_u = {uid: ex.submit(self._call_unit_pure, uid, top_id, ["plan", "retrieve_bm25"]) for uid in reserved_units}
                                 for uid, fut in futs_u.items():
-                                    res_u, ev_u = fut.result()
-                                    if res_u is not None:
-                                        unit_outputs[uid] = res_u
-                                    else:
-                                        unit_outputs[uid] = None
+                                    try:
+                                        res_u, ev_u = fut.result()
+                                    except Exception as exc:
+                                        res_u = None
+                                        ev_u = {
+                                            "event_type": "unit_call", "step_id": f"unit:{uid}:{top_id}", "status": "failed",
+                                            "inputs": {"unit_id": uid, "document_id": top_id},
+                                            "outputs": {"error": f"{type(exc).__name__}: {exc}"},
+                                            "deps": ["plan", "retrieve_bm25"], "start_ts": _utc_iso(), "end_ts": _utc_iso(),
+                                        }
+                                    unit_outputs[uid] = res_u
                                     self.store.append_trace(TraceEvent(
                                         ts=ev_u["end_ts"], event_type=ev_u["event_type"], step_id=ev_u["step_id"],
                                         actor_id=actor.actor_id, worker_pid=os.getpid(), status=ev_u["status"],
