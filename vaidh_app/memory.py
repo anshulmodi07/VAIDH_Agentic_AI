@@ -82,8 +82,9 @@ class ExperientialLessonGate:
             return {"admitted": False, "reason": "unverified_or_failed_outcome"}
         if len(trigger_pattern.strip()) < 8 or len(rule.strip()) < 15:
             return {"admitted": False, "reason": "too_short_or_unspecific"}
-        # Review 4 fix: Bind verification to a SPECIFIC recovery/reconciliation trace matching `source_run_id`
-        # AND confirming outcome semantics (NEVER accept an unrelated successful `list_documents` read!).
+        # Review 4 & 5 fix: Exact structured run identity (NO substring match!), explicit contradiction
+        # rejection, conjunctive proof for timeout/duplicate/reconcile modes, and allow only genuine
+        # fallback recovery events (never ordinary `sandbox_tool` reads!).
         import json as _json
         allowed_recovery_events = {
             "timeout_reconcile_verified",
@@ -91,6 +92,7 @@ class ExperientialLessonGate:
             "dag_replanned",
             "approved_action_reconcile",
             "approved_action_attempt",
+            "sandbox_tool_fallback_recovered",
         }
         needs_receipt_proof = any(tok in (failure_mode or "").lower() for tok in ("timeout", "duplicate", "reconcile"))
 
@@ -99,20 +101,36 @@ class ExperientialLessonGate:
                 return False
             if ev_type not in allowed_recovery_events:
                 return False
-            if step_id != source_run_id and source_run_id not in (out_json or ""):
+            try:
+                out_obj = _json.loads(out_json or "{}")
+                if not isinstance(out_obj, dict):
+                    return False
+            except Exception:
+                return False
+            # Exact structured identity match ONLY — NEVER substring matching!
+            exact_id_match = (
+                step_id == source_run_id
+                or out_obj.get("source_run_id") == source_run_id
+                or out_obj.get("run_id") == source_run_id
+            )
+            if not exact_id_match:
+                return False
+            # Unconditional contradiction rejection!
+            if out_obj.get("receipt_verified") is False:
+                return False
+            if "duplicate_effects" in out_obj and out_obj.get("duplicate_effects") != 0:
                 return False
             if needs_receipt_proof:
-                try:
-                    out_obj = _json.loads(out_json or "{}")
-                except Exception:
-                    return False
-                has_proof = (
+                has_receipt = (
                     out_obj.get("receipt_verified") is True
-                    or out_obj.get("status") in {"committed", "reconciled_duplicate"}
                     or bool(out_obj.get("receipt"))
-                    or (out_obj.get("duplicate_effects") == 0 and "duplicate_effects" in out_obj)
+                    or out_obj.get("status") in {"committed", "reconciled_duplicate"}
                 )
-                if not has_proof:
+                no_dupes = (
+                    ("duplicate_effects" in out_obj and out_obj.get("duplicate_effects") == 0)
+                    or out_obj.get("status") in {"committed", "reconciled_duplicate"}
+                )
+                if not (has_receipt and no_dupes):
                     return False
             return True
 

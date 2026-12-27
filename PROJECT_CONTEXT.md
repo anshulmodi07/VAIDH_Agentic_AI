@@ -1,8 +1,8 @@
 # PROJECT_CONTEXT.md — Living Project State
 
 **Project:** IIT Kanpur Exploration Lab — VAIDH Agentic AI Developer Assignment
-**Status:** **Review 4 Correction Pass COMPLETE (`docs/REVIEW_HANDOFF.md`) — ALL 5 remaining findings fixed, behavioral 10-section Phase 4 rehearsal (`7/7` assertions, `16` distinct system-prompt hashes) passed, `t5_eval` explicitly gated on human CSV labels (`awaiting_human_labels`).** Historical baseline `v1.0-final-freeze` (`b9940a6`, `36/36` `COMMON_36` runs, strict `common/check.py` `t1=3/12`) preserved **completely untouched**.
-**Last Updated:** 2026-12-27 13:05 IST
+**Status:** **Review 5 Correction Pass COMPLETE (`docs/REVIEW_HANDOFF.md` @ `4e638c2`) — ALL 5 remaining items fixed (prohibitions pre-gate, exact recovery-identity lesson gate + `sandbox_tool_fallback_recovered` + DB-derived proof, exact-version + numeric grounded `_score_case_quality`, strict Zone B 1:1 `t5_eval` join, exact unique `expected_arm_ids` resume keys).** Historical baseline `v1.0-final-freeze` (`b9940a6`, `36/36` `COMMON_36` runs, strict `common/check.py` `t1=3/12`) preserved **completely untouched**.
+**Last Updated:** 2026-12-27 14:09 IST
 
 - **Review 4 Fixes (`docs/REVIEW_HANDOFF.md` → `docs/DEVELOPER_HANDOFF.md`):**
   - **Before-fix (`edd8b95`):** `tests/test_codex_review4_probes.py` → **`4 failed in 1.83s`**.

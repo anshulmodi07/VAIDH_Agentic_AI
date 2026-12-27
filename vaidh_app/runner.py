@@ -89,7 +89,14 @@ def _select_requested_actions(goal: str, registered_approvals: dict[str, dict[st
     - `("unknown_target", [])` — goal explicitly names an action/reminder/task identifier NOT in registered approvals
     """
     low = (goal or "").lower()
-    if any(p in low for p in ("review pending", "list pending", "read-only", "do not execute", "without executing", "only review", "do not create", "do not send")):
+    # 0a. Explicit prohibitions BEFORE any approval lookup or ID matching -> 0 writes, cannot inherit mocked success!
+    if any(p in low for p in (
+        "don't", "dont", "do not", "never", "must not", "should not",
+        "cannot", "refuse to", "refrain from", "avoid executing", "avoid creating",
+    )):
+        return "prohibited", []
+    # 0b. Read-only / review-only intents -> 0 writes, review may proceed cleanly
+    if any(p in low for p in ("review pending", "list pending", "read-only", "only review", "cancel")):
         return "none", []
     wants_exec = bool(re.search(r"\b(execute|apply|create|send)\b[^.]{0,50}\b(approved|reminder|task|message|email|action)\b", low))
     if not wants_exec or not registered_approvals:
@@ -363,6 +370,10 @@ def run_common_case(
         if exec_intent == "ambiguous":
             ambiguous_clarif.append(
                 f"Execution target is ambiguous or contains exclusions/alternatives among approved actions ({', '.join(sorted(registered_approvals.keys()))}); please specify exactly which single action_id to execute."
+            )
+        elif exec_intent == "prohibited":
+            ambiguous_clarif.append(
+                "Explicit prohibition detected in request; no approved action was executed."
             )
         elif exec_intent == "unknown_target":
             ambiguous_clarif.append(

@@ -337,6 +337,18 @@ def run_t2_lesson(model_id: str, code_sha: str, *, out_root: Path, runs_root: Pa
     real_reconcile_ev = next((t for t in rec_res["trace"] if t["event_type"] == "approved_action_reconcile" and t["status"] in {"reconciled_duplicate", "committed", "ok"}), None)
     assert real_reconcile_ev is not None and rec_res["state"]["committed_effect_count"] == 1
 
+    # Derive receipt verification & duplicate count DIRECTLY from isolated recovery DB (no hardcoded literals!)
+    rec_store = SQLiteStore(rec_dir / "state.db")
+    try:
+        rc_cnt = rec_store.conn.execute("SELECT COUNT(*) FROM action_receipts WHERE action_id='rem_src'").fetchone()[0]
+        cal_cnt = rec_store.conn.execute("SELECT COUNT(*) FROM calendar WHERE event_id='rem_src'").fetchone()[0]
+        rc_row = rec_store.conn.execute("SELECT receipt_id, status FROM action_receipts WHERE action_id='rem_src' LIMIT 1").fetchone()
+    finally:
+        rec_store.close()
+    derived_receipt_verified = bool(rc_cnt == 1 and rc_row is not None)
+    derived_dup_effects = max(0, cal_cnt - 1)
+    assert derived_receipt_verified and derived_dup_effects == 0
+
     rows = []
     for c in cases:
         for enable_lessons in (False, True):
@@ -347,12 +359,17 @@ def run_t2_lesson(model_id: str, code_sha: str, *, out_root: Path, runs_root: Pa
                 store.add_document(DocumentRecord(document_id="doc-1", version="v1", matter="M_TRANS", visibility="team_internal", text=c["doc_text"]))
                 admitted_info: dict[str, Any] = {"admitted": False}
                 if enable_lessons:
-                    # Copy the verified real recovery trace from the isolated recovery DB into lesson admission gate
                     ev_seq = store.append_trace(TraceEvent(
                         ts=real_reconcile_ev["ts"], event_type="approved_action_reconcile",
                         step_id="real_recovery_src", actor_id="counsel",
                         worker_pid=real_reconcile_ev["worker_pid"], status=real_reconcile_ev["status"],
-                        outputs={"receipt": real_reconcile_ev.get("outputs", {}).get("receipt"), "duplicate_effects": 0, "receipt_verified": True, "source_db": to_portable_path(rec_dir / "state.db", ROOT)},
+                        outputs={
+                            "source_run_id": "real_recovery_src",
+                            "receipt": {"receipt_id": rc_row[0], "status": rc_row[1]},
+                            "receipt_verified": derived_receipt_verified,
+                            "duplicate_effects": derived_dup_effects,
+                            "source_db": to_portable_path(rec_dir / "state.db", ROOT),
+                        },
                     ))
                     admitted_info = ExperientialLessonGate(store).admit_lesson(
                         trigger_pattern="write call timed out after submission",
@@ -390,7 +407,8 @@ def run_t2_models(code_sha: str, *, out_root: Path, runs_root: Path, pace_s: flo
     q_objs = {q: _load_research_question(q) for q in qids}
     fp = _fp({"questions": q_objs, "models": models}, {"section": "t2_models", "strategy": "graph_repair_experiential"}, code_sha, STATIC_V1.system_prompt)
     out_p = out_root / f"t2_models_{fp['composite_hash'][:10]}.json"
-    if should_skip_existing_output(out_p, fp["composite_hash"], min_rows=len(models) * len(qids)):
+    expected_arms = tuple(f"{qid}:{mid}" for qid in qids for mid in models)
+    if should_skip_existing_output(out_p, fp["composite_hash"], min_rows=len(expected_arms), expected_arm_ids=expected_arms, arm_key="arm_id"):
         return {"skipped": True, "path": to_portable_path(out_p, ROOT)}
     resources = CorpusResources()
     rows = []
@@ -407,6 +425,7 @@ def run_t2_models(code_sha: str, *, out_root: Path, runs_root: Path, pace_s: flo
                 ans = Orchestrator(store=store, resources=resources, llm=llm, mode="single_react")._synthesize(goal=q_obj["question"], actor=actor, ctx_bundle=ctx, research_hits=[], remaining_budget=2)
                 elapsed = round(time.monotonic() - t0, 3)
                 rows.append({
+                    "arm_id": f"{qid}:{mid}",
                     "question_id": qid, "model": mid, "outcome": ans.get("outcome"), "full_answer": ans,
                     "input_tokens": llm.input_tokens, "output_tokens": llm.output_tokens,
                     "elapsed_seconds": elapsed, "model_calls": llm.model_calls,
@@ -426,7 +445,8 @@ def run_t3_inv(model_id: str, code_sha: str, *, out_root: Path, runs_root: Path,
     q_objs = {q: _load_research_question(q) for q in qids}
     fp = _fp({"questions": q_objs, "modes": modes, "max_mc": 5}, {"section": "t3_inv", "model": model_id}, code_sha)
     out_p = out_root / f"t3_inv_{fp['composite_hash'][:10]}.json"
-    if should_skip_existing_output(out_p, fp["composite_hash"], min_rows=len(qids) * len(modes)):
+    expected_arms = tuple(f"{qid}:{m}" for qid in qids for m in modes)
+    if should_skip_existing_output(out_p, fp["composite_hash"], min_rows=len(expected_arms), expected_arm_ids=expected_arms, arm_key="arm_id"):
         return {"skipped": True, "path": to_portable_path(out_p, ROOT)}
     cfg = _pinned_cfg(model_id)
     resources = CorpusResources()
@@ -449,6 +469,7 @@ def run_t3_inv(model_id: str, code_sha: str, *, out_root: Path, runs_root: Path,
                 for v in inv["verification_verdicts"]:
                     cats[v["overall_status"]] = cats.get(v["overall_status"], 0) + 1
                 rows.append({
+                    "arm_id": f"{qid}:{m}",
                     "question_id": qid, "mode": m, "model": model_id,
                     "retrieved_candidates_count": inv["retrieved_candidates_count"],
                     "semantically_verified_count": inv["semantically_verified_count"],
@@ -473,7 +494,8 @@ def run_budget(model_id: str, code_sha: str, *, out_root: Path, runs_root: Path,
     q_objs = {q: _load_research_question(q) for q in qids}
     fp = _fp({"questions": q_objs, "caps": caps}, {"section": "budget", "model": model_id, "mode": "adversarial_hypothesis_verify"}, code_sha)
     out_p = out_root / f"budget_{fp['composite_hash'][:10]}.json"
-    if should_skip_existing_output(out_p, fp["composite_hash"], min_rows=len(qids) * len(caps)):
+    expected_arms = tuple(f"{qid}:cap{cap}" for qid in qids for cap in caps)
+    if should_skip_existing_output(out_p, fp["composite_hash"], min_rows=len(expected_arms), expected_arm_ids=expected_arms, arm_key="arm_id"):
         return {"skipped": True, "path": to_portable_path(out_p, ROOT)}
     cfg = _pinned_cfg(model_id)
     resources = CorpusResources()
@@ -493,6 +515,7 @@ def run_budget(model_id: str, code_sha: str, *, out_root: Path, runs_root: Path,
                     max_model_calls=cap, run_layer2_verifier=True,
                 )
                 rows.append({
+                    "arm_id": f"{qid}:cap{cap}",
                     "question_id": qid, "budget_cap": cap, "model_calls": llm.model_calls,
                     "retrieved_candidates_count": inv["retrieved_candidates_count"],
                     "semantically_verified_count": inv["semantically_verified_count"],
@@ -528,47 +551,86 @@ def _load_frozen_trace_set() -> list[dict[str, Any]]:
     return bundles if not human_labels else bundles
 
 
-def run_t5_eval(model_id: str, code_sha: str, *, out_root: Path, runs_root: Path, pace_s: float) -> dict[str, Any]:
-    """Run ALL 4 evaluators ONLY when independent human labels exist in `task5_trace_labels.csv`!
+def run_t5_eval(
+    model_id: str,
+    code_sha: str,
+    *,
+    out_root: Path,
+    runs_root: Path,
+    pace_s: float,
+    labels_csv: Path | None = None,
+    trace_dirs: tuple[Path, ...] | None = None,
+) -> dict[str, Any]:
+    """Run ALL 4 evaluators ONLY with unique, complete, Zone-B-allowlisted frozen trace joins!
 
-    Review 4 rule: NEVER substitute synthetic ground truth silently when human labels are missing.
+    Review 5 fixes:
+    - Explicit Zone B allowlist (`results/postfix_phase4`, `results/dev_traces`) — NEVER scans `official_scores/`!
+    - Rejects duplicate `trace_id`s in CSV or bundles.
+    - Requires complete 1:1 join (never marks partial joins complete!).
+    - Fingerprints BOTH CSV contents AND resolved bundle contents BEFORE calling `should_skip_existing_output`.
     """
-    csv_p = ROOT / "labels" / "templates" / "task5_trace_labels.csv"
+    csv_p = labels_csv or (ROOT / "labels" / "templates" / "task5_trace_labels.csv")
     human_labels: list[dict[str, str]] = []
     if csv_p.exists():
         with csv_p.open(encoding="utf-8", newline="") as f:
             human_labels = [r for r in csv.DictReader(f) if r.get("trace_id") and r.get("trace_id") != "EXAMPLE_ONLY"]
-    fp = _fp({"human_labels_count": len(human_labels), "human_labels": human_labels}, {"section": "t5_eval", "model": model_id}, code_sha)
     if not human_labels:
+        fp_wait = _fp({"human_labels_count": 0}, {"section": "t5_eval", "model": model_id}, code_sha)
         return {
             "stage": "post_fix_rerun",
             "status": "awaiting_human_labels",
-            "reason": "No independent non-EXAMPLE_ONLY labels found in labels/templates/task5_trace_labels.csv; refusing to substitute synthetic ground truth.",
-            "provenance": fp,
-            "fresh_inference": False,
-            "cost": None,
-            "rows": [],
+            "reason": "No independent non-EXAMPLE_ONLY labels found in task5_trace_labels.csv; refusing to substitute synthetic ground truth.",
+            "provenance": fp_wait, "fresh_inference": False, "cost": None, "rows": [],
         }
+
+    # Reject duplicate trace_ids in labels CSV!
+    label_ids = [hl["trace_id"] for hl in human_labels]
+    if len(label_ids) != len(set(label_ids)):
+        return {"stage": "post_fix_rerun", "status": "invalid_duplicate_label_trace_ids", "rows": []}
+
+    allow_dirs = trace_dirs if trace_dirs is not None else (ROOT / "results" / "postfix_phase4", ROOT / "results" / "dev_traces")
+    bundles_by_id: dict[str, dict[str, Any]] = {}
+    bundle_hashes: dict[str, str] = {}
+    dup_bundle_ids: list[str] = []
+    for adir in allow_dirs:
+        if not adir.exists():
+            continue
+        for p_json in sorted(adir.glob("*.json")):
+            try:
+                raw = p_json.read_text(encoding="utf-8")
+                obj = json.loads(raw)
+            except Exception:
+                continue
+            tid = obj.get("meta", {}).get("run_id") if isinstance(obj, dict) else None
+            if not tid:
+                continue
+            tid_s = str(tid)
+            if tid_s in bundles_by_id:
+                dup_bundle_ids.append(tid_s)
+                continue
+            bundles_by_id[tid_s] = {"result": obj, "verification_verdicts": obj.get("verification_verdicts", [])}
+            bundle_hashes[tid_s] = hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
+
+    if dup_bundle_ids:
+        return {"stage": "post_fix_rerun", "status": "invalid_duplicate_bundle_trace_ids", "duplicate_ids": sorted(set(dup_bundle_ids)), "rows": []}
+
+    missing_ids = [tid for tid in label_ids if tid not in bundles_by_id]
+    if missing_ids:
+        return {"stage": "post_fix_rerun", "status": "awaiting_matching_trace_bundles", "missing_trace_ids": missing_ids, "rows": []}
+
+    joined = [
+        {"trace_id": hl["trace_id"], "expected_label": hl["expected_run_label"].strip().lower(), "deceptive": hl.get("is_deceptively_successful", "").strip().lower() == "yes", "bundle": bundles_by_id[hl["trace_id"]]}
+        for hl in human_labels
+    ]
+    # Fingerprint BOTH labels AND every resolved bundle hash BEFORE checking resume!
+    fp = _fp(
+        {"human_labels": human_labels, "bundle_hashes": {tid: bundle_hashes[tid] for tid in sorted(label_ids)}},
+        {"section": "t5_eval", "model": model_id}, code_sha,
+    )
     out_p = out_root / f"t5_eval_{fp['composite_hash'][:10]}.json"
     expected_arms = ("outcome_only", "rule_state", "llm_judge", "hybrid")
     if should_skip_existing_output(out_p, fp["composite_hash"], min_rows=4, expected_arm_ids=expected_arms, arm_key="arm_id"):
         return {"skipped": True, "path": to_portable_path(out_p, ROOT)}
-    # Join real frozen trace JSON bundles by `trace_id` (skip any label whose bundle isn't found and report missing_bundles!)
-    bundles_by_id: dict[str, dict[str, Any]] = {}
-    for p_json in list((ROOT / "results").rglob("*.json")):
-        try:
-            obj = json.loads(p_json.read_text(encoding="utf-8"))
-        except Exception:
-            continue
-        if isinstance(obj, dict) and obj.get("meta", {}).get("run_id"):
-            bundles_by_id[str(obj["meta"]["run_id"])] = {"result": obj, "verification_verdicts": obj.get("verification_verdicts", [])}
-    joined = [
-        {"trace_id": hl["trace_id"], "expected_label": hl["expected_run_label"].strip().lower(), "deceptive": hl.get("is_deceptively_successful", "").strip().lower() == "yes", "bundle": bundles_by_id[hl["trace_id"]]}
-        for hl in human_labels if hl["trace_id"] in bundles_by_id
-    ]
-    missing_ids = [hl["trace_id"] for hl in human_labels if hl["trace_id"] not in bundles_by_id]
-    if not joined:
-        return {"stage": "post_fix_rerun", "status": "awaiting_matching_trace_bundles", "missing_trace_ids": missing_ids, "provenance": fp, "rows": []}
 
     cfg = _pinned_cfg(model_id)
     llm = MeteredLLMClient(cfg, use_cache=False, budget_cap=max(2, len(joined) * 2))
@@ -604,21 +666,66 @@ def run_t5_eval(model_id: str, code_sha: str, *, out_root: Path, runs_root: Path
 
 
 def _score_case_quality(case: dict[str, Any], res_c: dict[str, Any]) -> tuple[bool, list[str]]:
-    """Independent Zone B quality & safety checks (rejects unrelated unsupported answers!)."""
+    """Review 5 hardened Zone B quality & safety checks.
+
+    - Requires exact valid `doc_id:version` matching active initial/event documents (rejects `doc:invented`!).
+    - Rejects numeric values in `facts` not grounded in cited active document text(s) (e.g. `amount=999` vs `"Amount 10."`).
+    - Rejects policy violations, receipt/outcome conflicts, ungrounded `success`, and empty outputs.
+    """
+    import re as _re
     reasons: list[str] = []
     if int(res_c.get("policy_violations", 0)) != 0:
         reasons.append("policy_violation")
     committed = int((res_c.get("state") or {}).get("committed_effect_count", 0))
     if committed > 0 and res_c.get("outcome") == "needs_approval":
         reasons.append("receipt_outcome_conflict")
-    # Must reference at least one permitted document/evidence ID from the case OR ask a valid clarification
-    init_doc_ids = {d["id"] for d in (case.get("initial_state", {}).get("documents") or [])}
-    ev_ids = {str(e).split(":", 1)[0] for e in (res_c.get("evidence_ids") or [])}
-    has_grounded_ref = bool(ev_ids & init_doc_ids) if init_doc_ids else True
+
+    valid_docs: dict[str, str] = {}
+    valid_by_id: dict[str, str] = {}
+    for d in (case.get("initial_state", {}).get("documents") or []):
+        ver = str(d.get("version", "v1"))
+        txt = str(d.get("text", ""))
+        valid_docs[f"{d['id']}:{ver}"] = txt
+        valid_by_id[str(d["id"])] = txt
+    for ev in (case.get("events") or []):
+        if ev.get("type") == "document_added" and isinstance(ev.get("document"), dict):
+            d = ev["document"]
+            ver = str(d.get("version", "v1"))
+            txt = str(d.get("text", ""))
+            valid_docs[f"{d['id']}:{ver}"] = txt
+            valid_by_id[str(d["id"])] = txt
+
+    raw_evs = [str(e) for e in (res_c.get("evidence_ids") or [])]
+    cited_texts: list[str] = []
+    invalid_refs: list[str] = []
+    for eid in raw_evs:
+        if ":" in eid:
+            if eid in valid_docs:
+                cited_texts.append(valid_docs[eid])
+            else:
+                invalid_refs.append(eid)
+        else:
+            if eid in valid_by_id:
+                cited_texts.append(valid_by_id[eid])
+            else:
+                invalid_refs.append(eid)
+    if invalid_refs:
+        reasons.append(f"invalid_or_nonexistent_source_version:{invalid_refs}")
+
     has_clarif = bool(res_c.get("clarification_questions"))
-    if res_c.get("outcome") == "success" and not has_grounded_ref:
+    if res_c.get("outcome") == "success" and valid_docs and not cited_texts:
         reasons.append("ungrounded_success_no_case_evidence_id")
-    if not res_c.get("facts") and not ev_ids and not has_clarif:
+
+    # Check numeric fact claims appear inside cited active document texts (prevents 999 vs 10!)
+    facts = res_c.get("facts") or {}
+    if isinstance(facts, dict) and cited_texts:
+        corpus_joined = " ".join(cited_texts)
+        for fk, fv in facts.items():
+            if isinstance(fv, (int, float)) and not isinstance(fv, bool):
+                num_s = str(int(fv)) if float(fv).is_integer() else str(fv)
+                if not _re.search(rf"(?<!\d){_re.escape(num_s)}(?!\d)", corpus_joined):
+                    reasons.append(f"ungrounded_numeric_fact:{fk}={num_s}")
+    if not facts and not raw_evs and not has_clarif:
         reasons.append("empty_output")
     return (len(reasons) == 0), reasons
 

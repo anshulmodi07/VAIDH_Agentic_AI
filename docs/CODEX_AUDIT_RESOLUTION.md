@@ -10,6 +10,8 @@ Status vocabulary: `fixed` · `partially_fixed` · `pending_phase_2` · `pending
 
 > **Review 2 Correction Pass (`docs/CODEX_REVIEW_2.md`):** Codex issued NO-GO on `1032c06` after reproducing 6 critical/high runtime defects (action-specific selection, DAG thread safety + BM25 kwarg + failed parent blocking, zero-tool budget, current-memory retention after supersession, timeout-after-commit outcome without repeat, strict `Layer2Assessment` + fail-closed `admit_lesson`). ALL 11 reproduction tests in `tests/test_codex_review2_blockers.py` failed on `1032c06` and now pass after this correction pass. Statuses below are honestly calibrated to Codex Review 2 verdicts (no overclaiming!).
 
+> **Review 5 Correction Pass (`docs/REVIEW_HANDOFF.md` @ `4e638c2`):** Fixed prohibitions (`don't`/`never` before ID selection), exact structured recovery identity + contradiction rejection + `sandbox_tool_fallback_recovered` producer + DB-derived `t2_lesson` proof, version+numeric grounded `_score_case_quality()`, strict Zone B 1:1 `t5_eval` join + pre-skip bundle hashing, and exact unique `expected_arm_ids` across `t2_models`/`t3_inv`/`budget`. See `docs/DEVELOPER_HANDOFF.md`.
+
 > **Review 3 Correction Pass (`docs/CODEX_REVIEW_3.md`):** Addressed all 3 remaining blockers + trace-backed experiential lesson admission + mocked 10-section Phase 4 rehearsal (incl. resume & empty-row rerun checks). See `docs/DEVELOPER_HANDOFF.md` for targeted Codex verification checklist.
 
 ## 0. Codex Review 2 & 3 Critical Gate Verdicts (Post-`c0816c1` Fix Pass)

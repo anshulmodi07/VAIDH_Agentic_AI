@@ -2,10 +2,27 @@
 
 Persistent handoff record between **Antigravity** (sole implementation agent on `main`) and **Codex** (independent reviewer).
 
-- **Prior Checkpoints:** `b9940a6` (`v1.0-final-freeze`, **untouched**) · `5076eeb` (original `COMMON_36` results, **untouched**) · `295bc7b` (Phase 1) · `6624811` (Phase 2) · `1032c06` (Phase 3) · `c0816c1` (Review 2 fixes) · `edd8b95` (Review 3 fixes)
-- **Current Checkpoint for Review:** See `git rev-parse HEAD` immediately after this handoff commit (Review 4 fixes addressing `docs/REVIEW_HANDOFF.md`).
+- **Prior Checkpoints:** `b9940a6` (`v1.0-final-freeze`, **untouched**) · `5076eeb` (original `COMMON_36` results, **untouched**) · `295bc7b` · `6624811` · `1032c06` · `c0816c1` · `edd8b95` · `4e638c2`
+- **Current Checkpoint for Review:** See `git rev-parse HEAD` immediately after this handoff commit (Review 5 fixes addressing ALL 5 remaining items from `docs/REVIEW_HANDOFF.md` @ `4e638c2`).
 - **Live LLM Calls Spent in This Pass:** **`0`**
 - **Dataset / Protected Scoring Material Read or Modified:** **None**
+
+---
+
+## 0A. Review 5 Targeted Fixes (`docs/REVIEW_HANDOFF.md` @ `4e638c2`)
+
+| # | Finding | Status | Exact Fix & File | Before (`4e638c2`) | After (`HEAD`) |
+| --- | --- | --- | --- | --- | --- |
+| **1** | Prohibitions `"Don't create..."` / `"Never create..."` still wrote `alpha` (`t1_orch` blocker) | `fixed` | Separated explicit prohibition pre-gate (`prohibited`: `don't`, `dont`, `do not`, `never`, `must not`, `should not`, `cannot`, `refuse to`, `refrain from`, `avoid executing`, `avoid creating`) BEFORE approval lookup or ID selection in `vaidh_app/runner.py` (0 writes, abstains with explicit note, cannot inherit mocked `success`!) | Committed `{alpha}` + `success` | `0` writes, `outcome == "abstained"`; `"alpha only"` → `{alpha}`, `"both alpha and beta"` → `{alpha, beta}` |
+| **2** | Substring run_id `run_ZZ` matched `run_Z`; contradictory `receipt_verified=False` accepted; `sandbox_tool` fallback excluded; `t2_lesson` wrote literal proof | `fixed` | `vaidh_app/memory.py` (`admit_lesson`): exact structured identity (`step_id` / `outputs.source_run_id` / `outputs.run_id`), unconditional contradiction rejection (`receipt_verified is False`, `duplicate_effects != 0`), conjunctive proof, allows `sandbox_tool_fallback_recovered`; `vaidh_app/orchestrator.py` emits `sandbox_tool_fallback_recovered` ONLY on confirmed recovery; `scripts/run_phase4_matrix.py` (`run_t2_lesson`) derives `receipt_verified` & `duplicate_effects` directly from isolated recovery DB | Substring & contradiction accepted | Both rejected; real DB-derived recovery control passes |
+| **3** | `_score_case_quality` accepted `doc:invented` and `amount=999` vs `"Amount 10."` | `fixed` | Hardened `_score_case_quality()` in `scripts/run_phase4_matrix.py`: validates exact active `doc_id:version` against initial + event docs AND checks numeric fact claims appear in cited active document text(s) | `(True, [])` on `doc:invented` & `999` | Both rejected with explicit reasons |
+| **4** | `t5_eval` recursive scan, duplicate overwrite, partial join & pre-resolution fingerprint | `fixed` (`awaiting_human_labels` until CSV filled) | Explicit Zone B allowlist (`results/postfix_phase4`, `results/dev_traces`), rejects duplicate `trace_id`s in CSV or bundles, requires complete 1:1 join, fingerprints CSV + every resolved bundle hash BEFORE `should_skip_existing_output()` | Partial join & dup overwrite possible | All 3 failure cases caught & tested in `test_t5_eval_strict_unique_complete_zone_b_join` |
+| **5** | `t2_models`, `t3_inv`, `budget` skipped on row count without exact unique arm keys | `fixed` | Added `arm_id` to every row & passed exact `expected_arm_ids` + `arm_key="arm_id"` to `should_skip_existing_output()` | Duplicate dummy rows skipped | Duplicate arm rows rejected |
+
+### Readiness Decision After Review 5
+- **Already cleared at `4e638c2`:** `t4_wf` (`0` LLM), `t2_mem`, `ablation`, `t2_models` (fresh only), `t3_inv` (fresh only), `budget` (fresh only).
+- **Ready for targeted Codex sign-off at `HEAD`:** `t1_orch`, `t2_lesson`, `t5_opt`, plus exact-key resume across `t2_models`/`t3_inv`/`budget`.
+- **External human dependency (NOT fabricated):** `t5_eval` (`awaiting_human_labels` until user fills `labels/templates/task5_trace_labels.csv` matching real frozen Zone B trace IDs), plus `final_heldout/final_heldout_01.json` & `02.json`.
 
 ---
 

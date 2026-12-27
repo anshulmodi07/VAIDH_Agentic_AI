@@ -335,14 +335,16 @@ class Orchestrator:
             fb_spec = self.resources.registry.get(chosen)
             compatible_fb = bool(req_spec and fb_spec and req_spec.kind == fb_spec.kind and req_spec.read_only == fb_spec.read_only)
             recovered = bool(chosen != tool_name and skipped and tool_ok and compatible_fb)
-            self._trace(actor, "sandbox_tool", tool_name, "ok" if tool_ok else "failed", {"args": args, "chosen": chosen}, {"recovered_via_fallback": recovered, "compatible_fallback": compatible_fb, "skipped": skipped}, start_ts=t0)
+            ev_name = "sandbox_tool_fallback_recovered" if recovered else "sandbox_tool"
+            src_rid = str(self.store.get_meta("case_id", "runtime"))
+            self._trace(actor, ev_name, tool_name, "ok" if tool_ok else "failed", {"args": args, "chosen": chosen}, {"source_run_id": src_rid, "recovered_via_fallback": recovered, "compatible_fallback": compatible_fb, "skipped": skipped}, start_ts=t0)
             if recovered:
                 ExperientialLessonGate(self.store).admit_lesson(
                     trigger_pattern=f"capability {tool_name} unavailable during request",
                     failure_mode="tool_fault",
                     rule=f"When {tool_name} is unavailable or circuit-open, fall back to healthy capability {chosen} while preserving ACL checks.",
                     counter_conditions="Do not bypass ACL or substitute lexical search when semantic comparison is explicitly mandated.",
-                    source_run_id=str(self.store.get_meta("case_id", "runtime")),
+                    source_run_id=src_rid,
                     source_matter=actor.matter,
                     source_visibilities=["team_internal"],
                     verified_by="registry_recovery",
