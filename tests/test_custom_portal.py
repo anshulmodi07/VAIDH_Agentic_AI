@@ -66,7 +66,10 @@ def test_custom_matter_participants_isolation_and_no_story_leakage(tmp_path: Pat
         "actor_id": "rogue", "name": "Rogue", "role": "Rogue",
     }).status_code == 403
 
-    # Lab runs browser excludes user custom ws_* & blocks mutation (403)!
+    # Lab runs browser requires dev inspector (404 by default) & blocks mutation (403)!
+    monkeypatch.delenv("VAIDH_ENABLE_DEV_INSPECTOR", raising=False)
+    assert c.get("/api/lab/runs").status_code == 404
+    monkeypatch.setenv("VAIDH_ENABLE_DEV_INSPECTOR", "true")
     lab_runs = c.get("/api/lab/runs").json()["runs"]
     assert all(not r["run_id"].startswith("ws_") for r in lab_runs)
     assert any(r["run_id"] == lab_dir.name for r in lab_runs)
@@ -129,11 +132,32 @@ def test_upload_auto_extraction_contradiction_and_version_diff(tmp_path: Path, m
 
 
 def test_lab_datasets_path_traversal_blocked(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    # S7: When server-side dev inspector is disabled (default), ALL lab & trace routes return 404!
     monkeypatch.delenv("VAIDH_ENABLE_DEV_INSPECTOR", raising=False)
     c = _setup(tmp_path, monkeypatch)
+    assert c.get("/api/lab/runs").status_code == 404
+    assert c.get("/api/lab/datasets").status_code == 404
+    assert c.get("/api/lab/dataset/dev_sample.csv").status_code == 404
+    assert c.get("/api/dev/trace").status_code == 404
+
+    # When explicitly enabled by server configuration, lab datasets work & path traversal is blocked!
+    monkeypatch.setenv("VAIDH_ENABLE_DEV_INSPECTOR", "true")
     ds = c.get("/api/lab/datasets").json()["datasets"]
     assert any(d["name"] == "dev_sample.csv" for d in ds)
     r_ok = c.get("/api/lab/dataset/dev_sample.csv")
     assert r_ok.status_code == 200 and r_ok.json()["total_rows"] == 1
     assert c.get("/api/lab/dataset/..%2F.env").status_code in {400, 404}
-    assert c.get("/api/dev/trace").status_code == 404
+    assert c.get("/api/dev/trace").status_code == 200
+
+
+def test_custom_matter_lab_runs_gated_check(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("VAIDH_ENABLE_DEV_INSPECTOR", "true")
+    c = _setup(tmp_path, monkeypatch)
+    lab_dir = tmp_path / "runs" / "C01-single_react-deadbeef"
+    s = SQLiteStore(lab_dir / "state.db")
+    s.close()
+    m = c.post("/api/matters/create", json={"name": "Gate Check Matter", "client_name": "Client X", "lead_lawyer_name": "Counsel"}).json()
+    lab_runs = c.get("/api/lab/runs").json()["runs"]
+    assert all(not r["run_id"].startswith("ws_") for r in lab_runs)
+    assert any(r["run_id"] == lab_dir.name for r in lab_runs)
+    assert m["run_id"].startswith("ws_")

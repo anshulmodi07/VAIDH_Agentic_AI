@@ -37,20 +37,26 @@ def score_materiality(store: SQLiteStore, doc: DocumentRecord) -> dict[str, Any]
         by_type = blast["by_type"]
         total_down = blast["total_downstream"]
 
-    # Exact structured JSON membership check (avoids LIKE '%"d1"%' colliding with "d10"!)
-    target_ids = {doc.document_id}
-    if doc.supersedes:
-        target_ids.add(doc.supersedes)
+    # W2 fix: exact structured (matter, document_id, version) matching — NEVER mix versions into doc IDs!
+    target_version = doc.supersedes if doc.supersedes else doc.version
     pending_approval_impact = False
-    for (sv_json,) in store.conn.execute(
-        "SELECT source_versions_json FROM approvals WHERE status IN ('active', 'invalidated')"
+    for (a_matter, sv_json) in store.conn.execute(
+        "SELECT matter, source_versions_json FROM approvals WHERE status IN ('active', 'invalidated')"
     ).fetchall():
+        if doc.matter is not None and a_matter != doc.matter:
+            continue
         try:
             sv_list = json.loads(sv_json or "[]")
         except Exception:
             continue
-        if any(isinstance(sv, dict) and sv.get("document_id") in target_ids for sv in sv_list):
-            pending_approval_impact = True
+        for sv in sv_list:
+            if not isinstance(sv, dict):
+                continue
+            sv_did, sv_ver = sv.get("document_id"), sv.get("version")
+            if sv_did == doc.document_id and (sv_ver == target_version or sv_ver == doc.version):
+                pending_approval_impact = True
+                break
+        if pending_approval_impact:
             break
 
     auth_verified = doc.metadata.get("authority_verified", True)

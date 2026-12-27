@@ -12,9 +12,9 @@ import os
 import sys
 from pathlib import Path
 
-from .acl import actor_from_dict
+from .acl import ACLDeniedError, actor_from_dict
 from .schemas import TraceEvent
-from .store import SQLiteStore, SimulatedTimeoutError, StaleApprovalError
+from .store import InvalidProposalTransitionError, SQLiteStore, SimulatedTimeoutError, StaleApprovalError, UnsupportedOperationError
 
 
 def _now_pid_payload(db_path: Path, cmd: str, payload: dict) -> dict:
@@ -40,6 +40,8 @@ def _now_pid_payload(db_path: Path, cmd: str, payload: dict) -> dict:
                     payload=payload["payload"],
                     source_versions=payload["source_versions"],
                     approval_id=payload.get("approval_id"),
+                    proposal_id=payload.get("proposal_id"),
+                    delegated_execution=bool(payload.get("delegated_execution", False)),
                 )
                 store.append_trace(TraceEvent(
                     ts="", event_type="action_executed", step_id=payload["action_id"],
@@ -61,6 +63,13 @@ def _now_pid_payload(db_path: Path, cmd: str, payload: dict) -> dict:
                     outputs={"error": str(exc)},
                 ))
                 return {"pid": pid, "status": "needs_approval", "error": str(exc)}
+            except (UnsupportedOperationError, InvalidProposalTransitionError, ACLDeniedError) as exc:
+                store.append_trace(TraceEvent(
+                    ts="", event_type="action_rejected", step_id=payload["action_id"],
+                    actor_id=actor.actor_id, worker_pid=pid, status="rejected",
+                    outputs={"error": str(exc)},
+                ))
+                return {"pid": pid, "status": "rejected", "error": str(exc)}
 
         if cmd == "read_memories":
             mems = [m.model_dump() for m in store.read_memories(actor)]

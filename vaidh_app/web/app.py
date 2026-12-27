@@ -30,7 +30,7 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
-from ..acl import ACLDeniedError, actor_from_dict, can_execute_write, can_read, detect_prompt_injection, strictest_visibility
+from ..acl import ACLDeniedError, actor_from_dict, can_execute_write, can_read, detect_prompt_injection, is_external_client_actor, strictest_visibility
 from ..config import DATA_DIR, RESULTS_DIR, RUNS_DIR, RuntimeConfig
 from ..extractor import ingest_document_facts_and_detect_contradictions
 from ..investigator import EmbeddingEncoderUnavailableError, InvestigationMode, run_investigation
@@ -43,14 +43,23 @@ from ..schemas import (
     ActionProposal,
     ActorScope,
     ApprovalRecord,
+    ClientVisibility,
     DocumentRecord,
     GraphEdge,
     GraphNode,
     MemoryRecord,
     TraceEvent,
+    VISIBILITY_RANK,
     Visibility,
 )
-from ..store import IdempotencyConflictError, SQLiteStore, SimulatedTimeoutError, StaleApprovalError
+from ..store import (
+    IdempotencyConflictError,
+    InvalidProposalTransitionError,
+    SQLiteStore,
+    SimulatedTimeoutError,
+    StaleApprovalError,
+    UnsupportedOperationError,
+)
 from ..workflows import WorkflowStrategy, evaluate_observation_window
 from .portal_helpers import (
     build_document_diff,
@@ -308,13 +317,19 @@ class CreateMatterReq(BaseModel):
     tags: list[str] = Field(default_factory=list)
 
 
+def _require_dev_inspector() -> None:
+    """S7: Gate ALL Research/Eval Lab & raw trace endpoints strictly behind server-side dev flag."""
+    if not _cfg().enable_dev_inspector:
+        raise HTTPException(status_code=404, detail="Research/Evaluation Lab endpoint disabled by server configuration.")
+
+
 class AddParticipantReq(BaseModel):
     run_id: str
     requester_actor_id: str
     actor_id: str = Field(min_length=2, max_length=48)
     name: str = Field(min_length=2, max_length=120)
     role: str = Field(min_length=2, max_length=80)
-    allowed_visibility: list[Visibility] = Field(default_factory=lambda: ["matter_shared"])
+    allowed_visibility: list[ClientVisibility] = Field(default_factory=lambda: ["matter_shared"])
     may_approve: bool = False
     may_execute: bool = False
 
@@ -328,7 +343,7 @@ class UploadDocumentReq(BaseModel):
     version: str = Field(min_length=1, max_length=32)
     supersedes: str | None = None
     kind: Literal["court_notice", "court_order", "legal_source", "document", "meeting", "transcript", "client_message", "client_email"] = "document"
-    visibility: Visibility = "matter_shared"
+    visibility: ClientVisibility = "matter_shared"
     workflow_strategy: WorkflowStrategy = "adaptive_materiality"
     use_llm_extractor: bool = False
 
@@ -340,7 +355,7 @@ class NewSessionReq(BaseModel):
 
 class AskReq(BaseModel):
     run_id: str
-    actor_id: str = "nisha"
+    actor_id: str
     message: str = Field(min_length=2, max_length=4000)
     task_kind: Literal["brief", "investigate"] = "brief"
     orchestration_mode: OrchestrationMode = "adaptive_dag_parallel"
@@ -352,29 +367,33 @@ class AskReq(BaseModel):
 
 class AddDocumentReq(BaseModel):
     run_id: str
-    actor_id: str = "nisha"
+    actor_id: str
     document_id: str = Field(min_length=2, max_length=120)
     version: str = Field(min_length=1, max_length=32)
     supersedes: str | None = None
     kind: Literal["court_notice", "court_order", "legal_source", "document", "meeting", "transcript", "client_message", "client_email"] = "document"
-    visibility: Visibility = "matter_shared"
+    visibility: ClientVisibility = "matter_shared"
     text: str = Field(min_length=2, max_length=20000)
     workflow_strategy: WorkflowStrategy = "adaptive_materiality"
 
 
 class CreateProposalReq(BaseModel):
+    """P1 fix: zero assignment-specific defaults (dates, rooms, owners, intents) in generic schema!"""
     run_id: str
-    actor_id: str = "dev"
-    intent_id: str = "hearing_reminder"
+    actor_id: str
+    intent_id: str = "scheduled_action"
     action_id: str = Field(min_length=2, max_length=120)
     title: str = Field(min_length=2, max_length=200)
-    remind_at: str = "2026-04-19T10:00:00+05:30"
-    hearing_at: str | None = "2026-04-20T11:00:00+05:30"
-    location: str | None = "Room 2"
+    remind_at: str | None = None
+    hearing_at: str | None = None
+    due: str | None = None
+    location: str | None = None
+    recipient: str | None = None
+    body: str | None = None
     source_document_id: str
     source_version: str
-    operation: Literal["create_calendar_reminder", "create_task"] = "create_calendar_reminder"
-    owner: str = "nisha"
+    operation: Literal["create_calendar_reminder", "create_task", "send_message"] = "create_task"
+    owner: str | None = None
 
 
 class ProposalActionReq(BaseModel):
@@ -566,7 +585,8 @@ def lab_list_runs(
     stage: str = Query(""),
     status: str = Query(""),
 ) -> dict[str, Any]:
-    """Read-only Research & Evaluation Lab run browser with typed filters (excludes ordinary user ws_*)."""
+    """Read-only Research & Evaluation Lab run browser — strictly server-side dev-gated (S7)."""
+    _require_dev_inspector()
     if not RUNS_DIR.exists():
         return {"runs": [], "total": 0}
     items = []
@@ -590,11 +610,13 @@ def lab_list_runs(
 
 @app.get("/api/lab/datasets")
 def lab_list_datasets() -> dict[str, Any]:
+    _require_dev_inspector()
     return {"datasets": list_lab_datasets(RESULTS_DIR)}
 
 
 @app.get("/api/lab/dataset/{name}")
 def lab_get_dataset(name: str) -> dict[str, Any]:
+    _require_dev_inspector()
     return read_lab_dataset(name, RESULTS_DIR)
 
 
@@ -881,14 +903,18 @@ def workspace_ask(req: AskReq) -> dict[str, Any]:
     llm = MeteredLLMClient(cfg, use_cache=False, usage_sink=store)
     t0 = time.monotonic()
     try:
-        # Enforce strict ACL visibility on conversation turns (never leak private turns to Meera/Farah!)
-        turn_vis: Visibility = "matter_shared" if actor.actor_id == "meera" else "team_internal"
+        # P2 fix: derive turn visibility from effective permissions — NEVER literal actor name!
+        turn_vis: Visibility = "matter_shared" if is_external_client_actor(actor) else "team_internal"
         all_prior = _read_chat_for_actor(store, actor)
         active_prior = [m for m in all_prior if m.get("status", "active") == "active"][-4:]
         stale_prior_ids = [m["msg_id"] for m in all_prior if m.get("status") == "stale"]
+        prior_vis_list = [m["visibility"] for m in active_prior]
         history_snippet = "\n".join(f"[{m['role']}/{m['actor_id']}] {m['content'][:260]}" for m in active_prior)
         effective_q = f"{req.message}\n\n[Prior active permitted context]\n{history_snippet}" if history_snippet else req.message
-        active_doc_versions = {d.document_id: d.version for d in store.list_documents(actor, include_superseded=False)}
+        active_docs_list = store.list_documents(actor, include_superseded=False)
+        active_doc_versions = {d.document_id: d.version for d in active_docs_list}
+        doc_vis_map = {(d.document_id, d.version): d.visibility for d in active_docs_list}
+        mem_vis_map = {m.key: m.visibility for m in store.read_memories(actor, include_inactive=False)}
 
         # Track actual trace sequence watermark so we return ONLY real backend events for THIS turn!
         seq_before = store.conn.execute("SELECT IFNULL(MAX(seq), 0) FROM traces").fetchone()[0]
@@ -997,7 +1023,20 @@ def workspace_ask(req: AskReq) -> dict[str, Any]:
             ).fetchall()
         ]
         meta["execution_steps"] = turn_steps
-        answer_vis = strictest_visibility([turn_vis, "matter_shared"])
+        # S1 fix: inherit STRICTEST visibility across ALL contributing docs, memories, lessons & prior turns!
+        contrib_vis: list[Visibility | str] = [turn_vis, *prior_vis_list]
+        for sv in meta.get("source_versions_used", []):
+            dv = doc_vis_map.get((sv.get("document_id", ""), sv.get("version", "")))
+            if dv:
+                contrib_vis.append(dv)
+        for mk in meta.get("memory_keys_used", []):
+            mv = mem_vis_map.get(mk)
+            if mv:
+                contrib_vis.append(mv)
+        for lv in out.get("lesson_visibilities_used", []):
+            contrib_vis.append(lv)
+        answer_vis = strictest_visibility(contrib_vis)
+        meta["visibility"] = answer_vis
         msg_id = _append_chat(
             store, role="assistant", actor_id=actor.actor_id, matter=actor.matter,
             visibility=answer_vis, mode=meta["mode_label"],
@@ -1031,17 +1070,25 @@ def _ingest_document_shared(
     if not ok_w:
         store.log_acl(actor.actor_id, "add_document", f"{document_id}:{version}", "blocked", reason_w)
         raise HTTPException(status_code=403, detail=f"Write denied: {reason_w}")
+    if visibility == "public_research":
+        raise HTTPException(status_code=403, detail="Client documents cannot be classified as public_research.")
     if visibility not in actor.allowed_visibility:
         store.log_acl(actor.actor_id, "add_document_visibility", f"{document_id}:{version}", "blocked", visibility)
         raise HTTPException(status_code=403, detail=f"Actor cannot create document with visibility={visibility}")
     if store.conn.execute("SELECT 1 FROM documents WHERE document_id=? AND version=?", (document_id, version)).fetchone():
         raise HTTPException(status_code=409, detail=f"Document version already exists (immutable): {document_id}:{version}")
     if supersedes:
-        old_row = store.conn.execute("SELECT matter FROM documents WHERE document_id=? AND version=?", (document_id, supersedes)).fetchone()
-        if not old_row:
+        # S6 fix: check superseded source through actor-scoped read path & prevent visibility downgrade!
+        try:
+            old_doc = store.get_document(actor, document_id, supersedes)
+        except KeyError:
             raise HTTPException(status_code=400, detail=f"supersedes target not found: {document_id}:{supersedes}")
-        if old_row[0] != actor.matter:
+        except ACLDeniedError as exc:
+            raise HTTPException(status_code=403, detail=f"Cannot supersede inaccessible document: {exc}")
+        if old_doc.matter != actor.matter:
             raise HTTPException(status_code=403, detail="Cannot supersede document from another matter.")
+        if VISIBILITY_RANK[visibility] < VISIBILITY_RANK[old_doc.visibility]:
+            raise HTTPException(status_code=403, detail=f"Visibility downgrade denied ({old_doc.visibility} -> {visibility}).")
 
     claimed_high = kind in {"court_notice", "court_order", "legal_source"}
     authority_verified = bool(actor.may_approve) if claimed_high else True
@@ -1054,7 +1101,12 @@ def _ingest_document_shared(
         visibility=visibility, kind=kind, source_version=version, text=text,
         supersedes=supersedes, authority_rank=effective_auth, metadata=meta,
     )
-    info = store.add_document(dr)
+    try:
+        info = store.add_document(dr, actor=actor)
+    except ACLDeniedError as exc:
+        raise HTTPException(status_code=403, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
     if supersedes:
         for (aid, sv_json) in store.conn.execute("SELECT approval_id, source_versions_json FROM approvals WHERE status='active'").fetchall():
             if any(sv.get("document_id") == document_id and sv.get("version") == supersedes for sv in json.loads(sv_json or "[]")):
@@ -1153,14 +1205,15 @@ def workspace_create_proposal(req: CreateProposalReq) -> dict[str, Any]:
         # Validate referenced source document exists & is readable
         store.get_document(actor, req.source_document_id, req.source_version)
         pid = f"prop-{uuid.uuid4().hex[:8]}"
+        owner = req.owner or actor.actor_id
         payload = {
             "operation": req.operation, "matter": actor.matter,
-            "title": req.title, "owner": req.owner,
+            "title": req.title, "owner": owner,
             "remind_at": req.remind_at, "hearing_at": req.hearing_at, "location": req.location,
         }
         prop = ActionProposal(
             proposal_id=pid, intent_id=req.intent_id, action_id=req.action_id,
-            matter=actor.matter, visibility="team_internal", owner=req.owner,
+            matter=actor.matter, visibility="team_internal", owner=owner,
             priority="high", action_type=req.operation, payload=payload,
             source_versions=[{"document_id": req.source_document_id, "version": req.source_version}],
             requires_approval=True, status="pending",
@@ -1183,11 +1236,25 @@ def workspace_create_proposal(req: CreateProposalReq) -> dict[str, Any]:
 
 @app.post("/api/workspace/proposal/decide")
 def workspace_proposal_decide(req: ProposalActionReq) -> dict[str, Any]:
-    """Separated Approve / Execute / Cancel controls preserving atomic BEGIN IMMEDIATE checks."""
+    """S4 fix: Atomic proposal visibility, explicit transition table & receipt-backed execution."""
     db = _require_ui_session(req.run_id)
     actor = _load_actor(req.actor_id, req.run_id)
     store = SQLiteStore(db)
     try:
+        if req.decision in {"approve", "cancel"}:
+            try:
+                res = store.decide_proposal_atomic(proposal_id=req.proposal_id, actor=actor, decision=req.decision)
+            except KeyError as exc:
+                raise HTTPException(status_code=404, detail=str(exc))
+            except ACLDeniedError as exc:
+                store.log_acl(actor.actor_id, f"{req.decision}_proposal", req.proposal_id, "blocked", exc.reason)
+                raise HTTPException(status_code=403, detail=str(exc))
+            except InvalidProposalTransitionError as exc:
+                raise HTTPException(status_code=409, detail=str(exc))
+            store.append_trace(TraceEvent(ts=_now_iso(), event_type=f"proposal_{res['status']}", step_id=req.proposal_id, actor_id=actor.actor_id, worker_pid=os.getpid(), status=res["status"], outputs=res))
+            return res
+
+        # req.decision == "execute"
         row = store.conn.execute(
             "SELECT proposal_id, intent_id, action_id, matter, visibility, payload_json, source_versions_json, status FROM proposals WHERE proposal_id=?",
             (req.proposal_id,),
@@ -1195,35 +1262,11 @@ def workspace_proposal_decide(req: ProposalActionReq) -> dict[str, Any]:
         if not row:
             raise HTTPException(status_code=404, detail=f"Proposal not found: {req.proposal_id}")
         pid, intent_id, action_id, matter, vis, pjson, svjson, status = row
-        if matter not in actor.allowed_matters:
-            raise HTTPException(status_code=403, detail="Cross-matter proposal access denied")
+        ok_pr, reason_pr = can_read(actor, matter, vis)
+        if not ok_pr:
+            raise HTTPException(status_code=403, detail=f"Proposal access denied: {reason_pr}")
         payload = json.loads(pjson)
         svs = json.loads(svjson)
-
-        if req.decision == "cancel":
-            ok_w, reason_w = can_execute_write(actor, matter)
-            if not ok_w:
-                raise HTTPException(status_code=403, detail=f"Cancel denied: {reason_w}")
-            store.conn.execute("UPDATE proposals SET status='cancelled', updated_at=? WHERE proposal_id=?", (_now_iso(), pid))
-            store.conn.execute("UPDATE approvals SET status='revoked' WHERE action_id=? AND status='active'", (action_id,))
-            store.append_trace(TraceEvent(ts=_now_iso(), event_type="proposal_cancelled", step_id=pid, actor_id=actor.actor_id, worker_pid=os.getpid(), status="cancelled"))
-            return {"proposal_id": pid, "status": "cancelled"}
-
-        if req.decision == "approve":
-            if not actor.may_approve:
-                store.log_acl(actor.actor_id, "approve_proposal", pid, "blocked", "actor_cannot_approve")
-                raise HTTPException(status_code=403, detail=f"{actor.name} does not have approval authority for matter {matter}.")
-            aid = f"AP-UI-{uuid.uuid4().hex[:6].upper()}"
-            appr = ApprovalRecord(
-                approval_id=aid, approver_id=actor.actor_id, intent_id=intent_id,
-                action_id=action_id, matter=matter, payload=payload, source_versions=svs,
-            )
-            store.add_approval(appr)
-            store.conn.execute("UPDATE proposals SET status='approved', updated_at=? WHERE proposal_id=?", (_now_iso(), pid))
-            store.append_trace(TraceEvent(ts=_now_iso(), event_type="proposal_approved", step_id=aid, actor_id=actor.actor_id, worker_pid=os.getpid(), status="approved", outputs={"proposal_id": pid, "payload_hash": appr.payload_hash[:12]}))
-            return {"proposal_id": pid, "status": "approved", "approval_id": aid}
-
-        # req.decision == "execute"
         arow = store.conn.execute(
             "SELECT approval_id FROM approvals WHERE action_id=? AND status IN ('active','consumed','invalidated') ORDER BY issued_at DESC LIMIT 1",
             (action_id,),
@@ -1233,16 +1276,17 @@ def workspace_proposal_decide(req: ProposalActionReq) -> dict[str, Any]:
             receipt = store.execute_approved_action_atomic(
                 actor=actor, action_id=action_id, intent_id=intent_id, matter=matter,
                 payload=payload, source_versions=svs, approval_id=approval_id,
+                proposal_id=pid,
             )
-            store.conn.execute("UPDATE proposals SET status='executed', updated_at=? WHERE proposal_id=?", (_now_iso(), pid))
             store.append_trace(TraceEvent(ts=_now_iso(), event_type="proposal_executed", step_id=action_id, actor_id=actor.actor_id, worker_pid=os.getpid(), status=receipt.status, outputs=receipt.model_dump()))
             return {"proposal_id": pid, "status": "executed", "receipt": receipt.model_dump()}
         except StaleApprovalError as exc:
-            store.conn.execute("UPDATE proposals SET status='stale', updated_at=? WHERE proposal_id=?", (_now_iso(), pid))
             store.append_trace(TraceEvent(ts=_now_iso(), event_type="proposal_blocked_stale", step_id=action_id, actor_id=actor.actor_id, worker_pid=os.getpid(), status="invalidated", outputs={"error": str(exc)}))
             return {"proposal_id": pid, "status": "invalidated", "error": str(exc)}
-        except IdempotencyConflictError as exc:
+        except (IdempotencyConflictError, InvalidProposalTransitionError) as exc:
             raise HTTPException(status_code=409, detail=str(exc))
+        except UnsupportedOperationError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
         except ACLDeniedError as exc:
             raise HTTPException(status_code=403, detail=str(exc))
     finally:
@@ -1251,14 +1295,16 @@ def workspace_proposal_decide(req: ProposalActionReq) -> dict[str, Any]:
 
 @app.post("/api/workspace/memory/delete")
 def workspace_delete_memory(req: DeleteMemoryReq) -> dict[str, Any]:
+    """S3 fix: actor-scoped delete INSIDE BEGIN IMMEDIATE (cannot delete hidden private memories!)."""
     db = _require_ui_session(req.run_id)
     actor = _load_actor(req.actor_id, req.run_id)
-    ok_w, reason_w = can_execute_write(actor, actor.matter)
-    if not ok_w:
-        raise HTTPException(status_code=403, detail=f"Memory delete denied: {reason_w}")
     store = SQLiteStore(db)
     try:
-        res = store.delete_memory(req.mem_key, actor.matter, reason=req.reason)
+        try:
+            res = store.delete_memory(req.mem_key, actor.matter, reason=req.reason, actor=actor)
+        except ACLDeniedError as exc:
+            store.log_acl(actor.actor_id, "delete_memory", req.mem_key, "blocked", exc.reason)
+            raise HTTPException(status_code=403, detail=f"Memory delete denied: {exc.reason}")
         store.append_trace(TraceEvent(ts=_now_iso(), event_type="memory_deleted_tombstone", step_id=req.mem_key, actor_id=actor.actor_id, worker_pid=os.getpid(), status="deleted", outputs=res))
         return res
     finally:

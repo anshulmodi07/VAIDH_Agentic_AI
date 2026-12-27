@@ -8,6 +8,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 Visibility = Literal["public_research", "matter_shared", "team_internal", "lawyer_private"]
+ClientVisibility = Literal["matter_shared", "team_internal", "lawyer_private"]
 VISIBILITY_RANK: dict[str, int] = {
     "public_research": 0,
     "matter_shared": 1,
@@ -65,13 +66,13 @@ class ActorScope(BaseModel):
     actor_id: str = "default_actor"
     name: str = "Default Actor"
     org: str = "O1"
-    matter: str = "A"
-    allowed_matters: list[str] = Field(default_factory=lambda: ["A"])
+    matter: str = ""
+    allowed_matters: list[str] = Field(default_factory=list)
     allowed_visibility: list[Visibility] = Field(
         default_factory=lambda: ["public_research", "matter_shared", "team_internal", "lawyer_private"]
     )
     may_approve: bool = False
-    may_execute: bool = True
+    may_execute: bool = False
     is_privileged_dev: bool = False
 
 
@@ -230,12 +231,13 @@ class ApprovalRecord(BaseModel):
     approver_id: str
     intent_id: str
     action_id: str
-    matter: str = "A"
+    matter: str = ""
     payload: dict[str, Any]
     payload_hash: str = ""
     source_versions: list[dict[str, str]] = Field(default_factory=list)
     source_versions_hash: str = ""
     status: Literal["active", "revoked", "consumed", "invalidated"] = "active"
+    delegated_execution: bool = False
     issued_at: str = ""
 
     def model_post_init(self, __context: Any) -> None:
@@ -311,6 +313,17 @@ class UsageReport(BaseModel):
     cost: float | None = None
     cost_basis: str = "unavailable_no_live_rates_configured"
     fresh_inference: bool = True
+
+
+class OutputEnvelope(BaseModel):
+    """Strict validated envelope for LLM synthesis outputs (prevents malformed types reaching callers)."""
+    outcome: Literal["success", "abstained", "needs_approval", "failed"] = "abstained"
+    summary: str = ""
+    facts: dict[str, Any] = Field(default_factory=dict)
+    evidence_ids: list[str] = Field(default_factory=list)
+    counter_evidence_ids: list[str] = Field(default_factory=list)
+    rejected_evidence_ids: list[str] = Field(default_factory=list)
+    clarification_questions: list[str] = Field(default_factory=list)
 
 
 class CaseResult(BaseModel):

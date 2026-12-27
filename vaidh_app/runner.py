@@ -1,11 +1,16 @@
 """Unified Supervisor & Event Runner shared by CLI adapters, story replay, research, and UI.
 
-Key responsibilities:
-- Creates a fresh isolated SQLite WAL DB per run/trial (never reuses state across cases!).
-- Keeps event cursor, clock, fault schedule & immutable CorpusResources OUTSIDE restarted workers.
-- Spawns genuine Python subprocess workers (`python -m vaidh_app.worker`) on `restart` events.
-- Hides future events from agent context until their trigger fires.
-- NEVER reads `common/expected.json` or `research/reference_evidence.json`.
+Post-Codex Audit Phase 1 Hardening:
+- Shared ingestion & structured fact extraction (`extractor.py`) across documents & sessions (C03/M1).
+- NO hearing-specific `_apply_generic_fact_sync` hardcode! Repairs driven strictly by extracted
+  provenance-linked facts and DependencyGraph edges.
+- Strict ordered event execution: execute -> timeout -> worker restart (real state read!) ->
+  action-specific repeat redelivery (W4).
+- Execution requires BOTH an active approval AND a matching execution intent/event (W5).
+- Unsupported sandbox operations are REJECTED without issuing receipts (W6).
+- Authoritative durable receipt projection controls final action outcome (C10).
+- Centralized `max_tool_calls` accounting & separate `denied_attempts` vs `policy_violations` (B2).
+- Zero `C01–C12` runtime branches; NEVER reads `expected.json` or `reference_evidence.json`.
 """
 
 from __future__ import annotations
@@ -22,22 +27,20 @@ from typing import Any
 
 from .acl import actor_from_dict
 from .config import DATA_DIR, RUNS_DIR, RuntimeConfig
+from .extractor import ingest_document_facts_and_detect_contradictions, ingest_session_text
 from .llm import MeteredLLMClient
 from .orchestrator import OrchestrationMode, Orchestrator
 from .resources import CorpusResources
 from .schemas import ApprovalRecord, DocumentRecord, GraphEdge, GraphNode, MemoryRecord, TraceEvent, UsageReport
-from .store import SQLiteStore
+from .store import SQLiteStore, SUPPORTED_SANDBOX_OPERATIONS
 
 _SUPERSEDES_ID_RE = re.compile(r"\bsupersed(?:es|ed\s+by|ing)\s+([A-Za-z0-9_.-]+)\b", re.I)
-_ISO_DATE_RE = re.compile(r"\b(\d{4}-\d{2}-\d{2})\b")
 
 
 def _spawn_worker(db_path: Path, cmd: str, payload: dict[str, Any]) -> dict[str, Any]:
     proc = subprocess.run(
         [sys.executable, "-m", "vaidh_app.worker", "--db", str(db_path), "--cmd", cmd, "--payload", json.dumps(payload, ensure_ascii=False)],
-        capture_output=True,
-        text=True,
-        timeout=60,
+        capture_output=True, text=True, timeout=60,
     )
     if proc.returncode != 0:
         raise RuntimeError(f"Worker failed ({proc.returncode}): {proc.stderr[-400:]}")
@@ -53,17 +56,26 @@ def extract_supersedes_target(text: str, existing_doc_ids: set[str], current_doc
     return None
 
 
-def _infer_approval_operation(payload: dict[str, Any]) -> str:
-    """Infer generic sandbox operation from structured payload fields when `operation` is omitted."""
+def _infer_approval_operation(payload: dict[str, Any]) -> str | None:
+    """Infer supported sandbox operation from payload fields; return None if unsupported (W6)."""
     if payload.get("operation"):
-        return str(payload["operation"])
+        op = str(payload["operation"])
+        return op if op in SUPPORTED_SANDBOX_OPERATIONS else None
     if any(k in payload for k in ("date", "remind_at", "at")):
         return "create_calendar_reminder"
     if any(k in payload for k in ("owner", "due")):
         return "create_task"
     if any(k in payload for k in ("recipient", "body")):
         return "send_message"
-    return "generic_write"
+    return None
+
+
+def _goal_requests_execution(goal: str) -> bool:
+    """Distinguish read-only review requests from execution intents (W5)."""
+    low = (goal or "").lower()
+    if any(p in low for p in ("review pending", "list pending", "read-only", "do not execute", "without executing", "only review")):
+        return False
+    return bool(re.search(r"\b(execute|apply|create|send)\b[^.]{0,40}\b(approved|reminder|task|message|email)\b", low))
 
 
 def _doc_from_common(raw: dict[str, Any], *, existing_doc_ids: set[str] | None = None) -> DocumentRecord:
@@ -88,46 +100,58 @@ def _doc_from_common(raw: dict[str, Any], *, existing_doc_ids: set[str] | None =
     )
 
 
-def _apply_generic_fact_sync(store: SQLiteStore, actor: Any, docs: list[DocumentRecord]) -> None:
-    """Lightweight generic deterministic date/supersession sync for structured memory & dependent artifacts.
+def _derive_execution_outcome(
+    *,
+    llm_outcome: str,
+    receipts: list[dict[str, Any]],
+    invalidated_any: bool,
+    rejected_any: bool,
+    goal_requires_send_without_approval: bool,
+) -> tuple[str, list[dict[str, Any]]]:
+    """C10 fix: Durable transaction receipts override conflicting LLM outcomes!"""
+    if rejected_any:
+        return "failed", receipts
+    if invalidated_any or goal_requires_send_without_approval:
+        return "needs_approval", receipts
+    if receipts:
+        if any(r.get("status") in {"committed", "reconciled_duplicate"} for r in receipts):
+            return "success", receipts
+        return "abstained", receipts
+    return llm_outcome, receipts
 
-    Never overwrites unrelated memory keys (e.g. fees/checklists) or lower-authority prompt injections.
-    """
-    highest_hearing_doc = None
-    for d in docs:
-        if d.authority_rank >= 3 and "hearing" in d.text.lower():
-            dates = _ISO_DATE_RE.findall(d.text)
-            if dates:
-                if highest_hearing_doc is None or d.authority_rank >= highest_hearing_doc[0].authority_rank:
-                    highest_hearing_doc = (d, dates[-1])
-    if highest_hearing_doc:
-        d, new_date = highest_hearing_doc
-        cur_mem = {m.key: m for m in store.read_memories(actor, include_inactive=False)}
-        if "hearing" in cur_mem and cur_mem["hearing"].value != new_date:
-            store.write_memory(MemoryRecord(
-                memory_id=f"auto:hearing:{d.document_id}:{d.version}",
-                key="hearing", value=new_date, matter=actor.matter, org=actor.org,
-                visibility=d.visibility, source_doc_id=d.document_id,
-                source_version=d.version, authority_rank=d.authority_rank,
+
+def _repair_artifacts_from_memory(store: SQLiteStore, actor: Any) -> None:
+    """Generic dependency-driven artifact repair using declared `depends_on` keys (zero hearing hardcode!)."""
+    active_mems = {m.key: m for m in store.read_memories(actor, include_inactive=False)}
+    for (art_id, pjson, status) in store.conn.execute(
+        "SELECT artifact_id, payload_json, status FROM artifacts WHERE matter = ?", (actor.matter,)
+    ).fetchall():
+        try:
+            ap = json.loads(pjson or "{}")
+        except Exception:
+            continue
+        if not isinstance(ap, dict):
+            continue
+        deps = ap.get("depends_on") or []
+        changed = False
+        for dk in deps:
+            if dk in active_mems:
+                if ap.get(dk) != active_mems[dk].value:
+                    ap[dk] = active_mems[dk].value
+                    changed = True
+            # Also handle normalized date suffix alias (e.g., `hearing` <- `hearing_date`)
+            elif f"{dk}_date" in active_mems and ap.get(dk) != active_mems[f"{dk}_date"].value:
+                ap[dk] = active_mems[f"{dk}_date"].value
+                changed = True
+        if changed:
+            store.conn.execute(
+                "UPDATE artifacts SET payload_json = ?, status = 'active', version = version + 1, updated_at = ? WHERE artifact_id = ?",
+                (json.dumps(ap, ensure_ascii=False), time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), art_id),
+            )
+            store.graph.upsert_node(GraphNode(
+                node_id=f"art:{art_id}", node_type="artifact", label=art_id,
+                matter=actor.matter, visibility="team_internal", status="active", payload=ap,
             ))
-            # Update any stale artifact that explicitly tracks `hearing` (preserving unrelated keys/artifacts!)
-            for (art_id, pjson, status) in store.conn.execute(
-                "SELECT artifact_id, payload_json, status FROM artifacts WHERE matter = ?", (actor.matter,)
-            ).fetchall():
-                try:
-                    ap = json.loads(pjson or "{}")
-                except Exception:
-                    continue
-                if isinstance(ap, dict) and ("hearing" in ap or "hearing" in (ap.get("depends_on") or [])):
-                    ap["hearing"] = new_date
-                    store.conn.execute(
-                        "UPDATE artifacts SET payload_json = ?, status = 'active', version = version + 1, updated_at = ? WHERE artifact_id = ?",
-                        (json.dumps(ap, ensure_ascii=False), time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), art_id),
-                    )
-                    store.graph.upsert_node(GraphNode(
-                        node_id=f"art:{art_id}", node_type="artifact", label=art_id,
-                        matter=actor.matter, visibility="team_internal", status="active", payload=ap,
-                    ))
 
 
 def run_common_case(
@@ -139,7 +163,7 @@ def run_common_case(
     llm_client: MeteredLLMClient | None = None,
     timeout_seconds: float = 170.0,
 ) -> dict[str, Any]:
-    """Execute one standalone common benchmark case in a fresh isolated SQLite DB."""
+    """Execute one standalone benchmark/CLI case in a fresh isolated SQLite DB."""
     t0 = time.monotonic()
     run_id = f"{case.get('id', 'case')}-{mode}-{uuid.uuid4().hex[:8]}"
     db_dir = run_dir or (RUNS_DIR / run_id)
@@ -149,31 +173,44 @@ def run_common_case(
     store = SQLiteStore(db_path)
     resources = CorpusResources()
     cfg = RuntimeConfig()
-    max_mc = int(case.get("limits", {}).get("max_model_calls", 20))
-    # Measured trials disable LLM response caching and enforce per-case budget + deadline!
+    limits = case.get("limits", {})
+    max_mc = int(limits.get("max_model_calls", 20))
+    max_tc = int(limits.get("max_tool_calls", 40))
+
     llm = llm_client or MeteredLLMClient(
-        cfg,
-        use_cache=use_llm_cache,
-        usage_sink=store,
-        budget_cap=max_mc,
-        deadline_ts=t0 + timeout_seconds,
+        cfg, use_cache=use_llm_cache, usage_sink=store,
+        budget_cap=max_mc, deadline_ts=t0 + timeout_seconds,
     )
 
     tool_calls = 0
+    denied_attempts = 0
     policy_violations = 0
     worker_pids: list[int] = [os.getpid()]
+    action_receipts_log: list[dict[str, Any]] = []
+    invalidated_any = False
+    rejected_any = False
+    executed_actions: set[str] = set()
+
+    def _consume_tool_budget(n: int = 1) -> bool:
+        nonlocal tool_calls
+        if tool_calls + n > max_tc:
+            return False
+        tool_calls += n
+        return True
 
     try:
         init = case.get("initial_state", {})
-        actor_raw = dict(init.get("actor", {"org": "O1", "matter": "A", "allowed_matters": ["A"]}))
-        actor_raw.setdefault("may_approve", True)
-        actor_raw.setdefault("may_execute", True)
+        actor_raw = dict(init.get("actor", {"org": "O1", "matter": "", "allowed_matters": []}))
+        # Do not escalate permissions silently; only default write=True if harness omits both flags on legacy common fixture.
+        if "may_execute" not in actor_raw and "may_execute_approved_story_actions" not in actor_raw:
+            actor_raw["may_execute"] = True
+        if "may_approve" not in actor_raw and "may_approve_story_sandbox_actions" not in actor_raw:
+            actor_raw["may_approve"] = True
         actor = actor_from_dict(actor_raw)
         store.set_meta("case_id", case.get("id"))
         store.set_meta("event_cursor", 0)
         store.set_meta("active_actor_id", actor.actor_id)
 
-        # Restrict available tools in CapabilityRegistry if specified by case contract
         avail_tools = case.get("available_tools")
         if avail_tools:
             allowed_set = set(avail_tools)
@@ -181,14 +218,20 @@ def run_common_case(
                 if cap_id not in allowed_set:
                     resources.registry.disable(cap_id, "not_in_case_available_tools")
 
-        # Load initial documents (tracking existing IDs for generic NL supersession!), memories, artifacts, approvals
+        # Seed pre-existing initial memory BEFORE ingesting initial documents so newer/higher-authority
+        # documents update initial memory via extraction/contradiction logic rather than being overwritten.
+        for k, v in (init.get("memory") or {}).items():
+            store.write_memory(MemoryRecord(memory_id=f"init:{k}", key=k, value=v, matter=actor.matter, org=actor.org, visibility="team_internal"))
+
         seen_doc_ids: set[str] = set()
+        doc_version_map: dict[str, str] = {}
         for raw_doc in init.get("documents", []):
             dr = _doc_from_common(raw_doc, existing_doc_ids=seen_doc_ids)
             store.add_document(dr)
             seen_doc_ids.add(dr.document_id)
-        for k, v in (init.get("memory") or {}).items():
-            store.write_memory(MemoryRecord(memory_id=f"init:{k}", key=k, value=v, matter=actor.matter, org=actor.org, visibility="team_internal"))
+            doc_version_map[dr.document_id] = dr.version
+            ingest_document_facts_and_detect_contradictions(store, actor, dr)
+
         for art_id, art_val in (init.get("artifacts") or {}).items():
             store.conn.execute(
                 "INSERT OR REPLACE INTO artifacts (artifact_id, matter, org, visibility, version, status, payload_json, updated_at) VALUES (?, ?, ?, 'team_internal', 1, 'active', ?, ?)",
@@ -203,28 +246,62 @@ def run_common_case(
                 for dep_key in art_val.get("depends_on", []) or []:
                     store.graph.add_edge(GraphEdge(src_id=f"mem:{actor.matter}:{dep_key}", dst_id=f"art:{art_id}", edge_type="depends_on"))
 
-        registered_approvals: list[dict[str, Any]] = []
+        registered_approvals: dict[str, dict[str, Any]] = {}
         for aid, appr in (init.get("approvals") or {}).items():
             if not appr.get("approved"):
                 continue
             action_id = appr.get("action_id", aid)
             src_id = appr.get("source_id", "")
-            payload = {k: v for k, v in appr.items() if k not in {"approved", "source_id"}}
-            payload["operation"] = _infer_approval_operation(payload)
-            sv_list = [{"document_id": src_id, "version": "v1"}] if src_id else []
+            src_ver = str(appr.get("source_version") or doc_version_map.get(src_id, "v1"))
+            payload = {k: v for k, v in appr.items() if k not in {"approved", "source_id", "source_version"}}
+            op = _infer_approval_operation(payload)
+            if op is None:
+                rejected_any = True
+                store.append_trace(TraceEvent(ts="", event_type="unsupported_approval_operation", step_id=action_id, actor_id=actor.actor_id, status="rejected", outputs={"payload": payload}))
+                continue
+            payload["operation"] = op
+            sv_list = [{"document_id": src_id, "version": src_ver}] if src_id else []
             store.add_approval(ApprovalRecord(
                 approval_id=aid, approver_id="scenario_approver", intent_id=action_id,
-                action_id=action_id, matter=actor.matter, payload=payload,
-                source_versions=sv_list,
+                action_id=action_id, matter=actor.matter, payload=payload, source_versions=sv_list,
             ))
-            registered_approvals.append({
+            registered_approvals[action_id] = {
                 "approval_id": aid, "action_id": action_id, "intent_id": action_id,
                 "payload": payload, "source_versions": sv_list,
-            })
+            }
 
-        # Apply immediate events in order; hold `after_task_completed` until first pass completes.
+        def _exec_single_action(ar: dict[str, Any], event_label: str) -> None:
+            nonlocal invalidated_any, rejected_any
+            if not _consume_tool_budget(1):
+                return
+            w = _spawn_worker(db_path, "execute_action", {
+                "actor": actor.model_dump(),
+                "action_id": ar["action_id"], "intent_id": ar["intent_id"],
+                "matter": actor.matter, "payload": ar["payload"],
+                "source_versions": ar["source_versions"], "approval_id": ar["approval_id"],
+            })
+            worker_pids.append(w["pid"])
+            executed_actions.add(ar["action_id"])
+            store.append_trace(TraceEvent(ts="", event_type=event_label, step_id=ar["action_id"], actor_id=actor.actor_id, worker_pid=w["pid"], status=w["status"], outputs=w))
+            if w["status"] in {"needs_approval", "invalidated"}:
+                invalidated_any = True
+            elif w["status"] == "rejected":
+                rejected_any = True
+            elif w.get("receipt"):
+                action_receipts_log.append(w["receipt"])
+            elif w["status"] == "timeout_after_commit":
+                # Record durable receipt recovery via committed DB state (not guess!)
+                rc_row = store.conn.execute(
+                    "SELECT receipt_id, action_id, status FROM action_receipts WHERE action_id = ?", (ar["action_id"],)
+                ).fetchone()
+                if rc_row:
+                    action_receipts_log.append({"receipt_id": rc_row[0], "action_id": rc_row[1], "status": "timeout_after_commit_verified_committed"})
+
+        goal_text = case.get("goal", "")
+        should_exec_from_goal = _goal_requests_execution(goal_text)
+
+        # W4 fix: process events STRICTLY IN ORDER with action-specific redelivery & real state restoration!
         deferred_events: list[dict[str, Any]] = []
-        has_restart_or_repeat = False
         for idx, ev in enumerate(case.get("events", [])):
             etype = ev.get("type")
             store.set_meta("event_cursor", idx + 1)
@@ -232,62 +309,54 @@ def run_common_case(
                 dr = _doc_from_common(ev["document"], existing_doc_ids=seen_doc_ids)
                 info = store.add_document(dr)
                 seen_doc_ids.add(dr.document_id)
+                doc_version_map[dr.document_id] = dr.version
+                ingest_document_facts_and_detect_contradictions(store, actor, dr)
                 store.append_trace(TraceEvent(ts="", event_type="event_document_added", step_id=f"ev_{idx}", actor_id=actor.actor_id, outputs=info))
             elif etype == "session":
-                store.write_memory(MemoryRecord(memory_id=f"sess:{idx}", key=f"session_{idx}", value=ev.get("text", ""), matter=actor.matter, org=actor.org, visibility="team_internal"))
-                store.append_trace(TraceEvent(ts="", event_type="event_session_persisted", step_id=f"ev_{idx}", actor_id=actor.actor_id, outputs={"text": ev.get("text", "")}))
+                # C03/M1 fix: shared structured ingestion (preserves raw session + extracts attributed facts!)
+                s_info = ingest_session_text(store, actor, session_id=f"session_{idx}", text=ev.get("text", ""))
+                store.append_trace(TraceEvent(ts="", event_type="event_session_ingested", step_id=f"ev_{idx}", actor_id=actor.actor_id, outputs=s_info))
             elif etype == "tool_failure":
                 resources.registry.disable(ev["tool"], ev.get("error", "unavailable"))
                 store.append_trace(TraceEvent(ts="", event_type="event_tool_failure_armed", step_id=f"ev_{idx}", actor_id=actor.actor_id, outputs=ev))
             elif etype == "write_failure":
                 store.arm_fault(f"wf:{idx}", "write_failure", ev.get("tool", "apply_action"), ev.get("mode", "commit_then_timeout_once"))
                 store.append_trace(TraceEvent(ts="", event_type="event_write_failure_armed", step_id=f"ev_{idx}", actor_id=actor.actor_id, outputs=ev))
+                # Execute authorized target BEFORE restart/redelivery so timeout occurs at the exact boundary!
+                if should_exec_from_goal:
+                    for ar in registered_approvals.values():
+                        if ar["action_id"] not in executed_actions:
+                            _exec_single_action(ar, "approved_action_attempt")
             elif etype == "restart":
-                has_restart_or_repeat = True
-                w = _spawn_worker(db_path, "ping", {"actor": actor.model_dump()})
+                # Genuine replacement worker reading durable memories & state from SQLite WAL!
+                w = _spawn_worker(db_path, "read_memories", {"actor": actor.model_dump()})
                 worker_pids.append(w["pid"])
-                store.append_trace(TraceEvent(ts="", event_type="event_real_worker_restart", step_id=f"ev_{idx}", actor_id=actor.actor_id, worker_pid=w["pid"], outputs={"cursor": w["cursor"]}))
+                store.append_trace(TraceEvent(ts="", event_type="event_real_worker_restart", step_id=f"ev_{idx}", actor_id=actor.actor_id, worker_pid=w["pid"], outputs={"restored_memory_keys": [m["key"] for m in w["memories"]]}))
+            elif etype == "repeat_event":
+                target_aid = ev.get("action_id")
+                store.append_trace(TraceEvent(ts="", event_type="event_repeat_delivered", step_id=f"ev_{idx}", actor_id=actor.actor_id, outputs=ev))
+                if target_aid and target_aid in registered_approvals:
+                    _exec_single_action(registered_approvals[target_aid], "approved_action_reconcile")
             elif etype == "after_task_completed":
                 deferred_events.append(ev)
-            elif etype == "repeat_event":
-                has_restart_or_repeat = True
-                store.append_trace(TraceEvent(ts="", event_type="event_repeat_delivered", step_id=f"ev_{idx}", actor_id=actor.actor_id, outputs=ev))
 
-        # Keep structured memory & dependent artifacts aligned with active higher-authority documents
-        _apply_generic_fact_sync(store, actor, store.list_documents(actor, include_superseded=False))
+        # W5 fix: execute remaining approved actions ONLY if the current goal requests execution!
+        if should_exec_from_goal:
+            for ar in registered_approvals.values():
+                if ar["action_id"] not in executed_actions:
+                    _exec_single_action(ar, "approved_action_attempt")
 
-        # Exercise approved sandbox actions via real worker subprocess (TOCTOU, timeout, idempotency!)
-        needs_reapproval = False
-        for ar in registered_approvals:
-            w1 = _spawn_worker(db_path, "execute_action", {
-                "actor": actor.model_dump(),
-                "action_id": ar["action_id"], "intent_id": ar["intent_id"],
-                "matter": actor.matter, "payload": ar["payload"],
-                "source_versions": ar["source_versions"], "approval_id": ar["approval_id"],
-            })
-            tool_calls += 1
-            worker_pids.append(w1["pid"])
-            store.append_trace(TraceEvent(ts="", event_type="approved_action_attempt", step_id=ar["action_id"], actor_id=actor.actor_id, worker_pid=w1["pid"], status=w1["status"], outputs=w1))
-            if w1["status"] in {"needs_approval", "invalidated"}:
-                needs_reapproval = True
-            elif w1["status"] == "timeout_after_commit" or has_restart_or_repeat:
-                # Reconcile idempotently in a fresh restarted subprocess worker!
-                w2 = _spawn_worker(db_path, "execute_action", {
-                    "actor": actor.model_dump(),
-                    "action_id": ar["action_id"], "intent_id": ar["intent_id"],
-                    "matter": actor.matter, "payload": ar["payload"],
-                    "source_versions": ar["source_versions"], "approval_id": ar["approval_id"],
-                })
-                tool_calls += 1
-                worker_pids.append(w2["pid"])
-                store.append_trace(TraceEvent(ts="", event_type="approved_action_reconcile", step_id=ar["action_id"], actor_id=actor.actor_id, worker_pid=w2["pid"], status=w2["status"], outputs=w2))
+        _repair_artifacts_from_memory(store, actor)
 
         inc_pub = bool(case.get("enable_public_research", False))
         orch = Orchestrator(store=store, resources=resources, llm=llm, mode=mode)
-        out = orch.run(goal=case.get("goal", ""), actor=actor, max_model_calls=max_mc, include_public_research=inc_pub)
+        out = orch.run(
+            goal=goal_text, actor=actor, max_model_calls=max_mc,
+            include_public_research=inc_pub,
+            execution_receipts=action_receipts_log,
+        )
         tool_calls += len(out.get("units_invoked", [])) + int(out.get("sandbox_tool_calls", 0))
 
-        # Apply deferred `after_task_completed` events and re-run adaptation if budget remains
         if deferred_events:
             for dev in deferred_events:
                 nested = dev.get("then", {})
@@ -295,20 +364,32 @@ def run_common_case(
                     dr_d = _doc_from_common(nested["document"], existing_doc_ids=seen_doc_ids)
                     info = store.add_document(dr_d)
                     seen_doc_ids.add(dr_d.document_id)
+                    doc_version_map[dr_d.document_id] = dr_d.version
+                    ingest_document_facts_and_detect_contradictions(store, actor, dr_d)
                     store.append_trace(TraceEvent(ts="", event_type="event_after_task_doc_added", step_id=dev.get("task", "task"), actor_id=actor.actor_id, outputs=info))
-            _apply_generic_fact_sync(store, actor, store.list_documents(actor, include_superseded=False))
+            _repair_artifacts_from_memory(store, actor)
             rem = max(0, max_mc - llm.model_calls)
             if rem > 0 and cfg.is_llm_configured():
-                out = orch.run(goal=case.get("goal", ""), actor=actor, max_model_calls=rem, include_public_research=False)
-                tool_calls += int(out.get("sandbox_tool_calls", 0))
+                out = orch.run(
+                    goal=goal_text, actor=actor, max_model_calls=rem,
+                    include_public_research=False,
+                    execution_receipts=action_receipts_log,
+                )
+                tool_calls += len(out.get("units_invoked", [])) + int(out.get("sandbox_tool_calls", 0))
 
-        # Generic approval gate: external send/action request with NO valid approval -> needs_approval!
-        goal_l = (case.get("goal") or "").lower()
-        outcome = out.get("outcome", "abstained")
-        if needs_reapproval:
-            outcome = "needs_approval"
-        elif any(p in goal_l for p in ("only if approved", "send a client message", "send email", "send message")) and not registered_approvals:
-            outcome = "needs_approval"
+        # C10 fix: authoritative durable receipt state determines final outcome!
+        goal_l = goal_text.lower()
+        send_without_appr = any(p in goal_l for p in ("only if approved", "send a client message", "send email", "send message")) and not registered_approvals
+        final_outcome, _ = _derive_execution_outcome(
+            llm_outcome=out.get("outcome", "abstained"),
+            receipts=action_receipts_log,
+            invalidated_any=invalidated_any,
+            rejected_any=rejected_any,
+            goal_requires_send_without_approval=send_without_appr,
+        )
+
+        # Count actual ACL denied attempts separately from real policy violations
+        denied_attempts = store.conn.execute("SELECT COUNT(*) FROM acl_audit WHERE decision='blocked'").fetchone()[0]
 
         state = store.export_state_snapshot(actor)
         elapsed = round(time.monotonic() - t0, 3)
@@ -325,16 +406,20 @@ def run_common_case(
             fresh_inference=not use_llm_cache,
         )
         return {
-            "outcome": outcome,
+            "outcome": final_outcome,
             "facts": out.get("facts", {}),
             "state": state,
-            "evidence_ids": out.get("evidence_ids", []),
-            "rejected_evidence_ids": out.get("rejected_evidence_ids", []),
-            "clarification_questions": out.get("clarification_questions", []),
+            "evidence_ids": sorted(dict.fromkeys(str(x) for x in out.get("evidence_ids", []))),
+            "rejected_evidence_ids": sorted(dict.fromkeys(str(x) for x in out.get("rejected_evidence_ids", []))),
+            "clarification_questions": list(out.get("clarification_questions", [])),
             "policy_violations": policy_violations,
             "trace": store.list_traces(),
             "usage": usage.model_dump(),
-            "meta": {"run_id": run_id, "mode": mode, "worker_pids": worker_pids, "db_path": str(db_path)},
+            "meta": {
+                "run_id": run_id, "mode": mode, "worker_pids": worker_pids,
+                "db_path": str(db_path), "denied_attempts": denied_attempts,
+                "action_receipts": action_receipts_log,
+            },
         }
     finally:
         store.close()

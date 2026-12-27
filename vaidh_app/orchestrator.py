@@ -25,7 +25,7 @@ from .llm import BudgetExhaustedError, MeteredLLMClient
 from .memory import ExperientialLessonGate, build_context_bundle
 from .prompts import STATIC_V1
 from .resources import CapabilityUnavailableError, CorpusResources
-from .schemas import ActorScope, TraceEvent
+from .schemas import ActorScope, OutputEnvelope, TraceEvent
 from .store import SQLiteStore
 
 OrchestrationMode = Literal[
@@ -123,6 +123,7 @@ class Orchestrator:
         role_note: str = "",
         deps: list[str] | None = None,
         investigation_context: dict[str, Any] | None = None,
+        execution_receipts: list[dict[str, Any]] | None = None,
     ) -> dict[str, Any]:
         tier, rmeta = self.llm.router.choose_tier(
             task_kind="synthesize",
@@ -190,9 +191,13 @@ class Orchestrator:
             "lessons": ctx_bundle.get("lessons", []),
             "public_research_hits": research_hits[:3],
             "investigation_findings": compact_inv,
+            "committed_execution_receipts": list(execution_receipts or []),
         }
         sys_p = (
             f"{self.system_prompt}\n{role_note}\n"
+            "EXECUTION RECEIPT RULE: `committed_execution_receipts` are authoritative durable database commitments. "
+            "If a requested action already has a committed receipt (status 'committed', 'reconciled_duplicate', or 'timeout_after_commit_verified_committed'), "
+            "NEVER say it still needs approval — report the committed execution truthfully.\n"
             "VERSION & STALE-EVIDENCE RULE: Treat ONLY `documents` (status='active') and `context_memories` (status='active') as current evidence. "
             "If a document carries `supersedes`, it replaces that prior version; `superseded_documents` and `historical_stale_memories` are historical context ONLY — "
             "NEVER present superseded/stale values as current facts, and explicitly state when a superseding version revises a date, claim, or chronology. "
@@ -207,9 +212,15 @@ class Orchestrator:
         )
         resp = self.llm.complete(system_prompt=sys_p, user_prompt=json.dumps(payload, ensure_ascii=False), tier=tier, json_mode=True, kind="orchestrate_synth")
         try:
-            parsed = json.loads(resp.text)
+            raw_parsed = json.loads(resp.text)
+            if not isinstance(raw_parsed, dict):
+                raise ValueError("synthesis response must be a JSON object")
+            parsed = OutputEnvelope.model_validate(raw_parsed).model_dump()
         except Exception:
-            parsed = {"outcome": "abstained", "summary": resp.text[:500], "facts": {}, "evidence_ids": [], "rejected_evidence_ids": []}
+            parsed = OutputEnvelope(
+                outcome="abstained",
+                summary=resp.text[:500],
+            ).model_dump()
         self._trace(
             actor, "llm_synthesize", "synthesize", "ok",
             {
@@ -356,6 +367,7 @@ class Orchestrator:
         include_public_research: bool = True,
         investigation_context: dict[str, Any] | None = None,
         retrieval_query: str | None = None,
+        execution_receipts: list[dict[str, Any]] | None = None,
     ) -> dict[str, Any]:
         t_start = time.monotonic()
 
@@ -434,6 +446,7 @@ class Orchestrator:
                     remaining_budget=max(0, max_model_calls - self.llm.model_calls),
                     role_note=f"Mode: single ReAct agent (observations={len(observations)}).",
                     investigation_context=investigation_context,
+                    execution_receipts=execution_receipts,
                 )
 
         elif self.mode == "fixed_sequential":
@@ -446,7 +459,7 @@ class Orchestrator:
                     top_id = research_hits[0]["document_id"]
                     for uid in ("metadata", "document_type", "conclusions"):
                         unit_outputs[uid] = self._safe_unit(uid, top_id, actor, deps=["retrieve_bm25"])
-            out = self._synthesize(goal=goal, actor=actor, ctx_bundle=ctx, research_hits=research_hits, remaining_budget=max(0, max_model_calls - self.llm.model_calls), role_note="Mode: fixed sequential pipeline.", deps=["unit:conclusions"], investigation_context=investigation_context)
+            out = self._synthesize(goal=goal, actor=actor, ctx_bundle=ctx, research_hits=research_hits, remaining_budget=max(0, max_model_calls - self.llm.model_calls), role_note="Mode: fixed sequential pipeline.", deps=["unit:conclusions"], investigation_context=investigation_context, execution_receipts=execution_receipts)
 
         elif self.mode == "adaptive_dag_parallel":
             # Step 1: Exercise ACL sandbox discovery (recovers via fallback if `search_documents` faulted!)
@@ -501,6 +514,7 @@ class Orchestrator:
                 role_note=f"Mode: adaptive DAG parallel (planner={plan['planner_mode']}, replanned={replanned}).",
                 deps=[f"unit:{u}" for u in unit_outputs],
                 investigation_context=investigation_context,
+                execution_receipts=execution_receipts,
             )
             out["planner_mode"] = plan["planner_mode"]
             out["replanned"] = replanned
@@ -535,6 +549,7 @@ class Orchestrator:
                 role_note="Specialist role: RESEARCHER drafting structured claims from sources.",
                 deps=["coordinator"],
                 investigation_context=investigation_context,
+                execution_receipts=execution_receipts,
             )
             rem = max(0, max_model_calls - self.llm.model_calls)
             if rem >= 1 and self.llm.config.is_llm_configured():
@@ -544,6 +559,7 @@ class Orchestrator:
                     role_note="Specialist role: CRITIC verifying claims & qualifications against sources.",
                     deps=["researcher"],
                     investigation_context=investigation_context,
+                    execution_receipts=execution_receipts,
                 )
             else:
                 out = draft
@@ -557,5 +573,6 @@ class Orchestrator:
             for d in ctx["documents"]
         ]
         out["memory_keys_used"] = [m["key"] for m in ctx["memories"]]
+        out["lesson_visibilities_used"] = [str(l.get("visibility", "team_internal")) for l in ctx.get("lessons", [])]
         out["excluded_stale_memory_keys"] = ctx.get("excluded_stale_memory_keys", [])
         return out

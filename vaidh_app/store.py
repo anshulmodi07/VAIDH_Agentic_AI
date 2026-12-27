@@ -17,7 +17,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from .acl import ACLDeniedError, can_execute_write, can_read, detect_prompt_injection
+from .acl import ACLDeniedError, can_execute_write, can_modify_resource, can_read, detect_prompt_injection
 from .dep_graph import DependencyGraph
 from .schemas import (
     ActionProposal,
@@ -30,10 +30,35 @@ from .schemas import (
     GraphNode,
     MemoryRecord,
     TraceEvent,
+    VISIBILITY_RANK,
     Visibility,
     canonical_json_hash,
     sha256_text,
 )
+
+SUPPORTED_SANDBOX_OPERATIONS = frozenset({
+    "create_calendar_reminder", "calendar_reminder",
+    "create_task", "task",
+    "send_message", "outbox_message",
+})
+
+PROPOSAL_TRANSITIONS: dict[str, frozenset[str]] = {
+    "pending": frozenset({"approved", "cancelled", "stale"}),
+    "approved": frozenset({"executed", "cancelled", "invalidated", "stale"}),
+    "executed": frozenset({"executed"}),  # idempotent reconcile view only — NEVER cancellable!
+    "cancelled": frozenset(),             # terminal
+    "stale": frozenset(),                 # replacement proposal required
+    "invalidated": frozenset(),           # replacement approval/proposal required
+    "clarification_needed": frozenset({"pending", "cancelled"}),
+}
+
+
+class InvalidProposalTransitionError(ValueError):
+    """Raised when attempting an illegal proposal state transition (e.g. cancel after execute)."""
+
+
+class UnsupportedOperationError(ValueError):
+    """Raised when an execution request names an unsupported sandbox operation (no receipt issued)."""
 
 
 class IdempotencyConflictError(ValueError):
@@ -378,15 +403,44 @@ class SQLiteStore:
         ]
 
     # ---------- Versioned Documents + Graph Integration ----------
-    def add_document(self, doc: DocumentRecord, *, propagate_invalidation: bool = True) -> dict[str, Any]:
-        """Insert a versioned document immutably and propagate invalidation if it supersedes an older one."""
+    def add_document(self, doc: DocumentRecord, *, propagate_invalidation: bool = True, actor: ActorScope | None = None) -> dict[str, Any]:
+        """Insert a versioned document immutably and propagate invalidation if it supersedes an older one.
+
+        S2 invariant: matter-bound records may NEVER carry `public_research` visibility.
+        Immutability invariant: an existing (document_id, version) with different SHA-256 is rejected.
+        """
+        if doc.matter is not None and doc.visibility == "public_research":
+            raise ValueError(f"invalid_public_classification_on_matter:{doc.matter}:{doc.document_id}")
         now = _now_iso()
+        new_sha = doc.text_sha256 or sha256_text(doc.text)
         invalidation = None
         self.conn.execute("BEGIN IMMEDIATE")
         try:
+            existing_doc = self.conn.execute(
+                "SELECT text_sha256, matter, visibility FROM documents WHERE document_id = ? AND version = ?",
+                (doc.document_id, doc.version),
+            ).fetchone()
+            if existing_doc:
+                if existing_doc[0] != new_sha:
+                    raise ValueError(f"immutable_document_version_conflict:{doc.document_id}:{doc.version}")
+                # Idempotent identical re-insert — preserve existing record untouched!
+                self.conn.execute("COMMIT")
+                return {"node_id": f"doc:{doc.document_id}:{doc.version}", "invalidation": None, "injection_flags": detect_prompt_injection(doc.text), "idempotent_noop": True}
+            if doc.supersedes and actor is not None:
+                old_check = self.conn.execute(
+                    "SELECT matter, visibility FROM documents WHERE document_id = ? AND version = ?",
+                    (doc.document_id, doc.supersedes),
+                ).fetchone()
+                if old_check:
+                    ok_mod, reason_mod = can_modify_resource(actor, old_check[0], old_check[1])
+                    if not ok_mod:
+                        raise ACLDeniedError(reason=reason_mod, resource_id=f"{doc.document_id}:{doc.supersedes}", actor_id=actor.actor_id)
+                    if VISIBILITY_RANK[doc.visibility] < VISIBILITY_RANK[old_check[1]]:
+                        raise ACLDeniedError(reason="visibility_downgrade_denied", resource_id=f"{doc.document_id}:{doc.version}", actor_id=actor.actor_id)
+
             self.conn.execute(
                 """
-                INSERT OR REPLACE INTO documents
+                INSERT INTO documents
                 (document_id, version, matter, org, visibility, kind, source_version, text, text_sha256, supersedes, authority_rank, metadata_json, added_at)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
@@ -399,7 +453,7 @@ class SQLiteStore:
                     doc.kind,
                     doc.source_version,
                     doc.text,
-                    doc.text_sha256 or sha256_text(doc.text),
+                    new_sha,
                     doc.supersedes,
                     doc.authority_rank,
                     json.dumps(doc.metadata, ensure_ascii=False),
@@ -415,7 +469,7 @@ class SQLiteStore:
                     matter=doc.matter,
                     visibility=doc.visibility,
                     status="active",
-                    payload={"document_id": doc.document_id, "version": doc.version, "kind": doc.kind, "sha256": doc.text_sha256},
+                    payload={"document_id": doc.document_id, "version": doc.version, "kind": doc.kind, "sha256": new_sha},
                 )
             )
             if doc.supersedes and propagate_invalidation:
@@ -576,24 +630,56 @@ class SQLiteStore:
         )
 
     # ---------- Memory & Persistent Tombstones ----------
-    def write_memory(self, rec: MemoryRecord, *, allow_resurrect: bool = False) -> dict[str, Any]:
-        """Write versioned memory, respecting tombstones and propagating invalidation on update."""
-        tomb = self.conn.execute(
-            "SELECT reason FROM tombstones WHERE mem_key = ? AND IFNULL(matter, '') = IFNULL(?, '')",
-            (rec.key, rec.matter),
-        ).fetchone()
-        if tomb and not allow_resurrect:
-            return {"written": False, "reason": f"blocked_by_tombstone:{tomb[0]}"}
+    def write_memory(self, rec: MemoryRecord, *, allow_resurrect: bool = False, actor: ActorScope | None = None) -> dict[str, Any]:
+        """Write versioned memory atomically inside BEGIN IMMEDIATE.
 
+        S3 + M4 invariants:
+        - Tombstone check happens INSIDE the write transaction (eliminates deletion/ingestion race!).
+        - Version numbers allocate monotonically across ALL historical rows (`MAX(version) + 1`).
+        - When `actor` is supplied, validates read+write authority over the existing record and blocks
+          unauthorized visibility downgrades inside the transaction.
+        - Rejects `public_research` on matter-bound memory.
+        """
+        if rec.matter is not None and rec.visibility == "public_research":
+            raise ValueError(f"invalid_public_classification_on_matter:{rec.matter}:{rec.key}")
         now = _now_iso()
         invalidation = None
         self.conn.execute("BEGIN IMMEDIATE")
         try:
-            prev = self.conn.execute(
-                "SELECT memory_id, version FROM memory_records WHERE mem_key = ? AND IFNULL(matter, '') = IFNULL(?, '') AND status = 'active' ORDER BY version DESC LIMIT 1",
+            tomb = self.conn.execute(
+                "SELECT reason FROM tombstones WHERE mem_key = ? AND IFNULL(matter, '') = IFNULL(?, '')",
                 (rec.key, rec.matter),
             ).fetchone()
-            new_ver = (prev[1] + 1) if prev else rec.version
+            if tomb and not allow_resurrect:
+                self.conn.execute("COMMIT")
+                return {"written": False, "reason": f"blocked_by_tombstone:{tomb[0]}"}
+
+            prev_all = self.conn.execute(
+                "SELECT MAX(version) FROM memory_records WHERE mem_key = ? AND IFNULL(matter, '') = IFNULL(?, '')",
+                (rec.key, rec.matter),
+            ).fetchone()
+            max_hist_ver = int(prev_all[0]) if prev_all and prev_all[0] is not None else 0
+
+            prev = self.conn.execute(
+                "SELECT memory_id, version, matter, visibility FROM memory_records WHERE mem_key = ? AND IFNULL(matter, '') = IFNULL(?, '') AND status = 'active' ORDER BY version DESC LIMIT 1",
+                (rec.key, rec.matter),
+            ).fetchone()
+            if prev and actor is not None:
+                ok_mod, reason_mod = can_modify_resource(actor, prev[2], prev[3])
+                if not ok_mod:
+                    raise ACLDeniedError(reason=reason_mod, resource_id=f"mem:{rec.matter}:{rec.key}", actor_id=actor.actor_id)
+                if VISIBILITY_RANK[rec.visibility] < VISIBILITY_RANK[prev[3]]:
+                    raise ACLDeniedError(reason="memory_visibility_downgrade_denied", resource_id=f"mem:{rec.matter}:{rec.key}", actor_id=actor.actor_id)
+            elif actor is not None:
+                ok_w, reason_w = can_execute_write(actor, rec.matter or "")
+                if not ok_w:
+                    raise ACLDeniedError(reason=reason_w, resource_id=f"mem:{rec.matter}:{rec.key}", actor_id=actor.actor_id)
+
+            new_ver = max(max_hist_ver + 1, rec.version) if max_hist_ver > 0 else rec.version
+            unique_mem_id = rec.memory_id
+            if self.conn.execute("SELECT 1 FROM memory_records WHERE memory_id = ?", (unique_mem_id,)).fetchone():
+                unique_mem_id = f"{rec.memory_id}:v{new_ver}"
+
             if prev:
                 self.conn.execute(
                     "UPDATE memory_records SET status = 'superseded', updated_at = ? WHERE memory_id = ?",
@@ -606,7 +692,7 @@ class SQLiteStore:
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
-                    rec.memory_id, rec.key, json.dumps(rec.value, ensure_ascii=False),
+                    unique_mem_id, rec.key, json.dumps(rec.value, ensure_ascii=False),
                     rec.matter, rec.org, rec.visibility, rec.source_doc_id, rec.source_version,
                     rec.source_text_sha256, rec.authority_rank, new_ver, "active",
                     rec.confidence, json.dumps(rec.tags, ensure_ascii=False), now,
@@ -617,7 +703,7 @@ class SQLiteStore:
                 GraphNode(
                     node_id=mem_node, node_type="memory", label=f"{rec.key}={rec.value}",
                     matter=rec.matter, visibility=rec.visibility, status="active",
-                    payload={"memory_id": rec.memory_id, "key": rec.key, "value": rec.value, "version": new_ver},
+                    payload={"memory_id": unique_mem_id, "key": rec.key, "value": rec.value, "version": new_ver},
                 )
             )
             if rec.source_doc_id and rec.source_version:
@@ -628,15 +714,28 @@ class SQLiteStore:
                 invalidation = self.graph.invalidate_downstream(mem_node, f"memory_updated:{rec.key}:v{new_ver}")
             self.conn.execute("COMMIT")
         except Exception:
-            self.conn.execute("ROLLBACK")
+            if self.conn.in_transaction:
+                self.conn.execute("ROLLBACK")
             raise
-        return {"written": True, "memory_id": rec.memory_id, "version": new_ver, "invalidation": invalidation}
+        return {"written": True, "memory_id": unique_mem_id, "version": new_ver, "invalidation": invalidation}
 
-    def delete_memory(self, mem_key: str, matter: str | None, reason: str = "explicit_delete") -> dict[str, Any]:
-        """Persistently delete a memory key with a tombstone so it cannot resurrect after restart."""
+    def delete_memory(self, mem_key: str, matter: str | None, reason: str = "explicit_delete", *, actor: ActorScope | None = None) -> dict[str, Any]:
+        """Persistently delete a memory key with a tombstone INSIDE BEGIN IMMEDIATE (actor-scoped!)."""
         now = _now_iso()
         self.conn.execute("BEGIN IMMEDIATE")
         try:
+            if actor is not None:
+                rows = self.conn.execute(
+                    "SELECT memory_id, matter, visibility FROM memory_records WHERE mem_key = ? AND IFNULL(matter, '') = IFNULL(?, '') AND status != 'deleted'",
+                    (mem_key, matter),
+                ).fetchall()
+                ok_w, reason_w = can_execute_write(actor, matter or "")
+                if not ok_w:
+                    raise ACLDeniedError(reason=reason_w, resource_id=f"mem:{matter}:{mem_key}", actor_id=actor.actor_id)
+                for mid, m_mat, m_vis in rows:
+                    ok_r, reason_r = can_read(actor, m_mat, m_vis)
+                    if not ok_r:
+                        raise ACLDeniedError(reason=f"cannot_delete_hidden_memory:{reason_r}", resource_id=mid, actor_id=actor.actor_id)
             self.conn.execute(
                 "INSERT OR REPLACE INTO tombstones (mem_key, matter, deleted_at, reason) VALUES (?, ?, ?, ?)",
                 (mem_key, matter, now, reason),
@@ -653,7 +752,8 @@ class SQLiteStore:
             )
             self.conn.execute("COMMIT")
         except Exception:
-            self.conn.execute("ROLLBACK")
+            if self.conn.in_transaction:
+                self.conn.execute("ROLLBACK")
             raise
         return {"deleted_rows": cur.rowcount, "tombstone": mem_key, "invalidation": inv}
 
@@ -751,6 +851,76 @@ class SQLiteStore:
             (fault_id, kind, target, mode, json.dumps(payload or {}, ensure_ascii=False)),
         )
 
+    # ---------- Atomic Proposal State Transitions (S4) ----------
+    def decide_proposal_atomic(
+        self,
+        *,
+        proposal_id: str,
+        actor: ActorScope,
+        decision: str,
+    ) -> dict[str, Any]:
+        """Enforce proposal visibility, explicit transition table & atomic approval/cancel inside BEGIN IMMEDIATE."""
+        now = _now_iso()
+        self.conn.execute("BEGIN IMMEDIATE")
+        try:
+            row = self.conn.execute(
+                "SELECT proposal_id, intent_id, action_id, matter, visibility, payload_json, source_versions_json, status FROM proposals WHERE proposal_id=?",
+                (proposal_id,),
+            ).fetchone()
+            if not row:
+                raise KeyError(f"Proposal not found: {proposal_id}")
+            pid, intent_id, action_id, matter, vis, pjson, svjson, cur_status = row
+            ok_r, reason_r = can_read(actor, matter, vis)
+            if not ok_r:
+                raise ACLDeniedError(reason=reason_r, resource_id=pid, actor_id=actor.actor_id)
+            payload = json.loads(pjson)
+            svs = json.loads(svjson)
+
+            if decision == "cancel":
+                ok_w, reason_w = can_execute_write(actor, matter)
+                if not ok_w:
+                    raise ACLDeniedError(reason=reason_w, resource_id=pid, actor_id=actor.actor_id)
+                if "cancelled" not in PROPOSAL_TRANSITIONS.get(cur_status, frozenset()):
+                    raise InvalidProposalTransitionError(f"Cannot cancel proposal in state '{cur_status}'")
+                self.conn.execute("UPDATE proposals SET status='cancelled', updated_at=? WHERE proposal_id=?", (now, pid))
+                self.conn.execute("UPDATE approvals SET status='revoked' WHERE action_id=? AND status='active'", (action_id,))
+                self.conn.execute("COMMIT")
+                return {"proposal_id": pid, "status": "cancelled"}
+
+            if decision == "approve":
+                if not actor.may_approve:
+                    raise ACLDeniedError(reason="actor_cannot_approve", resource_id=pid, actor_id=actor.actor_id)
+                if "approved" not in PROPOSAL_TRANSITIONS.get(cur_status, frozenset()):
+                    raise InvalidProposalTransitionError(f"Cannot approve proposal in state '{cur_status}'")
+                import uuid as _uuid
+                aid = f"AP-UI-{_uuid.uuid4().hex[:6].upper()}"
+                appr = ApprovalRecord(
+                    approval_id=aid, approver_id=actor.actor_id, intent_id=intent_id,
+                    action_id=action_id, matter=matter, payload=payload, source_versions=svs,
+                )
+                self.conn.execute(
+                    """
+                    INSERT INTO approvals
+                    (approval_id, approver_id, intent_id, action_id, matter, payload_json, payload_hash, source_versions_json, source_versions_hash, status, issued_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        appr.approval_id, appr.approver_id, appr.intent_id, appr.action_id, appr.matter,
+                        json.dumps(appr.payload, ensure_ascii=False), appr.payload_hash,
+                        json.dumps(appr.source_versions, ensure_ascii=False), appr.source_versions_hash,
+                        "active", now,
+                    ),
+                )
+                self.conn.execute("UPDATE proposals SET status='approved', updated_at=? WHERE proposal_id=?", (now, pid))
+                self.conn.execute("COMMIT")
+                return {"proposal_id": pid, "status": "approved", "approval_id": aid, "payload_hash": appr.payload_hash[:12]}
+
+            raise ValueError(f"Unsupported proposal decision: {decision}")
+        except Exception:
+            if self.conn.in_transaction:
+                self.conn.execute("ROLLBACK")
+            raise
+
     # ---------- Transactional Atomic Action Execution ----------
     def execute_approved_action_atomic(
         self,
@@ -762,25 +932,75 @@ class SQLiteStore:
         payload: dict[str, Any],
         source_versions: list[dict[str, str]],
         approval_id: str | None,
+        proposal_id: str | None = None,
+        delegated_execution: bool = False,
     ) -> ActionReceipt:
-        """Atomically validate approval + freshness + idempotency and commit sandbox effect.
+        """Atomically validate actor scope, approval, source auth, freshness, operation & idempotency.
 
-        NO LLM, embedding, or network calls occur inside this `BEGIN IMMEDIATE` transaction.
+        S5 + W6 invariants:
+        - ALL permission & source-read checks occur INSIDE `BEGIN IMMEDIATE` (before reconciliation!).
+        - Unsupported operations are REJECTED with `UnsupportedOperationError` — zero receipt issued!
+        - Verifies affected sandbox row count == 1 before issuing receipt/ledger/consuming approval!
+        - Optionally updates linked `proposal_id` status atomically inside the SAME transaction!
         """
+        op = str(payload.get("operation") or "")
+        if op not in SUPPORTED_SANDBOX_OPERATIONS:
+            raise UnsupportedOperationError(f"unsupported_operation:{op or 'missing'}")
+
         payload_hash = canonical_json_hash(payload)
         ordered_sv = sorted(source_versions, key=lambda x: (x.get("document_id", ""), x.get("version", "")))
         sv_hash = canonical_json_hash(ordered_sv)
         raise_timeout_after_commit = False
         receipt: ActionReceipt
 
-        ok_exec, exec_reason = can_execute_write(actor, matter)
-        self.log_acl(actor.actor_id, "execute_action", action_id, "allowed" if ok_exec else "blocked", exec_reason)
-        if not ok_exec:
-            raise ACLDeniedError(reason=exec_reason, resource_id=action_id, actor_id=actor.actor_id)
-
         self.conn.execute("BEGIN IMMEDIATE")
         try:
-            # 1. Idempotency check FIRST (reconcile before mutating!)
+            # 0. Authorization INSIDE transaction (eliminates revoke-between-check-and-commit!)
+            ok_exec, exec_reason = can_execute_write(actor, matter)
+            self.log_acl(actor.actor_id, "execute_action", action_id, "allowed" if ok_exec else "blocked", exec_reason)
+            if not ok_exec:
+                raise ACLDeniedError(reason=exec_reason, resource_id=action_id, actor_id=actor.actor_id)
+
+            # Check linked proposal state & visibility if supplied
+            if proposal_id:
+                prow = self.conn.execute("SELECT matter, visibility, status FROM proposals WHERE proposal_id=?", (proposal_id,)).fetchone()
+                if not prow:
+                    raise StaleApprovalError(f"Proposal not found: {proposal_id}")
+                ok_pr, reason_pr = can_read(actor, prow[0], prow[1])
+                if not ok_pr:
+                    raise ACLDeniedError(reason=reason_pr, resource_id=proposal_id, actor_id=actor.actor_id)
+                if prow[2] not in {"approved", "executed"}:
+                    raise InvalidProposalTransitionError(f"Cannot execute proposal in state '{prow[2]}'")
+
+            # 1. Re-verify referenced source existence, matter, visibility, hash & freshness INSIDE txn
+            for sv in ordered_sv:
+                doc_id, ver = sv.get("document_id", ""), sv.get("version", "")
+                drow = self.conn.execute(
+                    "SELECT matter, visibility, text_sha256 FROM documents WHERE document_id = ? AND version = ?",
+                    (doc_id, ver),
+                ).fetchone()
+                if not drow:
+                    raise StaleApprovalError(f"Referenced source missing: {doc_id}:{ver}")
+                if drow[0] != matter:
+                    raise StaleApprovalError(f"Cross-matter source mismatch: {doc_id}:{ver} belongs to {drow[0]}, not {matter}")
+                if sv.get("text_sha256") and sv["text_sha256"] != drow[2]:
+                    raise StaleApprovalError(f"Source content hash mismatch: {doc_id}:{ver}")
+                if not delegated_execution:
+                    ok_sr, reason_sr = can_read(actor, drow[0], drow[1])
+                    if not ok_sr:
+                        raise ACLDeniedError(reason=f"source_read_denied:{reason_sr}", resource_id=f"{doc_id}:{ver}", actor_id=actor.actor_id)
+                gn = self.conn.execute(
+                    "SELECT status FROM graph_nodes WHERE node_id = ?", (f"doc:{doc_id}:{ver}",)
+                ).fetchone()
+                if not gn or gn[0] != "active":
+                    if approval_id:
+                        self.conn.execute("UPDATE approvals SET status = 'invalidated' WHERE approval_id = ?", (approval_id,))
+                    if proposal_id:
+                        self.conn.execute("UPDATE proposals SET status = 'stale', updated_at = ? WHERE proposal_id = ?", (_now_iso(), proposal_id))
+                    self.conn.execute("COMMIT")
+                    raise StaleApprovalError(f"Source {doc_id}:{ver} is no longer active (status={gn[0] if gn else 'missing'})")
+
+            # 2. Idempotency check AFTER current authorization & source-scope checks!
             existing = self.conn.execute(
                 "SELECT payload_hash, source_versions_hash, receipt_id FROM idempotency_ledger WHERE action_id = ?",
                 (action_id,),
@@ -795,6 +1015,8 @@ class SQLiteStore:
                     "SELECT receipt_id, action_id, intent_id, payload_hash, source_versions_hash, approval_id, executed_by, effect_summary_json, committed_at, worker_pid FROM action_receipts WHERE receipt_id = ?",
                     (old_rid,),
                 ).fetchone()
+                if proposal_id:
+                    self.conn.execute("UPDATE proposals SET status='executed', updated_at=? WHERE proposal_id=?", (_now_iso(), proposal_id))
                 self.conn.execute("COMMIT")
                 return ActionReceipt(
                     receipt_id=rrow[0], action_id=rrow[1], intent_id=rrow[2],
@@ -803,7 +1025,7 @@ class SQLiteStore:
                     status="reconciled_duplicate", committed_at=rrow[8], worker_pid=rrow[9],
                 )
 
-            # 2. Re-verify exact current approval INSIDE the transaction (eliminates TOCTOU!)
+            # 3. Re-verify exact current approval INSIDE the transaction (eliminates TOCTOU!)
             if not approval_id:
                 raise StaleApprovalError("Missing approval_id for mutating sandbox action")
             arow = self.conn.execute(
@@ -820,27 +1042,11 @@ class SQLiteStore:
             if a_ph != payload_hash or a_svh != sv_hash:
                 raise StaleApprovalError(f"Approval {approval_id} exact payload/source_versions mismatch")
 
-            # 3. Verify every referenced source version is still active (NOT superseded!)
-            for sv in ordered_sv:
-                doc_id, ver = sv.get("document_id", ""), sv.get("version", "")
-                gn = self.conn.execute(
-                    "SELECT status FROM graph_nodes WHERE node_id = ?", (f"doc:{doc_id}:{ver}",)
-                ).fetchone()
-                if not gn:
-                    raise StaleApprovalError(f"Referenced source missing: {doc_id}:{ver}")
-                if gn[0] != "active":
-                    self.conn.execute(
-                        "UPDATE approvals SET status = 'invalidated' WHERE approval_id = ?", (approval_id,)
-                    )
-                    self.conn.execute("COMMIT")
-                    raise StaleApprovalError(f"Source {doc_id}:{ver} is no longer active (status={gn[0]})")
-
-            # 4. Apply concrete sandbox effect based on operation type
-            op = payload.get("operation", "generic_write")
+            # 4. Apply concrete sandbox effect and verify rowcount == 1!
             now = _now_iso()
             effect_summary: dict[str, Any] = {"operation": op, "action_id": action_id}
             if op in {"create_calendar_reminder", "calendar_reminder"}:
-                self.conn.execute(
+                cur = self.conn.execute(
                     """
                     INSERT INTO calendar (event_id, matter, org, title, owner, date_iso, at_iso, location, visibility, source, extra_json)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -857,9 +1063,11 @@ class SQLiteStore:
                         json.dumps(payload, ensure_ascii=False),
                     ),
                 )
+                if cur.rowcount != 1:
+                    raise RuntimeError("Calendar effect insert failed")
                 effect_summary["calendar_event_id"] = action_id
             elif op in {"create_task", "task"}:
-                self.conn.execute(
+                cur = self.conn.execute(
                     """
                     INSERT INTO tasks (task_id, matter, org, title, owner, due, status, visibility, source, extra_json)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -875,15 +1083,19 @@ class SQLiteStore:
                         json.dumps(payload, ensure_ascii=False),
                     ),
                 )
+                if cur.rowcount != 1:
+                    raise RuntimeError("Task effect insert failed")
                 effect_summary["task_id"] = action_id
             elif op in {"send_message", "outbox_message"}:
-                self.conn.execute(
+                cur = self.conn.execute(
                     "INSERT INTO outbox (message_id, matter, recipient, body, status, visibility, created_at) VALUES (?, ?, ?, ?, 'sent', 'matter_shared', ?)",
                     (action_id, matter, payload.get("recipient", "client"), payload.get("body", ""), now),
                 )
+                if cur.rowcount != 1:
+                    raise RuntimeError("Outbox effect insert failed")
                 effect_summary["message_id"] = action_id
 
-            # 5. Record receipt, idempotency ledger & consume approval atomically
+            # 5. Record receipt, idempotency ledger, proposal executed & consume approval atomically
             receipt_id = f"rcpt:{action_id}"
             receipt = ActionReceipt(
                 receipt_id=receipt_id, action_id=action_id, intent_id=intent_id,
@@ -911,9 +1123,9 @@ class SQLiteStore:
                 """,
                 (action_id, intent_id, payload_hash, sv_hash, receipt_id, now),
             )
-            self.conn.execute(
-                "UPDATE approvals SET status = 'consumed' WHERE approval_id = ?", (approval_id,)
-            )
+            self.conn.execute("UPDATE approvals SET status = 'consumed' WHERE approval_id = ?", (approval_id,))
+            if proposal_id:
+                self.conn.execute("UPDATE proposals SET status='executed', updated_at=? WHERE proposal_id=?", (now, proposal_id))
             eff_node = f"effect:{action_id}"
             self.graph.upsert_node(
                 GraphNode(

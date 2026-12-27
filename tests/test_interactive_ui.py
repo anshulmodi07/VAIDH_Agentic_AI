@@ -103,8 +103,8 @@ def test_separated_approval_execution_stale_invalidation_and_idempotency(tmp_pat
     c.post("/api/workspace/add_document", json={
         "run_id": rid, "actor_id": "nisha", "document_id": "notice", "version": "v2", "supersedes": "v1", "kind": "court_notice", "text": "Hearing 23 April",
     })
-    exec1 = c.post("/api/workspace/proposal/decide", json={"run_id": rid, "actor_id": "dev", "proposal_id": p1["proposal_id"], "decision": "execute"}).json()
-    assert exec1["status"] == "invalidated"
+    exec1_r = c.post("/api/workspace/proposal/decide", json={"run_id": rid, "actor_id": "dev", "proposal_id": p1["proposal_id"], "decision": "execute"})
+    assert exec1_r.status_code == 409 and "stale" in exec1_r.json()["detail"].lower()
 
     # Fresh proposal on v2 -> approve -> execute -> retry/reconcile returns reconciled_duplicate!
     p2 = c.post("/api/workspace/proposal/create", json={

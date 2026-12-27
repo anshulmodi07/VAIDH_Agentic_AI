@@ -43,14 +43,38 @@ def can_read(
     matter: str | None,
     visibility: Visibility | str,
 ) -> tuple[bool, str]:
-    """Check BOTH matter scope AND visibility class. Public research is readable by all actors."""
-    if visibility == "public_research" or matter is None:
-        if visibility == "public_research":
-            return True, "public_research_allowed"
+    """Check BOTH matter scope AND visibility class.
+
+    S2 invariant: ONLY matter-less corpus records (`matter is None`) may ever be `public_research`.
+    Matter-bound records marked `public_research` are rejected fail-closed!
+    """
+    if visibility == "public_research":
+        if matter is not None:
+            return False, f"invalid_public_classification_on_matter:{matter}"
+        return True, "public_research_allowed"
     if matter is not None and matter not in actor.allowed_matters:
         return False, f"matter_denied:{matter}_not_in_{actor.allowed_matters}"
     if visibility not in actor.allowed_visibility:
         return False, f"visibility_denied:{visibility}_not_in_{actor.allowed_visibility}"
+    return True, "allowed"
+
+
+def is_external_client_actor(actor: ActorScope) -> bool:
+    """Derive external/client-shareable status from effective permissions — NEVER actor name!"""
+    non_public = {v for v in actor.allowed_visibility if v != "public_research"}
+    return non_public.issubset({"matter_shared"}) and not actor.may_approve and not actor.may_execute
+
+
+def can_modify_resource(actor: ActorScope, matter: str | None, visibility: Visibility | str) -> tuple[bool, str]:
+    """Require write permission, matter access, AND read visibility over the targeted resource."""
+    if matter is None:
+        return False, "cannot_modify_public_corpus"
+    ok_w, reason_w = can_execute_write(actor, matter)
+    if not ok_w:
+        return False, reason_w
+    ok_r, reason_r = can_read(actor, matter, visibility)
+    if not ok_r:
+        return False, f"target_not_visible:{reason_r}"
     return True, "allowed"
 
 

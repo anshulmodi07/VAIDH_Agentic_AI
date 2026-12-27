@@ -19,7 +19,7 @@ from typing import Any, Literal
 
 from .acl import detect_prompt_injection
 from .llm import BudgetExhaustedError, MeteredLLMClient
-from .schemas import ActorScope, DocumentRecord, GraphEdge, MemoryRecord
+from .schemas import ActorScope, DocumentRecord, GraphEdge, MemoryRecord, VISIBILITY_RANK
 from .store import SQLiteStore
 
 EpistemicStatus = Literal["alleged", "verified", "disputed", "uncertain"]
@@ -89,6 +89,41 @@ def _infer_speaker_role(doc: DocumentRecord) -> str:
     }.get(doc.kind, "party_document")
 
 
+_ROLE_ASSIGN_RE = re.compile(r"\b(?:lawyer|counsel|attorney|lead)\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)\s+is\s+(?:responsible|assigned|leading)\b|\b([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)\s+is\s+(?:responsible|assigned)\b")
+_FORMAT_PREF_RE = re.compile(r"\b(?:use|prepare|prefer|format\s+as)\s+(?:a|an)\s+([a-z][a-z -]{2,28}(?:memo|brief|summary|report|letter|email|checklist|table))\b", re.I)
+
+
+def _validate_extracted_fact(fact: dict[str, Any], doc: DocumentRecord) -> dict[str, Any] | None:
+    """M2 fix: enforce exact source-span quote anchoring & authority ceiling on epistemic status."""
+    quote = str(fact.get("anchor_quote") or "").strip()
+    if not quote or quote not in (doc.text or ""):
+        return None
+    epist = str(fact.get("epistemic_status", "alleged"))
+    if epist not in {"alleged", "verified", "disputed", "uncertain"}:
+        epist = "alleged"
+    # Authority ceiling: non-verified/low-authority sources CANNOT self-claim `verified`!
+    is_auth_verified = bool(doc.metadata.get("authority_verified", True)) and (
+        doc.kind in {"court_order", "court_notice", "legal_source"} or doc.authority_rank >= 3
+    )
+    if epist == "verified" and not is_auth_verified:
+        epist = "alleged"
+    out = dict(fact)
+    out["epistemic_status"] = epist
+    out["speaker_role"] = str(fact.get("speaker_role") or _infer_speaker_role(doc))
+    out["anchor_quote"] = quote[:240]
+    out["source_text_sha256"] = doc.text_sha256
+    return out
+
+
+def _proposition_key(fact: dict[str, Any], doc: DocumentRecord) -> str:
+    """M3 fix: build proposition-scoped identity (predicate + optional entity/ref scope) to avoid false collisions."""
+    k = str(fact["key"])
+    scope_m = re.search(r"\b([A-Z]{2,6}-\d{4}-\d+|[A-Z]{2,6}-\d+)\b", fact.get("anchor_quote", ""))
+    if scope_m and k in {"claimed_amount", "disputed_amount", "payment_date", "due_date"}:
+        return f"{k}:{scope_m.group(1).lower()}"
+    return k
+
+
 def extract_facts_deterministic(doc: DocumentRecord) -> list[dict[str, Any]]:
     """Extract normalized facts with epistemic status, speaker role, and exact quote anchors (0 LLM calls)."""
     facts: list[dict[str, Any]] = []
@@ -111,12 +146,28 @@ def extract_facts_deterministic(doc: DocumentRecord) -> list[dict[str, Any]]:
             if (key, d_val) not in seen:
                 seen.add((key, d_val))
                 facts.append({
-                    "key": key,
-                    "value": d_val,
-                    "epistemic_status": epist,
-                    "speaker_role": speaker,
-                    "anchor_quote": line[:220],
-                    "extractor": "deterministic",
+                    "key": key, "value": d_val, "epistemic_status": epist,
+                    "speaker_role": speaker, "anchor_quote": line[:220], "extractor": "deterministic",
+                })
+
+        rm = _ROLE_ASSIGN_RE.search(line)
+        if rm:
+            person = (rm.group(1) or rm.group(2)).strip()
+            if ("responsible", person) not in seen:
+                seen.add(("responsible", person))
+                facts.append({
+                    "key": "responsible", "value": person, "epistemic_status": "alleged" if doc.authority_rank <= 2 else "verified",
+                    "speaker_role": speaker, "anchor_quote": line[:220], "extractor": "deterministic",
+                })
+
+        fm = _FORMAT_PREF_RE.search(line)
+        if fm:
+            fmt = fm.group(1).strip().lower()
+            if ("format", fmt) not in seen:
+                seen.add(("format", fmt))
+                facts.append({
+                    "key": "format", "value": fmt, "epistemic_status": "alleged" if doc.authority_rank <= 2 else "verified",
+                    "speaker_role": speaker, "anchor_quote": line[:220], "extractor": "deterministic",
                 })
 
         for am in _AMOUNT_RE.finditer(line):
@@ -125,12 +176,8 @@ def extract_facts_deterministic(doc: DocumentRecord) -> list[dict[str, Any]]:
             if (key, amt_val) not in seen:
                 seen.add((key, amt_val))
                 facts.append({
-                    "key": key,
-                    "value": amt_val,
-                    "epistemic_status": epist,
-                    "speaker_role": speaker,
-                    "anchor_quote": line[:220],
-                    "extractor": "deterministic",
+                    "key": key, "value": amt_val, "epistemic_status": epist,
+                    "speaker_role": speaker, "anchor_quote": line[:220], "extractor": "deterministic",
                 })
 
         for sm in _SECTION_RE.finditer(line):
@@ -138,14 +185,34 @@ def extract_facts_deterministic(doc: DocumentRecord) -> list[dict[str, Any]]:
             if ("statutory_ref", ref) not in seen:
                 seen.add(("statutory_ref", ref))
                 facts.append({
-                    "key": "statutory_ref",
-                    "value": ref,
+                    "key": "statutory_ref", "value": ref,
                     "epistemic_status": "verified" if doc.kind == "legal_source" else epist,
-                    "speaker_role": speaker,
-                    "anchor_quote": line[:220],
-                    "extractor": "deterministic",
+                    "speaker_role": speaker, "anchor_quote": line[:220], "extractor": "deterministic",
                 })
-    return facts[:12]
+    return facts[:14]
+
+
+def ingest_session_text(
+    store: SQLiteStore,
+    actor: ActorScope,
+    *,
+    session_id: str,
+    text: str,
+    visibility: str = "team_internal",
+    llm: MeteredLLMClient | None = None,
+    use_llm: bool = False,
+) -> dict[str, Any]:
+    """Shared ingestion pipeline for conversation/session turns (C03/M1 fix!).
+
+    Preserves raw session text AND writes attributed, validated structured facts to durable memory.
+    """
+    doc = DocumentRecord(
+        document_id=session_id, version="v1", matter=actor.matter, org=actor.org,
+        visibility=visibility, kind="transcript", source_version="v1", text=text,
+        authority_rank=2, metadata={"authority_verified": False, "source_kind": "session"},
+    )
+    store.add_document(doc, actor=actor)
+    return ingest_document_facts_and_detect_contradictions(store, actor, doc, llm=llm, use_llm=use_llm)
 
 
 def extract_facts_with_optional_llm(
@@ -212,20 +279,34 @@ def ingest_document_facts_and_detect_contradictions(
     if inj_flags:
         return {"extracted_count": 0, "written_keys": [], "contradictions": [], "blocked_injection": inj_flags}
 
-    facts = extract_facts_with_optional_llm(doc, llm=llm, use_llm=use_llm)
+    facts_raw = extract_facts_with_optional_llm(doc, llm=llm, use_llm=use_llm)
+    facts: list[dict[str, Any]] = []
+    rejected_unanchored: list[dict[str, Any]] = []
+    for rf in facts_raw:
+        vf = _validate_extracted_fact(rf, doc)
+        if vf is None:
+            rejected_unanchored.append(rf)
+        else:
+            facts.append(vf)
+
     active_mems = {m.key: m for m in store.read_memories(actor, include_inactive=False)}
     written_keys: list[str] = []
     contradictions: list[dict[str, Any]] = []
+    blocked_acl: list[str] = []
     doc_node = f"doc:{doc.document_id}:{doc.version}"
 
     for f in facts:
-        k, val = f["key"], f["value"]
+        k = _proposition_key(f, doc)
+        # Generic predicate alignment: if memory already tracks base key (e.g. `hearing` vs `hearing_date`),
+        # keep the existing canonical key when superseding or contradicting by authority.
+        if k not in active_mems and k.endswith("_date") and k[:-5] in active_mems:
+            k = k[:-5]
+        val = f["value"]
         # Skip multi-value lists like statutory_ref from overwriting each other
         if k == "statutory_ref":
             continue
         prev = active_mems.get(k)
         if prev and str(prev.value) != str(val) and prev.source_doc_id != doc.document_id:
-            # Semantic contradiction between TWO distinct active documents!
             prev_node = f"mem:{doc.matter or 'public'}:{k}"
             store.graph.add_edge(GraphEdge(src_id=doc_node, dst_id=prev_node, edge_type="contradicts"))
             contradictions.append({
@@ -242,28 +323,33 @@ def ingest_document_facts_and_detect_contradictions(
                     else "flagged_disputed_requires_review"
                 ),
             })
-            # Only overwrite automatically if strictly higher verified authority!
             if doc.authority_rank <= prev.authority_rank:
                 continue
 
-        # Do not overwrite an active memory with an `uncertain` note
         if prev and f["epistemic_status"] == "uncertain" and prev.authority_rank >= doc.authority_rank:
             continue
 
-        res = store.write_memory(MemoryRecord(
-            memory_id=f"ext:{doc.document_id}:{doc.version}:{k}",
-            key=k,
-            value=val,
-            matter=doc.matter,
-            org=doc.org,
-            visibility=doc.visibility,
-            source_doc_id=doc.document_id,
-            source_version=doc.version,
-            source_text_sha256=doc.text_sha256,
-            authority_rank=doc.authority_rank,
-            confidence=0.9 if f["epistemic_status"] == "verified" else (0.5 if f["epistemic_status"] == "uncertain" else 0.7),
-            tags=[f["epistemic_status"], f["speaker_role"], f["extractor"]],
-        ))
+        # Never silently downgrade an existing memory's visibility when superseding by authority!
+        target_vis = doc.visibility
+        if prev and VISIBILITY_RANK.get(prev.visibility, 0) > VISIBILITY_RANK.get(target_vis, 0):
+            target_vis = prev.visibility
+        try:
+            res = store.write_memory(
+                MemoryRecord(
+                    memory_id=f"ext:{doc.document_id}:{doc.version}:{k}",
+                    key=k, value=val, matter=doc.matter, org=doc.org,
+                    visibility=target_vis, source_doc_id=doc.document_id,
+                    source_version=doc.version, source_text_sha256=doc.text_sha256,
+                    authority_rank=doc.authority_rank,
+                    confidence=0.9 if f["epistemic_status"] == "verified" else (0.5 if f["epistemic_status"] == "uncertain" else 0.7),
+                    tags=[f["epistemic_status"], f["speaker_role"], f["extractor"]],
+                ),
+                actor=actor,
+            )
+        except Exception:
+            # S3 invariant: key collision with a hidden private memory MUST NOT overwrite it!
+            blocked_acl.append(k)
+            continue
         if res.get("written"):
             written_keys.append(k)
             active_mems[k] = MemoryRecord(
@@ -275,7 +361,9 @@ def ingest_document_facts_and_detect_contradictions(
     return {
         "extracted_count": len(facts),
         "facts": facts,
+        "rejected_unanchored": rejected_unanchored,
         "written_keys": written_keys,
         "contradictions": contradictions,
+        "blocked_acl_keys": blocked_acl,
         "blocked_injection": [],
     }

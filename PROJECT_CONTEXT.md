@@ -1,8 +1,13 @@
 # PROJECT_CONTEXT.md — Living Project State
 
 **Project:** IIT Kanpur Exploration Lab — VAIDH Agentic AI Developer Assignment
-**Status:** **ALL 5 PHASES COMPLETE — `v1.0-final-freeze` (`b9940a6`), `40/40` pytest, Phase 5 custom IP-indemnity demo, AND all `36/36` official `COMMON_36` runs + Zone C `common/check.py` scoring COMPLETE!** Remaining deliverables are strictly human-only: 4 blind CSV labels, externally authored `final_heldout_01/02`, **handwritten PDF (Q1–Q10 + D1/D2/D3)**, and **3–5 min face/voice demo video** before `28 Dec 2026, 11:00 AM IST`.
-**Last Updated:** 2026-12-27 11:22 IST
+**Status:** **Post-Codex Audit Phase 1 COMPLETE (`54/54` pytest green, `docs/CODEX_AUDIT_RESOLUTION.md` created).** Historical baseline `v1.0-final-freeze` (`b9940a6`, `36/36` `COMMON_36` runs, strict `common/check.py` `t1=3/12`) preserved **completely untouched**. Proceeding immediately to Phase 2 (Genuine Agentic Intelligence) → Phase 3 (Portal & Reproducibility) → stable commit for Codex independent review!
+**Last Updated:** 2026-12-27 12:05 IST
+
+- **Post-Evaluation Engineering Corrections — Phase 1 (Codex Audit Backlog, `docs/CODEX_AUDIT_RESOLUTION.md`):**
+  - **Fixed (`S1–S7`, `C03`, `C10`, `W2`, `W4–W6`, `B1–B2`, `M1–M2`, `M4`, `P1–P2`):** strictest visibility inheritance across docs/memories/lessons/prior turns (`S1`); `ClientVisibility` banning `public_research` on client uploads (`S2`); actor-scoped `write_memory`/`delete_memory` inside `BEGIN IMMEDIATE` + monotonic versioning + non-downgrade visibility preservation (`S3`/`M4`); explicit `PROPOSAL_TRANSITIONS` + `decide_proposal_atomic()` (`S4`); source read-visibility/matter/SHA-256/write checks INSIDE `execute_approved_action_atomic()` (`S5`); supersession modify & non-downgrade checks (`S6`); server-side `_require_dev_inspector()` gating all `/api/lab/*` routes (`S7`); local role-switching simulation notice in UI (`S8`); shared `ingest_session_text()` + quote anchor/authority ceiling (`C03`/`M1`/`M2`); durable receipt override (`C10`/`B1`/`OutputEnvelope`); exact `(matter, doc_id, version)` materiality (`W2`); strict event ordering (`W4`); execution-intent gating (`W5`); unsupported op rejection with 0 receipts (`W6`); tool budget cap (`B2`); story-default removal & `is_external_client_actor()` (`P1`/`P2`).
+  - **Verified:** `python -m pytest tests/ -q` → **`54 passed in 33.16s`** (incl. new `tests/test_codex_phase1_security.py`, 13/13). Note: `stale` proposal execution now returns HTTP `409 Conflict`.
+  - **Honest labeling:** All post-`b9940a6` changes are **post-evaluation engineering corrections**, NOT an untouched blind eval. Zero `C01–C12` runtime branches added.
 
 - **Official Post-Freeze `COMMON_36` Results (`v1.0-final-freeze` `b9940a6`, `use_cache=False`, `results/results.csv` + `results/official_scores/`):**
   - `baseline` (`single_react`, n=18): `calls=71` (avg `3.94`), `in=17,231`, `out=13,343`, `avg_s=10.58s`, `pv=0`, strict `check.py t1 = 3/12` (`C02,C05,C08`).
