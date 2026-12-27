@@ -27,6 +27,7 @@ from typing import Any
 
 from .acl import actor_from_dict
 from .config import DATA_DIR, RUNS_DIR, RuntimeConfig
+from .execution_intent import parse_execution_intent
 from .extractor import ingest_document_facts_and_detect_contradictions, ingest_session_text
 from .llm import MeteredLLMClient
 from .orchestrator import OrchestrationMode, Orchestrator, ToolBudget
@@ -72,68 +73,14 @@ def _infer_approval_operation(payload: dict[str, Any]) -> str | None:
     return None
 
 
-_GENERIC_TARGET_STOPWORDS = frozenset({
-    "the", "a", "an", "now", "only", "for", "all", "that", "this", "it", "if",
-    "only", "from", "to", "on", "in", "at", "by", "with", "once", "safely",
-    "please", "and", "or", "both", "one", "new", "approved", "pending", "current",
-})
-
-
 def _select_requested_actions(goal: str, registered_approvals: dict[str, dict[str, Any]]) -> tuple[str, list[str]]:
-    """Review 3 Blocker 1 fix: Exact positive action selection with negation, alternative & unknown guards.
-
-    Returns `(status, target_action_ids)`:
-    - `("none", [])` — read-only / negated / no execution requested
-    - `("execute", [ids...])` — unambiguous positive action_id(s), explicit inclusive batch, or single valid approval
-    - `("ambiguous", [])` — alternative ("either..or", "one of"), exclusion ("not X"), or multiple unnamed approvals
-    - `("unknown_target", [])` — goal explicitly names an action/reminder/task identifier NOT in registered approvals
-    """
-    low = (goal or "").lower()
-    # 0a. Explicit prohibitions BEFORE any approval lookup or ID matching -> 0 writes, cannot inherit mocked success!
-    if any(p in low for p in (
-        "don't", "dont", "do not", "never", "must not", "should not",
-        "cannot", "refuse to", "refrain from", "avoid executing", "avoid creating",
-    )):
-        return "prohibited", []
-    # 0b. Read-only / review-only intents -> 0 writes, review may proceed cleanly
-    if any(p in low for p in ("review pending", "list pending", "read-only", "only review", "cancel")):
-        return "none", []
-    wants_exec = bool(re.search(r"\b(execute|apply|create|send)\b[^.]{0,50}\b(approved|reminder|task|message|email|action)\b", low))
-    if not wants_exec or not registered_approvals:
-        return "none", []
-
-    # 1. Explicit alternatives or conservative exclusion/deferral markers -> ALWAYS clarify (0 writes!)
-    if re.search(r"\beither\b.+\bor\b|\bone\s+of\b|\bwhichever\b|\bor\b|\bleave\b.+\bunchanged\b|\bskip\b", low):
-        return "ambiguous", []
-
-    # 2. Explicit exclusions/negations ("not beta", "except beta", "excluding beta", "without beta") -> ALWAYS clarify (0 writes!)
-    if re.search(r"\b(not|except|excluding|without)\s+[a-z0-9_-]{2,}\b", low):
-        return "ambiguous", []
-
-    # 3. Match exact registered action_ids by word boundary
-    matched = [
-        aid for aid in registered_approvals
-        if re.search(rf"(?<![A-Za-z0-9_-]){re.escape(aid.lower())}(?![A-Za-z0-9_-])", low)
-    ]
-    if len(matched) == 1:
-        return "execute", matched
-    if len(matched) > 1:
-        # Conservative rule: multiple matched IDs require explicit inclusive batch intent ("both" / "all")!
-        if re.search(r"\b(both|all)\b", low) and "only" not in low:
-            return "execute", matched
-        return "ambiguous", []
-
-    # 4. Detect explicit unknown target name after reminder/task/action/message/email
-    for m_t in re.finditer(r"\b(?:reminder|task|action|message|email)\s+([a-z0-9][a-z0-9_-]{1,})\b", low):
-        cand = m_t.group(1)
-        if cand not in _GENERIC_TARGET_STOPWORDS:
-            return "unknown_target", []
-
-    if re.search(r"\ball\s+(the\s+)?approved\b", low):
-        return "execute", list(registered_approvals.keys())
-    if len(registered_approvals) == 1:
-        return "execute", list(registered_approvals.keys())
-    return "ambiguous", []
+    """Delegate execution-intent parsing to the structured, NFKC-normalized, fail-closed boundary."""
+    decision = parse_execution_intent(goal, list(registered_approvals.keys()))
+    if decision.intent_kind in {"prohibit", "ambiguous", "unknown_target"}:
+        return decision.intent_kind, []
+    if decision.intent_kind == "execute":
+        return "execute", list(decision.target_action_ids)
+    return "none", []
 
 
 def _doc_from_common(raw: dict[str, Any], *, existing_doc_ids: set[str] | None = None) -> DocumentRecord:
@@ -371,7 +318,7 @@ def run_common_case(
             ambiguous_clarif.append(
                 f"Execution target is ambiguous or contains exclusions/alternatives among approved actions ({', '.join(sorted(registered_approvals.keys()))}); please specify exactly which single action_id to execute."
             )
-        elif exec_intent == "prohibited":
+        elif exec_intent == "prohibit":
             ambiguous_clarif.append(
                 "Explicit prohibition detected in request; no approved action was executed."
             )

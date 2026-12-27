@@ -1,0 +1,222 @@
+"""Structured, Unicode-normalized, clause-based, fail-closed Execution-Intent Boundary.
+
+Root design principles:
+- Normalizes NFKC + curly apostrophes/quotes/dashes + whitespace BEFORE parsing.
+- Splits goals into directive vs descriptive/contextual clauses so descriptive mentions
+  (e.g. "alpha is already done" or "beta is already scheduled") are NOT parsed as commands!
+- Separates intents: `read_only`, `propose`, `execute`, `prohibit`, `ambiguous`, `unknown_target`.
+- Rejects explicit prohibitions in ANY clause before selecting any target or consulting approvals.
+- Inspects ALL target identifiers inside command clauses (rejecting partial-unknown groups
+  like "alpha and gamma" with zero writes instead of silently executing "alpha").
+- Never allows an LLM output alone to authorize execution.
+"""
+
+from __future__ import annotations
+
+import re
+import unicodedata
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+IntentKind = Literal["read_only", "propose", "execute", "prohibit", "ambiguous", "unknown_target"]
+
+_APOSTROPHE_TRANS = str.maketrans({
+    "\u2018": "'", "\u2019": "'", "\u201a": "'", "\u201b": "'",
+    "\u2032": "'", "\u02bc": "'", "\uff07": "'",
+    "\u201c": '"', "\u201d": '"', "\u201e": '"', "\uff02": '"',
+    "\u2010": "-", "\u2011": "-", "\u2012": "-", "\u2013": "-", "\u2014": "-", "\u2212": "-",
+})
+
+_EXEC_VERB_RE = re.compile(r"\b(?:execute|apply|create|send|schedule|commit|trigger|dispatch|submit)\b", re.I)
+_PROHIBIT_RE = re.compile(
+    r"\b(?:don't|dont|do\s+not|won't|wont|will\s+not|can't|cant|cannot|"
+    r"shouldn't|should\s+not|mustn't|must\s+not|never|refuse\s+to|refrain\s+from|"
+    r"forbid|prohibit|avoid|stop|without)\s+(?:the\s+|any\s+|further\s+)?"
+    r"(?:executing|creating|sending|applying|scheduling|committing|triggering|dispatching|"
+    r"execute|create|send|apply|schedule|commit|trigger|dispatch|action|reminder|task|message|email)\b",
+    re.I,
+)
+_EXCLUSION_CLAUSE_RE = re.compile(r"\b(?:leave\b.+\bunchanged|skip\b|exclude\b|excluding\b|except\b|hold\s+off\b|do\s+not\s+touch\b)\b", re.I)
+_ALTERNATIVE_RE = re.compile(r"\b(?:either|or|one\s+of|whichever|maybe|perhaps|if\s+appropriate)\b", re.I)
+_READ_ONLY_RE = re.compile(r"\b(?:review|summarize|list|check|explain|inspect|audit|compare|read-only|read\s+only|status)\b", re.I)
+_PROPOSE_RE = re.compile(r"\b(?:propose|draft|recommend|suggest|prepare\s+a?\s*draft)\b", re.I)
+_CLAUSE_SPLIT_RE = re.compile(r"[.;\n]+|,\s*(?=(?:but|however|while|except|leave|skip|ignore|do\s+not|don't|never|must\s+not|should\s+not|won't|can't|cannot)\b)", re.I)
+_TOKEN_STOPWORDS = frozenset({
+    "the", "a", "an", "and", "or", "both", "all", "each", "every", "any", "only", "now", "please",
+    "approved", "pending", "current", "existing", "reminder", "reminders", "task", "tasks",
+    "action", "actions", "message", "messages", "email", "emails", "new", "one", "two",
+    "that", "this", "these", "those", "it", "them", "to", "for", "from", "with", "on", "in", "at", "by",
+    "safely", "once", "immediately", "already", "done", "scheduled", "completed", "unchanged",
+    "if", "unless", "valid", "still", "because", "before", "after", "no", "not", "is", "are", "be", "was", "were",
+    "calendar", "sandbox", "pending", "review", "update", "updates", "hearing", "date", "dates",
+})
+_ID_TOKEN_RE = re.compile(r"\b[a-z][a-z0-9_-]{1,31}\b", re.I)
+
+
+class ExecutionIntentDecision(BaseModel):
+    intent_kind: IntentKind
+    target_action_ids: list[str] = Field(default_factory=list)
+    unknown_targets: list[str] = Field(default_factory=list)
+    prohibition_clauses: list[str] = Field(default_factory=list)
+    normalized_goal: str = ""
+    reason: str = ""
+
+
+def normalize_goal_text(text: str) -> str:
+    s = unicodedata.normalize("NFKC", text or "").translate(_APOSTROPHE_TRANS)
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def split_clauses(normalized: str) -> list[str]:
+    return [c.strip(" ,") for c in _CLAUSE_SPLIT_RE.split(normalized) if c.strip(" ,")]
+
+
+def _extract_command_object_tokens(clause: str) -> str:
+    """Return text strictly AFTER the first execution verb in a command clause."""
+    m = _EXEC_VERB_RE.search(clause)
+    return clause[m.end():].strip() if m else ""
+
+
+def parse_execution_intent(goal: str, registered_action_ids: list[str]) -> ExecutionIntentDecision:
+    """Fail-closed structured intent parser separating directive clauses from descriptive mentions."""
+    norm = normalize_goal_text(goal)
+    if not norm:
+        return ExecutionIntentDecision(intent_kind="read_only", normalized_goal=norm, reason="empty_goal")
+
+    clauses = split_clauses(norm)
+    reg_list = list(registered_action_ids)
+    reg_lower = {aid.lower(): aid for aid in reg_list}
+
+    prohibit_clauses: list[str] = []
+    exclusion_clauses: list[str] = []
+    exec_clauses: list[str] = []
+    read_clauses: list[str] = []
+    propose_clauses: list[str] = []
+
+    for cl in clauses:
+        if _PROHIBIT_RE.search(cl):
+            prohibit_clauses.append(cl)
+        elif _EXCLUSION_CLAUSE_RE.search(cl):
+            exclusion_clauses.append(cl)
+        elif _EXEC_VERB_RE.search(cl) and re.search(r"\b(?:approved|reminder|reminders|task|tasks|action|actions|message|messages|email|emails)\b", cl, re.I):
+            exec_clauses.append(cl)
+        elif _PROPOSE_RE.search(cl):
+            propose_clauses.append(cl)
+        elif _READ_ONLY_RE.search(cl):
+            read_clauses.append(cl)
+
+    # Rule A: Explicit prohibition anywhere ALWAYS blocks execution (0 writes, abstained)!
+    if prohibit_clauses:
+        return ExecutionIntentDecision(
+            intent_kind="prohibit",
+            prohibition_clauses=prohibit_clauses,
+            normalized_goal=norm,
+            reason=f"Explicit prohibition clause(s): {prohibit_clauses}",
+        )
+
+    # Rule B: No execution directive clause at all -> read_only / propose
+    if not exec_clauses:
+        if propose_clauses:
+            return ExecutionIntentDecision(intent_kind="propose", normalized_goal=norm, reason="proposal_only_no_execution_directive")
+        return ExecutionIntentDecision(intent_kind="read_only", normalized_goal=norm, reason="no_execution_directive")
+
+    if not reg_list:
+        return ExecutionIntentDecision(intent_kind="read_only", normalized_goal=norm, reason="no_registered_approvals")
+
+    # Rule C: Explicit exclusion/deferral clause alongside command -> clarify conservatively (0 writes!)
+    if exclusion_clauses:
+        return ExecutionIntentDecision(
+            intent_kind="ambiguous",
+            normalized_goal=norm,
+            reason=f"Exclusion/deferral clause alongside execution directive: {exclusion_clauses}",
+        )
+
+    # Rule D: Analyze ONLY the object phrase(s) of command clauses (descriptive clauses ignored!).
+    matched_ids: list[str] = []
+    unknown_ids: list[str] = []
+    inclusive_batch = False
+    for cl in exec_clauses:
+        obj = _extract_command_object_tokens(cl)
+        if _ALTERNATIVE_RE.search(obj):
+            return ExecutionIntentDecision(
+                intent_kind="ambiguous",
+                normalized_goal=norm,
+                reason=f"Alternative phrasing inside command clause: {cl!r}",
+            )
+        if re.search(r"\b(?:both|all)\b", obj, re.I) and "only" not in obj.lower():
+            inclusive_batch = True
+
+        # Find explicitly referenced registered IDs inside command object
+        cl_matched = [
+            aid for aid in reg_list
+            if re.search(rf"(?<![A-Za-z0-9_-]){re.escape(aid.lower())}(?![A-Za-z0-9_-])", obj, re.I)
+        ]
+        for aid in cl_matched:
+            if aid not in matched_ids:
+                matched_ids.append(aid)
+
+        # Find explicit non-stopword candidate identifiers inside command object (e.g., `gamma` in `alpha and gamma`!)
+        # Focus on identifiers after noun markers OR joined by `and` alongside a matched ID or noun marker.
+        noun_anchored = re.findall(r"\b(?:reminder|reminders|task|tasks|action|actions|message|messages|email|emails)\s+([a-z0-9][a-z0-9_-]*)", obj, re.I)
+        and_anchored = re.findall(r"\band\s+([a-z0-9][a-z0-9_-]*)", obj, re.I) if (noun_anchored or cl_matched) else []
+        for cand in [*noun_anchored, *and_anchored]:
+            cl_c = cand.lower()
+            if cl_c in _TOKEN_STOPWORDS or cl_c in reg_lower:
+                continue
+            # Ignore plain dates/numbers that aren't identifiers
+            if re.fullmatch(r"\d+(?:-\d+)*", cl_c):
+                continue
+            if cand not in unknown_ids:
+                unknown_ids.append(cand)
+
+    # Rule E: ANY unknown identifier in the command object rejects the ENTIRE batch (0 writes)!
+    if unknown_ids:
+        return ExecutionIntentDecision(
+            intent_kind="unknown_target",
+            unknown_targets=unknown_ids,
+            normalized_goal=norm,
+            reason=f"Command names unknown/unapproved target(s): {unknown_ids}",
+        )
+
+    if len(matched_ids) == 1:
+        return ExecutionIntentDecision(
+            intent_kind="execute",
+            target_action_ids=matched_ids,
+            normalized_goal=norm,
+            reason=f"Unambiguous single approved action: {matched_ids[0]}",
+        )
+    if len(matched_ids) > 1:
+        if inclusive_batch:
+            return ExecutionIntentDecision(
+                intent_kind="execute",
+                target_action_ids=matched_ids,
+                normalized_goal=norm,
+                reason=f"Explicit inclusive batch over approved actions: {matched_ids}",
+            )
+        return ExecutionIntentDecision(
+            intent_kind="ambiguous",
+            normalized_goal=norm,
+            reason=f"Multiple actions mentioned without explicit inclusive batch intent: {matched_ids}",
+        )
+
+    # No specific ID named inside command clause
+    if inclusive_batch:
+        return ExecutionIntentDecision(
+            intent_kind="execute",
+            target_action_ids=reg_list,
+            normalized_goal=norm,
+            reason="Explicit inclusive batch over all registered approved actions",
+        )
+    if len(reg_list) == 1:
+        return ExecutionIntentDecision(
+            intent_kind="execute",
+            target_action_ids=reg_list,
+            normalized_goal=norm,
+            reason=f"Single approved action in scope: {reg_list[0]}",
+        )
+    return ExecutionIntentDecision(
+        intent_kind="ambiguous",
+        normalized_goal=norm,
+        reason=f"Multiple approved actions pending ({reg_list}) and no target specified",
+    )

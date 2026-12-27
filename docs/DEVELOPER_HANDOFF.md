@@ -2,10 +2,31 @@
 
 Persistent handoff record between **Antigravity** (sole implementation agent on `main`) and **Codex** (independent reviewer).
 
-- **Prior Checkpoints:** `b9940a6` (`v1.0-final-freeze`, **untouched**) · `5076eeb` (original `COMMON_36` results, **untouched**) · `295bc7b` · `6624811` · `1032c06` · `c0816c1` · `edd8b95` · `4e638c2`
-- **Current Checkpoint for Review:** See `git rev-parse HEAD` immediately after this handoff commit (Review 5 fixes addressing ALL 5 remaining items from `docs/REVIEW_HANDOFF.md` @ `4e638c2`).
+- **Prior Checkpoints:** `b9940a6` (`v1.0-final-freeze`, **untouched**) · `5076eeb` (original `COMMON_36` results, **untouched**) · `295bc7b` · `6624811` · `1032c06` · `c0816c1` · `edd8b95` · `4e638c2` · `498f2f6`
+- **Current Checkpoint for Review:** See `git rev-parse HEAD` immediately after this handoff commit (**Review 6 Root-Design Fixes** addressing ALL 4 architectural blockers from `docs/REVIEW_HANDOFF.md` @ `498f2f6` — NO narrow regex band-aids!).
 - **Live LLM Calls Spent in This Pass:** **`0`**
 - **Dataset / Protected Scoring Material Read or Modified:** **None**
+
+---
+
+## 0B. Review 6 Root-Design Fixes (`docs/REVIEW_HANDOFF.md` @ `498f2f6`)
+
+| # | Underlying Design Defect | New Root Module / Fix | Before (`498f2f6`) | After (`HEAD`) |
+| --- | --- | --- | --- | --- |
+| **1. Execution intent & authorization** (`t1_orch` blocker) | Inline ASCII regexes mixed descriptive mentions, Unicode punctuation (`\u2019`/`\u2018`/`\u02bc`), and partial-unknown groups (`"alpha and gamma"`) | **`vaidh_app/execution_intent.py`** (`normalize_goal_text`, `split_clauses`, `parse_execution_intent`): NFKC + apostrophe/quote/dash normalization, clause splitting separating directive vs descriptive phrases, prohibition pre-gate across ALL clauses, full target-token inspection rejecting partial-unknown groups with `0` writes; wired into `vaidh_app/runner.py` (`_select_requested_actions`) | Unicode apostrophes bypassed prohibition; `"gamma only; alpha is already done"` and `"alpha and gamma"` wrote `alpha` | All 9 adversarial cases write `{}` with `0` receipts & `outcome != "success"`; all 3 positive controls (`alpha only`, `alpha only; beta is already scheduled`, `both alpha and beta`) execute exact targets |
+| **2. Experiential lesson causal-chain verification** (`t2_lesson` blocker) | Single-row trace check allowed `step_id` to override mismatched `run_id`/`source_run_id`, ignored contradictory sibling traces in the same run, and accepted bare `{"status": "committed"}` / false fallback flags | **`vaidh_app/memory.py`** (`ExperientialLessonGate.admit_lesson`): whole-run contradiction scan across ALL traces of `source_run_id`; explicit `run_id`/`source_run_id` MUST agree with `source_run_id`; conjunctive proof for timeout/duplicate/reconcile (`receipt_verified is True` + non-empty `receipt`/`receipt_id` + int `duplicate_effects == 0`); explicit `recovered_via_fallback is True` AND `compatible_fallback is True` for `sandbox_tool_fallback_recovered` | Bare `committed`, mismatched `run_id:"other"`, false fallback flags, and contradictory sibling traces admitted | All rejected with explicit reason; 3 existing synthetic positive fixtures updated with `"receipt_id"` (no rule weakened!) |
+| **3. Optimizer claim-level scoring** (`t5_opt` blocker) | Shallow top-level `int`/`float` check missed string/formatted currency numbers, nested dicts, ISO dates, and polarity reversals (`granted` vs `denied`) | **`vaidh_app/claim_evaluator.py`** (`flatten_claims`, `_canon_num_str`, `_extract_source_numbers`, `_check_polarity_contradiction`, `evaluate_case_claims_l1`): recursive claim flattening, exact active `doc_id:version` validation, normalized prefix-currency/comma numeric & ISO-date grounding, bidirectional legal polarity contradiction detection; wired into `scripts/run_phase4_matrix.py` (`_score_case_quality`) | `"999"`, `{"nested":{"fee":"USD 999.00"}}`, wrong ISO dates, `motion:"granted"` vs `"Motion denied."`, `claim:"dismissed"` vs `"Claim allowed."` scored `(True, [])` | All rejected with explicit claim-level reason; supported controls pass `(True, [])`. *(Honest note: suffix currencies like `"999 USD"` and subtle non-lexical paraphrases remain candidates for optional metered L2 verification.)* |
+| **4. Evaluator input integrity** (`t5_eval` blocker) | CSV filtering silently dropped malformed/blank-`trace_id` rows before judging/budget lookup, lacked `case_id` cross-check against bundle metadata, and lacked explicit 1:1 coverage guard | **`vaidh_app/eval_validation.py`** (`HumanTraceLabelRow` strict Pydantic v2, `load_and_validate_label_csv`, `resolve_and_validate_trace_bundles`, `assert_evaluator_coverage`): validates EVERY populated non-`EXAMPLE_ONLY` row pre-filter (`pass`/`fail`, `yes`/`no`, non-empty `trace_id`/`case_id`), enforces uniqueness across CSV & bundles, cross-checks `case_id` when bundle metadata includes it, asserts 1:1 coverage per evaluator; wired into `scripts/run_phase4_matrix.py` (`run_t5_eval`) | Blank `trace_id` passed filter into `eval_llm_judge` (`BudgetExhaustedError 2/2`) | Rejected upfront with `invalid_label_rows` / `invalid_case_id_mismatch` (`0` LLM calls spent!); missing human CSV stays `awaiting_human_labels` |
+
+### Review 6 Verification Evidence
+- **Before-fix baseline on untouched `498f2f6`:** `python -m pytest tests/test_codex_review6_root_fixes.py -q` → **`17 failed, 9 passed in 11.39s`**.
+- **After-fix full offline suite:** `python -m pytest tests/ -q` → **`120 passed in 19.26s`** (incl. **26/26** new parameterized/adversarial tests in `tests/test_codex_review6_root_fixes.py` + `receipt_id` added to the 3 positive recovery fixtures in `test_codex_phase2_intelligence.py`, `test_codex_review5_blockers.py`, and `test_security_and_failure_modes.py`).
+- **Mocked Phase 4 rehearsal (0 live API calls):** `python scripts/run_phase4_matrix.py --mock-rehearsal` → **`mock_rehearsal_ok: true`**, `7/7` assertions `true`, `distinct_sys_prompt_hashes_seen: 16`.
+
+### Readiness Decision After Review 6
+- **Already cleared by Codex at `498f2f6` (eligible from immutable approved checkpoint):** `t4_wf`, `t2_mem`, `ablation`, `t2_models`, `t3_inv`, `budget` (incl. exact-key resume).
+- **Paused awaiting targeted Codex verification at `HEAD`:** `t1_orch`, `t2_lesson`, `t5_opt`, `t5_eval` (note: real human CSV rows in `labels/templates/task5_trace_labels.csv` remain an external human dependency).
+- **External human deliverables (NOT fabricated):** `labels/templates/*.csv`, `final_heldout/final_heldout_01.json` & `02.json`, handwritten PDF, demo video.
 
 ---
 

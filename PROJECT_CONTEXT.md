@@ -1,8 +1,15 @@
 # PROJECT_CONTEXT.md — Living Project State
 
 **Project:** IIT Kanpur Exploration Lab — VAIDH Agentic AI Developer Assignment
-**Status:** **Review 5 Correction Pass COMPLETE (`docs/REVIEW_HANDOFF.md` @ `4e638c2`) — ALL 5 remaining items fixed (prohibitions pre-gate, exact recovery-identity lesson gate + `sandbox_tool_fallback_recovered` + DB-derived proof, exact-version + numeric grounded `_score_case_quality`, strict Zone B 1:1 `t5_eval` join, exact unique `expected_arm_ids` resume keys).** Historical baseline `v1.0-final-freeze` (`b9940a6`, `36/36` `COMMON_36` runs, strict `common/check.py` `t1=3/12`) preserved **completely untouched**.
-**Last Updated:** 2026-12-27 14:09 IST
+**Status:** **Review 6 Root-Design Correction Pass COMPLETE (`docs/REVIEW_HANDOFF.md` @ `498f2f6`) — ALL 4 remaining blockers resolved at their architectural root (`vaidh_app/execution_intent.py`, `vaidh_app/claim_evaluator.py`, `vaidh_app/eval_validation.py`, whole-run causal-chain gate in `vaidh_app/memory.py`). `120 passed in 19.26s`, `mock_rehearsal_ok: true` (`7/7` assertions, `0` live LLM calls). Affected sections (`t1_orch`, `t2_lesson`, `t5_opt`, `t5_eval`) paused for Codex verification; 6 sections (`t4_wf`, `t2_mem`, `ablation`, `t2_models`, `t3_inv`, `budget`) already cleared at `498f2f6`.** Historical baseline `v1.0-final-freeze` (`b9940a6`, `36/36` `COMMON_36` runs, strict `common/check.py` `t1=3/12`) preserved **completely untouched**.
+**Last Updated:** 2026-12-27 14:37 IST
+
+- **Review 6 Root-Design Fixes (`docs/REVIEW_HANDOFF.md` @ `498f2f6` → `docs/DEVELOPER_HANDOFF.md`):**
+  - **Before-fix (`498f2f6`):** `tests/test_codex_review6_root_fixes.py` → **`17 failed, 9 passed in 11.39s`**.
+  - **Root modules added:** `vaidh_app/execution_intent.py` (NFKC + Unicode punctuation normalization, directive-vs-descriptive clause split, prohibition pre-gate, partial-unknown target rejection); `vaidh_app/claim_evaluator.py` (recursive claim flattening, exact `doc_id:version`, prefix-currency/comma numeric & ISO-date grounding, legal polarity contradiction detection); `vaidh_app/eval_validation.py` (strict Pydantic v2 pre-filter validation, uniqueness check, `case_id` bundle cross-check, 1:1 evaluator coverage guard). Wired into `vaidh_app/runner.py`, `vaidh_app/memory.py` (whole-run contradiction scan + explicit `run_id` agreement + conjunctive receipt/fallback proof), and `scripts/run_phase4_matrix.py`.
+  - **After-fix verification:** `python -m pytest tests/ -q` → **`120 passed in 19.26s`** (updated `receipt_id` in 3 synthetic positive fixtures without weakening `memory.py`); `python scripts/run_phase4_matrix.py --mock-rehearsal` → **`mock_rehearsal_ok: true`** (`7/7` assertions `true`, `distinct_sys_prompt_hashes_seen: 16`, `0` live LLM calls).
+
+- **Review 5 Fixes (`docs/REVIEW_HANDOFF.md` @ `4e638c2`):** Codex independently verified `498f2f6` (`94/94` pytest, `7/7` rehearsal assertions) and cleared 6 sections (`t4_wf`, `t2_mem`, `ablation`, `t2_models`, `t3_inv`, `budget` + resume checks).
 
 - **Review 4 Fixes (`docs/REVIEW_HANDOFF.md` → `docs/DEVELOPER_HANDOFF.md`):**
   - **Before-fix (`edd8b95`):** `tests/test_codex_review4_probes.py` → **`4 failed in 1.83s`**.

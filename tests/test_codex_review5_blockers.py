@@ -109,7 +109,7 @@ def test_lesson_rejects_substring_run_id_and_contradictory_receipt_proof(tmp_pat
         # Positive control: exact run identity + consistent receipt proof + 0 duplicates!
         seq_ok = store.append_trace(TraceEvent(
             ts="", event_type="approved_action_reconcile", step_id="run_GOOD", actor_id="lead", status="reconciled_duplicate",
-            outputs={"source_run_id": "run_GOOD", "receipt_verified": True, "duplicate_effects": 0},
+            outputs={"source_run_id": "run_GOOD", "receipt_verified": True, "receipt_id": "rcpt:good", "duplicate_effects": 0},
         ))
         r_ok = gate.admit_lesson(
             trigger_pattern="write call timed out after submission", failure_mode="timeout_after_commit",

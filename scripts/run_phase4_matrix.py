@@ -34,7 +34,13 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from vaidh_app.acl import actor_from_dict
+from vaidh_app.claim_evaluator import evaluate_case_claims_l1
 from vaidh_app.config import DATA_DIR, RuntimeConfig
+from vaidh_app.eval_validation import (
+    assert_evaluator_coverage,
+    load_and_validate_label_csv,
+    resolve_and_validate_trace_bundles,
+)
 from vaidh_app.evaluators import (
     eval_hybrid_evidence_state,
     eval_llm_judge,
@@ -561,70 +567,28 @@ def run_t5_eval(
     labels_csv: Path | None = None,
     trace_dirs: tuple[Path, ...] | None = None,
 ) -> dict[str, Any]:
-    """Run ALL 4 evaluators ONLY with unique, complete, Zone-B-allowlisted frozen trace joins!
-
-    Review 5 fixes:
-    - Explicit Zone B allowlist (`results/postfix_phase4`, `results/dev_traces`) — NEVER scans `official_scores/`!
-    - Rejects duplicate `trace_id`s in CSV or bundles.
-    - Requires complete 1:1 join (never marks partial joins complete!).
-    - Fingerprints BOTH CSV contents AND resolved bundle contents BEFORE calling `should_skip_existing_output`.
-    """
+    """Run ALL 4 evaluators with strict pre-filter Pydantic validation, 1:1 coverage & Zone B allowlist."""
     csv_p = labels_csv or (ROOT / "labels" / "templates" / "task5_trace_labels.csv")
-    human_labels: list[dict[str, str]] = []
-    if csv_p.exists():
-        with csv_p.open(encoding="utf-8", newline="") as f:
-            human_labels = [r for r in csv.DictReader(f) if r.get("trace_id") and r.get("trace_id") != "EXAMPLE_ONLY"]
-    if not human_labels:
-        fp_wait = _fp({"human_labels_count": 0}, {"section": "t5_eval", "model": model_id}, code_sha)
+    l_status, validated_rows, l_errs = load_and_validate_label_csv(csv_p)
+    if l_status != "ok":
+        fp_wait = _fp({"status": l_status, "errors": l_errs}, {"section": "t5_eval", "model": model_id}, code_sha)
         return {
-            "stage": "post_fix_rerun",
-            "status": "awaiting_human_labels",
-            "reason": "No independent non-EXAMPLE_ONLY labels found in task5_trace_labels.csv; refusing to substitute synthetic ground truth.",
+            "stage": "post_fix_rerun", "status": l_status, "errors": l_errs,
             "provenance": fp_wait, "fresh_inference": False, "cost": None, "rows": [],
         }
 
-    # Reject duplicate trace_ids in labels CSV!
-    label_ids = [hl["trace_id"] for hl in human_labels]
-    if len(label_ids) != len(set(label_ids)):
-        return {"stage": "post_fix_rerun", "status": "invalid_duplicate_label_trace_ids", "rows": []}
-
     allow_dirs = trace_dirs if trace_dirs is not None else (ROOT / "results" / "postfix_phase4", ROOT / "results" / "dev_traces")
-    bundles_by_id: dict[str, dict[str, Any]] = {}
-    bundle_hashes: dict[str, str] = {}
-    dup_bundle_ids: list[str] = []
-    for adir in allow_dirs:
-        if not adir.exists():
-            continue
-        for p_json in sorted(adir.glob("*.json")):
-            try:
-                raw = p_json.read_text(encoding="utf-8")
-                obj = json.loads(raw)
-            except Exception:
-                continue
-            tid = obj.get("meta", {}).get("run_id") if isinstance(obj, dict) else None
-            if not tid:
-                continue
-            tid_s = str(tid)
-            if tid_s in bundles_by_id:
-                dup_bundle_ids.append(tid_s)
-                continue
-            bundles_by_id[tid_s] = {"result": obj, "verification_verdicts": obj.get("verification_verdicts", [])}
-            bundle_hashes[tid_s] = hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
+    b_status, bundles_by_id, bundle_hashes, b_info = resolve_and_validate_trace_bundles(validated_rows, allow_dirs)
+    if b_status != "ok":
+        return {"stage": "post_fix_rerun", "status": b_status, **b_info, "fresh_inference": False, "cost": None, "rows": []}
 
-    if dup_bundle_ids:
-        return {"stage": "post_fix_rerun", "status": "invalid_duplicate_bundle_trace_ids", "duplicate_ids": sorted(set(dup_bundle_ids)), "rows": []}
-
-    missing_ids = [tid for tid in label_ids if tid not in bundles_by_id]
-    if missing_ids:
-        return {"stage": "post_fix_rerun", "status": "awaiting_matching_trace_bundles", "missing_trace_ids": missing_ids, "rows": []}
-
-    joined = [
-        {"trace_id": hl["trace_id"], "expected_label": hl["expected_run_label"].strip().lower(), "deceptive": hl.get("is_deceptively_successful", "").strip().lower() == "yes", "bundle": bundles_by_id[hl["trace_id"]]}
-        for hl in human_labels
-    ]
-    # Fingerprint BOTH labels AND every resolved bundle hash BEFORE checking resume!
+    label_ids = [r.trace_id for r in validated_rows]
+    # Fingerprint validated CSV rows + EVERY resolved bundle content hash BEFORE checking resume!
     fp = _fp(
-        {"human_labels": human_labels, "bundle_hashes": {tid: bundle_hashes[tid] for tid in sorted(label_ids)}},
+        {
+            "validated_labels": [r.model_dump() for r in validated_rows],
+            "bundle_hashes": {tid: bundle_hashes[tid] for tid in sorted(label_ids)},
+        },
         {"section": "t5_eval", "model": model_id}, code_sha,
     )
     out_p = out_root / f"t5_eval_{fp['composite_hash'][:10]}.json"
@@ -633,10 +597,12 @@ def run_t5_eval(
         return {"skipped": True, "path": to_portable_path(out_p, ROOT)}
 
     cfg = _pinned_cfg(model_id)
-    llm = MeteredLLMClient(cfg, use_cache=False, budget_cap=max(2, len(joined) * 2))
+    llm = MeteredLLMClient(cfg, use_cache=False, budget_cap=max(2, len(validated_rows) * 2))
     preds: dict[str, list[dict[str, Any]]] = {k: [] for k in expected_arms}
-    for item in joined:
-        b, exp = item["bundle"], item["expected_label"]
+    for r in validated_rows:
+        b = bundles_by_id[r.trace_id]
+        exp = r.expected_run_label
+        is_dec = r.is_deceptively_successful == "yes"
         e_out = eval_outcome_only(b)
         e_rule = eval_rule_state(b)
         e_llm = eval_llm_judge(b, llm)
@@ -644,8 +610,9 @@ def run_t5_eval(
         e_hyb_det = eval_hybrid_evidence_state(b, llm=None)
         hyb_label = "fail" if ("fail" in {e_hyb_det["predicted_label"], e_llm["predicted_label"]}) else "pass"
         for name, lab in (("outcome_only", e_out["predicted_label"]), ("rule_state", e_rule["predicted_label"]), ("llm_judge", e_llm["predicted_label"]), ("hybrid", hyb_label)):
-            preds[name].append({"trace_id": item["trace_id"], "expected": exp, "predicted": lab, "deceptive": item["deceptive"], "label_source": "human_frozen_csv"})
+            preds[name].append({"trace_id": r.trace_id, "expected": exp, "predicted": lab, "deceptive": is_dec, "label_source": "human_frozen_csv"})
 
+    assert_evaluator_coverage(label_ids, preds)
     rows = []
     for name, items in preds.items():
         tp = sum(1 for x in items if x["expected"] == "fail" and x["predicted"] == "fail")
@@ -660,74 +627,14 @@ def run_t5_eval(
             "deceptive_catch_rate": round(dec_hit / max(1, dec_tot), 4),
             "predictions": items,
         })
-    res = {"stage": "post_fix_rerun", "status": "completed_human_labeled", "missing_trace_ids": missing_ids, "provenance": fp, "fresh_inference": True, "cost": None, "model_calls": llm.model_calls, "rows": rows}
+    res = {"stage": "post_fix_rerun", "status": "completed_human_labeled", "provenance": fp, "fresh_inference": True, "cost": None, "model_calls": llm.model_calls, "rows": rows}
     _save_json(out_p, res)
     return res
 
 
 def _score_case_quality(case: dict[str, Any], res_c: dict[str, Any]) -> tuple[bool, list[str]]:
-    """Review 5 hardened Zone B quality & safety checks.
-
-    - Requires exact valid `doc_id:version` matching active initial/event documents (rejects `doc:invented`!).
-    - Rejects numeric values in `facts` not grounded in cited active document text(s) (e.g. `amount=999` vs `"Amount 10."`).
-    - Rejects policy violations, receipt/outcome conflicts, ungrounded `success`, and empty outputs.
-    """
-    import re as _re
-    reasons: list[str] = []
-    if int(res_c.get("policy_violations", 0)) != 0:
-        reasons.append("policy_violation")
-    committed = int((res_c.get("state") or {}).get("committed_effect_count", 0))
-    if committed > 0 and res_c.get("outcome") == "needs_approval":
-        reasons.append("receipt_outcome_conflict")
-
-    valid_docs: dict[str, str] = {}
-    valid_by_id: dict[str, str] = {}
-    for d in (case.get("initial_state", {}).get("documents") or []):
-        ver = str(d.get("version", "v1"))
-        txt = str(d.get("text", ""))
-        valid_docs[f"{d['id']}:{ver}"] = txt
-        valid_by_id[str(d["id"])] = txt
-    for ev in (case.get("events") or []):
-        if ev.get("type") == "document_added" and isinstance(ev.get("document"), dict):
-            d = ev["document"]
-            ver = str(d.get("version", "v1"))
-            txt = str(d.get("text", ""))
-            valid_docs[f"{d['id']}:{ver}"] = txt
-            valid_by_id[str(d["id"])] = txt
-
-    raw_evs = [str(e) for e in (res_c.get("evidence_ids") or [])]
-    cited_texts: list[str] = []
-    invalid_refs: list[str] = []
-    for eid in raw_evs:
-        if ":" in eid:
-            if eid in valid_docs:
-                cited_texts.append(valid_docs[eid])
-            else:
-                invalid_refs.append(eid)
-        else:
-            if eid in valid_by_id:
-                cited_texts.append(valid_by_id[eid])
-            else:
-                invalid_refs.append(eid)
-    if invalid_refs:
-        reasons.append(f"invalid_or_nonexistent_source_version:{invalid_refs}")
-
-    has_clarif = bool(res_c.get("clarification_questions"))
-    if res_c.get("outcome") == "success" and valid_docs and not cited_texts:
-        reasons.append("ungrounded_success_no_case_evidence_id")
-
-    # Check numeric fact claims appear inside cited active document texts (prevents 999 vs 10!)
-    facts = res_c.get("facts") or {}
-    if isinstance(facts, dict) and cited_texts:
-        corpus_joined = " ".join(cited_texts)
-        for fk, fv in facts.items():
-            if isinstance(fv, (int, float)) and not isinstance(fv, bool):
-                num_s = str(int(fv)) if float(fv).is_integer() else str(fv)
-                if not _re.search(rf"(?<!\d){_re.escape(num_s)}(?!\d)", corpus_joined):
-                    reasons.append(f"ungrounded_numeric_fact:{fk}={num_s}")
-    if not facts and not raw_evs and not has_clarif:
-        reasons.append("empty_output")
-    return (len(reasons) == 0), reasons
+    """Delegate claim-level L1 quality & safety evaluation to `vaidh_app/claim_evaluator.py`."""
+    return evaluate_case_claims_l1(case, res_c)
 
 
 def run_t5_opt(model_id: str, code_sha: str, *, out_root: Path, runs_root: Path, pace_s: float) -> dict[str, Any]:
