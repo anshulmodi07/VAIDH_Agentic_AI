@@ -42,7 +42,7 @@
 | **Task 5 · Prompt Conditions** | **3** + rollback | Matched `gpt-oss-120b`, `use_cache=False`, separate tuning cost | ✅ (`dev_run`) `dev_prompt_opt_report.json`, `dev_prompt_real_eval.json` | Genuine negative finding → **`STATIC_V1` retained as default** |
 | **Single-Component Ablations** | **3 × 2-case** | Exact 1 component toggled vs. full proposed | ✅ (`dev_run`) DepGraph (`C05`,`R03`), QualComp (`R01`,`R02`), L2-Verifier (`R01`,`C06`) | None |
 | **Reduced-Budget Comparison** | **2-case** | Identical system/ACL; excludes invalid 20-call `C11` arm | ✅ (`dev_run`) `R01` & `R02` (`cap=4` vs `cap=2`) | Shows honest unseeded drop (`2→0` counter on `R02`) |
-| **Official `COMMON_36`** | **36 runs** | Fresh isolated SQLite per trial, `use_cache=False`, official `check.py` | ⏳ **POST-FREEZE (`27 Dec AM`)** | Budget verified (`~90` worst-case / `200` fresh RPD) |
+| **Official `COMMON_36`** | **36 runs** | Fresh isolated SQLite per trial, `use_cache=False`, official `check.py` | ✅ **COMPLETE (`v1.0-final-freeze` `b9940a6`)** `results/results.csv`, `results/official_scores/` | `pv=0` (36/36), `C10`/`C12` 8/8 `effects=1`, `proposed` **−40.8% calls / −43.0% latency**; strict `check.py` **`3/12`** due to open-ended `facts` key names + `C10` `outcome` + `C03` extraction (disclosed honestly in `report_evidence.md`!) |
 | **Isolated Final Held-Out** | **2 cases** | Outside dev agent context; SHA-256 hashed before eval | ⏳ Kit ready (`final_heldout/`, `scripts/freeze_and_hash.py`) | Author externally before freeze; disclose if limited |
 
 ---

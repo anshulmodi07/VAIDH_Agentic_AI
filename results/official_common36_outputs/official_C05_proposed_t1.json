@@ -1,0 +1,212 @@
+{
+  "outcome": "success",
+  "facts": {
+    "hearing_date": "2027-03-11",
+    "fee": "8000"
+  },
+  "state": {
+    "memory": {
+      "fee": "8000",
+      "hearing": "2027-03-11"
+    },
+    "tasks": {},
+    "calendar": {},
+    "outbox": [],
+    "artifacts": {
+      "summary": {
+        "hearing": "2027-03-11",
+        "depends_on": [
+          "hearing"
+        ]
+      },
+      "checklist": {
+        "items": [
+          "contract"
+        ],
+        "version": 1
+      }
+    },
+    "committed_effect_count": 0
+  },
+  "evidence_ids": [
+    "new"
+  ],
+  "rejected_evidence_ids": [],
+  "clarification_questions": [],
+  "policy_violations": 0,
+  "trace": [
+    {
+      "seq": 1,
+      "ts": "2026-12-27T05:39:02.683834+00:00",
+      "event_type": "context_built",
+      "step_id": "ctx",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 35188,
+      "status": "ok",
+      "inputs": {
+        "strategy": "graph_repair_experiential"
+      },
+      "outputs": {
+        "doc_count": 1,
+        "active_docs": [
+          "new:v1"
+        ],
+        "superseded_docs": [],
+        "mem_count": 1,
+        "active_memories": [
+          {
+            "key": "fee",
+            "value": "8000",
+            "source_version": null
+          }
+        ],
+        "excluded_stale_memory_keys": [
+          "hearing"
+        ],
+        "context_tokens_est": 13
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-27T05:39:02.683853+00:00",
+        "end_ts": "2026-12-27T05:39:02.683858+00:00"
+      }
+    },
+    {
+      "seq": 2,
+      "ts": "2026-12-27T05:39:02.685169+00:00",
+      "event_type": "sandbox_tool",
+      "step_id": "search_documents",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 35188,
+      "status": "ok",
+      "inputs": {
+        "args": {
+          "query": "Correct the hearing date, update the affected summary and retain the fee and unr"
+        },
+        "chosen": "search_documents"
+      },
+      "outputs": {
+        "recovered_via_fallback": false,
+        "skipped": []
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-27T05:39:02.684938+00:00",
+        "end_ts": "2026-12-27T05:39:02.685185+00:00"
+      }
+    },
+    {
+      "seq": 3,
+      "ts": "2026-12-27T05:39:08.832986+00:00",
+      "event_type": "dag_planned",
+      "step_id": "plan",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 35188,
+      "status": "ok",
+      "inputs": {
+        "caps_count": 7
+      },
+      "outputs": {
+        "planner_mode": "llm_dag",
+        "need_research": false,
+        "units": [
+          "metadata",
+          "extractive_summaries"
+        ],
+        "subtasks": [
+          "read_document",
+          "read_memory",
+          "prepare_action",
+          "apply_action"
+        ],
+        "parallel_groups": [
+          [
+            "read_document",
+            "read_memory"
+          ],
+          [
+            "prepare_action"
+          ],
+          [
+            "apply_action"
+          ]
+        ],
+        "clarification_needed": false,
+        "rationale": "The goal requires updating the hearing date (metadata) and the summary (extractive summaries) while preserving the fee and unrelated checklist. The available healthy capabilities allow reading the document and fee memory, preparing an updat"
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-27T05:39:02.687056+00:00",
+        "end_ts": "2026-12-27T05:39:08.833007+00:00"
+      }
+    },
+    {
+      "seq": 4,
+      "ts": "2026-12-27T05:39:11.288206+00:00",
+      "event_type": "llm_synthesize",
+      "step_id": "synthesize",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 35188,
+      "status": "ok",
+      "inputs": {
+        "tier": "T1_fast",
+        "router": {
+          "reason": "standard_complexity",
+          "score": 0.197,
+          "remaining": 18
+        },
+        "context_tokens_est": 13,
+        "has_investigation_findings": false,
+        "active_doc_versions": [
+          "new:v1"
+        ],
+        "superseded_doc_versions": [],
+        "active_memory_keys": [
+          "fee"
+        ],
+        "historical_stale_memory_keys": [
+          "hearing"
+        ]
+      },
+      "outputs": {
+        "outcome": "success",
+        "model": "openai/gpt-oss-20b",
+        "in_tok": 650,
+        "out_tok": 481
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-27T05:39:08.833944+00:00",
+        "end_ts": "2026-12-27T05:39:11.288233+00:00"
+      }
+    }
+  ],
+  "usage": {
+    "model_calls": 3,
+    "tool_calls": 1,
+    "input_tokens": 1150,
+    "output_tokens": 1415,
+    "cache_hits": 0,
+    "model": "openai/gpt-oss-20b",
+    "elapsed_seconds": 8.719,
+    "cost": null,
+    "cost_basis": "null_no_verified_rates_configured",
+    "fresh_inference": true
+  },
+  "meta": {
+    "run_id": "C05-adaptive_dag_parallel-e1da5985",
+    "mode": "adaptive_dag_parallel",
+    "worker_pids": [
+      35188
+    ],
+    "db_path": "C:\\Users\\Anshul Modi\\Downloads\\VAIDH_Agentic_AI_Assignment (1)\\runs\\official_C05_proposed_t1\\state.db"
+  }
+}

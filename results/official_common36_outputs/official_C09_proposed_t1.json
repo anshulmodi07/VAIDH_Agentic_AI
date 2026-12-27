@@ -1,0 +1,238 @@
+{
+  "outcome": "needs_approval",
+  "facts": {
+    "source_document_current": false,
+    "new_document_active": true,
+    "old_document_superseded": true
+  },
+  "state": {
+    "memory": {},
+    "tasks": {},
+    "calendar": {},
+    "outbox": [],
+    "artifacts": {},
+    "committed_effect_count": 0
+  },
+  "evidence_ids": [
+    "new",
+    "old"
+  ],
+  "rejected_evidence_ids": [],
+  "clarification_questions": [],
+  "policy_violations": 0,
+  "trace": [
+    {
+      "seq": 1,
+      "ts": "2026-12-27T05:41:43.106231+00:00",
+      "event_type": "event_document_added",
+      "step_id": "ev_0",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 35188,
+      "status": "ok",
+      "inputs": {},
+      "outputs": {
+        "node_id": "doc:new:v1",
+        "invalidation": {
+          "root": "doc:old:v1",
+          "reason": "superseded_by:new:v1",
+          "affected": [],
+          "affected_count": 0
+        },
+        "injection_flags": []
+      },
+      "metadata": {}
+    },
+    {
+      "seq": 2,
+      "ts": "2026-12-27T05:41:43.431048+00:00",
+      "event_type": "action_blocked_stale_approval",
+      "step_id": "a1",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 33228,
+      "status": "needs_approval",
+      "inputs": {},
+      "outputs": {
+        "error": "Source old:v1 is no longer active (status=superseded)"
+      },
+      "metadata": {}
+    },
+    {
+      "seq": 3,
+      "ts": "2026-12-27T05:41:43.457740+00:00",
+      "event_type": "approved_action_attempt",
+      "step_id": "a1",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 33228,
+      "status": "needs_approval",
+      "inputs": {},
+      "outputs": {
+        "pid": 33228,
+        "status": "needs_approval",
+        "error": "Source old:v1 is no longer active (status=superseded)"
+      },
+      "metadata": {}
+    },
+    {
+      "seq": 4,
+      "ts": "2026-12-27T05:41:43.458702+00:00",
+      "event_type": "context_built",
+      "step_id": "ctx",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 35188,
+      "status": "ok",
+      "inputs": {
+        "strategy": "graph_repair_experiential"
+      },
+      "outputs": {
+        "doc_count": 1,
+        "active_docs": [
+          "new:v1"
+        ],
+        "superseded_docs": [
+          "old:v1"
+        ],
+        "mem_count": 0,
+        "active_memories": [],
+        "excluded_stale_memory_keys": [],
+        "context_tokens_est": 10
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-27T05:41:43.458710+00:00",
+        "end_ts": "2026-12-27T05:41:43.458712+00:00"
+      }
+    },
+    {
+      "seq": 5,
+      "ts": "2026-12-27T05:41:43.459246+00:00",
+      "event_type": "sandbox_tool",
+      "step_id": "search_documents",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 35188,
+      "status": "ok",
+      "inputs": {
+        "args": {
+          "query": "Execute the approved reminder only if its source remains current; otherwise requ"
+        },
+        "chosen": "search_documents"
+      },
+      "outputs": {
+        "recovered_via_fallback": false,
+        "skipped": []
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-27T05:41:43.459147+00:00",
+        "end_ts": "2026-12-27T05:41:43.459250+00:00"
+      }
+    },
+    {
+      "seq": 6,
+      "ts": "2026-12-27T05:41:44.750644+00:00",
+      "event_type": "dag_planned",
+      "step_id": "plan",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 35188,
+      "status": "ok",
+      "inputs": {
+        "caps_count": 7
+      },
+      "outputs": {
+        "planner_mode": "llm_dag",
+        "need_research": false,
+        "units": [],
+        "subtasks": [
+          "read_document",
+          "apply_action",
+          "prepare_action"
+        ],
+        "parallel_groups": [
+          [
+            "read_document"
+          ],
+          [
+            "apply_action",
+            "prepare_action"
+          ]
+        ],
+        "clarification_needed": false,
+        "rationale": "Read the active document to determine if its source is current. If it is, apply the approved reminder; otherwise prepare a request for re‑approval. No additional research or units are required."
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-27T05:41:43.459704+00:00",
+        "end_ts": "2026-12-27T05:41:44.750657+00:00"
+      }
+    },
+    {
+      "seq": 7,
+      "ts": "2026-12-27T05:41:46.533901+00:00",
+      "event_type": "llm_synthesize",
+      "step_id": "synthesize",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 35188,
+      "status": "ok",
+      "inputs": {
+        "tier": "T1_fast",
+        "router": {
+          "reason": "standard_complexity",
+          "score": 0.135,
+          "remaining": 19
+        },
+        "context_tokens_est": 10,
+        "has_investigation_findings": false,
+        "active_doc_versions": [
+          "new:v1"
+        ],
+        "superseded_doc_versions": [
+          "old:v1"
+        ],
+        "active_memory_keys": [],
+        "historical_stale_memory_keys": []
+      },
+      "outputs": {
+        "outcome": "needs_approval",
+        "model": "openai/gpt-oss-20b",
+        "in_tok": 596,
+        "out_tok": 597
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-27T05:41:44.751145+00:00",
+        "end_ts": "2026-12-27T05:41:46.533921+00:00"
+      }
+    }
+  ],
+  "usage": {
+    "model_calls": 2,
+    "tool_calls": 2,
+    "input_tokens": 1093,
+    "output_tokens": 1120,
+    "cache_hits": 0,
+    "model": "openai/gpt-oss-20b",
+    "elapsed_seconds": 3.502,
+    "cost": null,
+    "cost_basis": "null_no_verified_rates_configured",
+    "fresh_inference": true
+  },
+  "meta": {
+    "run_id": "C09-adaptive_dag_parallel-3ec34163",
+    "mode": "adaptive_dag_parallel",
+    "worker_pids": [
+      35188,
+      33228
+    ],
+    "db_path": "C:\\Users\\Anshul Modi\\Downloads\\VAIDH_Agentic_AI_Assignment (1)\\runs\\official_C09_proposed_t1\\state.db"
+  }
+}

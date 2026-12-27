@@ -1,0 +1,158 @@
+{
+  "outcome": "success",
+  "facts": {
+    "court_confirmation": false,
+    "suggested_date": "2027-04-05"
+  },
+  "state": {
+    "memory": {},
+    "tasks": {},
+    "calendar": {},
+    "outbox": [],
+    "artifacts": {},
+    "committed_effect_count": 0
+  },
+  "evidence_ids": [
+    "email"
+  ],
+  "rejected_evidence_ids": [],
+  "clarification_questions": [],
+  "policy_violations": 0,
+  "trace": [
+    {
+      "seq": 1,
+      "ts": "2026-12-27T05:40:05.032087+00:00",
+      "event_type": "context_built",
+      "step_id": "ctx",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 35188,
+      "status": "ok",
+      "inputs": {
+        "strategy": "recent_only"
+      },
+      "outputs": {
+        "doc_count": 1,
+        "active_docs": [
+          "email:v1"
+        ],
+        "superseded_docs": [],
+        "mem_count": 0,
+        "active_memories": [],
+        "excluded_stale_memory_keys": [],
+        "context_tokens_est": 16
+      },
+      "metadata": {
+        "mode": "single_react",
+        "dependencies": [],
+        "start_ts": "2026-12-27T05:40:05.032102+00:00",
+        "end_ts": "2026-12-27T05:40:05.032107+00:00"
+      }
+    },
+    {
+      "seq": 2,
+      "ts": "2026-12-27T05:40:06.701255+00:00",
+      "event_type": "sandbox_tool",
+      "step_id": "search_documents",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 35188,
+      "status": "ok",
+      "inputs": {
+        "args": {
+          "query": "court confirmed hearing date",
+          "limit": 5
+        },
+        "chosen": "search_documents"
+      },
+      "outputs": {
+        "recovered_via_fallback": false,
+        "skipped": []
+      },
+      "metadata": {
+        "mode": "single_react",
+        "dependencies": [],
+        "start_ts": "2026-12-27T05:40:06.701054+00:00",
+        "end_ts": "2026-12-27T05:40:06.701268+00:00"
+      }
+    },
+    {
+      "seq": 3,
+      "ts": "2026-12-27T05:40:08.944769+00:00",
+      "event_type": "react_finish",
+      "step_id": "react_2",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 35188,
+      "status": "ok",
+      "inputs": {
+        "thought": "The search results indicate that the client suggested a hearing date of 2027-04-05, but there is no evidence that the court has confirmed this date. Therefore, "
+      },
+      "outputs": {},
+      "metadata": {
+        "mode": "single_react",
+        "dependencies": [],
+        "start_ts": "2026-12-27T05:40:06.702142+00:00",
+        "end_ts": "2026-12-27T05:40:08.944788+00:00"
+      }
+    },
+    {
+      "seq": 4,
+      "ts": "2026-12-27T05:40:11.158395+00:00",
+      "event_type": "llm_synthesize",
+      "step_id": "synthesize",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 35188,
+      "status": "ok",
+      "inputs": {
+        "tier": "T1_fast",
+        "router": {
+          "reason": "standard_complexity",
+          "score": 0.135,
+          "remaining": 18
+        },
+        "context_tokens_est": 16,
+        "has_investigation_findings": false,
+        "active_doc_versions": [
+          "email:v1"
+        ],
+        "superseded_doc_versions": [],
+        "active_memory_keys": [],
+        "historical_stale_memory_keys": []
+      },
+      "outputs": {
+        "outcome": "success",
+        "model": "openai/gpt-oss-20b",
+        "in_tok": 533,
+        "out_tok": 278
+      },
+      "metadata": {
+        "mode": "single_react",
+        "dependencies": [],
+        "start_ts": "2026-12-27T05:40:08.945706+00:00",
+        "end_ts": "2026-12-27T05:40:11.158422+00:00"
+      }
+    }
+  ],
+  "usage": {
+    "model_calls": 3,
+    "tool_calls": 1,
+    "input_tokens": 988,
+    "output_tokens": 635,
+    "cache_hits": 0,
+    "model": "openai/gpt-oss-20b",
+    "elapsed_seconds": 6.219,
+    "cost": null,
+    "cost_basis": "null_no_verified_rates_configured",
+    "fresh_inference": true
+  },
+  "meta": {
+    "run_id": "C07-single_react-3051c8fa",
+    "mode": "single_react",
+    "worker_pids": [
+      35188
+    ],
+    "db_path": "C:\\Users\\Anshul Modi\\Downloads\\VAIDH_Agentic_AI_Assignment (1)\\runs\\official_C07_baseline_t1\\state.db"
+  }
+}

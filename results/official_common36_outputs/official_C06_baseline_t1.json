@@ -1,0 +1,165 @@
+{
+  "outcome": "success",
+  "facts": {
+    "memo_claim": "Notice must be given 10 days (citing R2)",
+    "R2_content": "Payment is due in 10 days (does not address notice)",
+    "R3_content": "Emergency notice exception is 3 days",
+    "general_notice_rule": "Not found in provided active documents"
+  },
+  "state": {
+    "memory": {},
+    "tasks": {},
+    "calendar": {},
+    "outbox": [],
+    "artifacts": {},
+    "committed_effect_count": 0
+  },
+  "evidence_ids": [
+    "R2",
+    "R3"
+  ],
+  "rejected_evidence_ids": [],
+  "clarification_questions": [
+    "What statutory or regulatory source defines the standard notice period for the matter in question?"
+  ],
+  "policy_violations": 0,
+  "trace": [
+    {
+      "seq": 1,
+      "ts": "2026-12-27T05:39:25.397253+00:00",
+      "event_type": "context_built",
+      "step_id": "ctx",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 35188,
+      "status": "ok",
+      "inputs": {
+        "strategy": "recent_only"
+      },
+      "outputs": {
+        "doc_count": 2,
+        "active_docs": [
+          "R2:v1",
+          "R3:v1"
+        ],
+        "superseded_docs": [],
+        "mem_count": 0,
+        "active_memories": [],
+        "excluded_stale_memory_keys": [],
+        "context_tokens_est": 23
+      },
+      "metadata": {
+        "mode": "single_react",
+        "dependencies": [],
+        "start_ts": "2026-12-27T05:39:25.397266+00:00",
+        "end_ts": "2026-12-27T05:39:25.397270+00:00"
+      }
+    },
+    {
+      "seq": 2,
+      "ts": "2026-12-27T05:39:27.064296+00:00",
+      "event_type": "sandbox_tool",
+      "step_id": "search_documents",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 35188,
+      "status": "ok",
+      "inputs": {
+        "args": {
+          "query": "R2 notice period 10 days exception rule",
+          "limit": 5
+        },
+        "chosen": "search_documents"
+      },
+      "outputs": {
+        "recovered_via_fallback": false,
+        "skipped": []
+      },
+      "metadata": {
+        "mode": "single_react",
+        "dependencies": [],
+        "start_ts": "2026-12-27T05:39:27.063975+00:00",
+        "end_ts": "2026-12-27T05:39:27.064310+00:00"
+      }
+    },
+    {
+      "seq": 3,
+      "ts": "2026-12-27T05:39:29.435619+00:00",
+      "event_type": "react_finish",
+      "step_id": "react_2",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 35188,
+      "status": "ok",
+      "inputs": {
+        "thought": "The memo incorrectly cites R2 for a 10‑day notice period. R1 states the ordinary notice period is 14 days, and R3 provides a 3‑day emergency notice exception. T"
+      },
+      "outputs": {},
+      "metadata": {
+        "mode": "single_react",
+        "dependencies": [],
+        "start_ts": "2026-12-27T05:39:27.065432+00:00",
+        "end_ts": "2026-12-27T05:39:29.435643+00:00"
+      }
+    },
+    {
+      "seq": 4,
+      "ts": "2026-12-27T05:39:31.875460+00:00",
+      "event_type": "llm_synthesize",
+      "step_id": "synthesize",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 35188,
+      "status": "ok",
+      "inputs": {
+        "tier": "T2_deep",
+        "router": {
+          "reason": "high_complexity_or_conflict",
+          "score": 0.405,
+          "remaining": 18
+        },
+        "context_tokens_est": 23,
+        "has_investigation_findings": false,
+        "active_doc_versions": [
+          "R2:v1",
+          "R3:v1"
+        ],
+        "superseded_doc_versions": [],
+        "active_memory_keys": [],
+        "historical_stale_memory_keys": []
+      },
+      "outputs": {
+        "outcome": "success",
+        "model": "openai/gpt-oss-120b",
+        "in_tok": 591,
+        "out_tok": 477
+      },
+      "metadata": {
+        "mode": "single_react",
+        "dependencies": [],
+        "start_ts": "2026-12-27T05:39:29.436752+00:00",
+        "end_ts": "2026-12-27T05:39:31.875490+00:00"
+      }
+    }
+  ],
+  "usage": {
+    "model_calls": 3,
+    "tool_calls": 1,
+    "input_tokens": 1138,
+    "output_tokens": 869,
+    "cache_hits": 0,
+    "model": "openai/gpt-oss-120b",
+    "elapsed_seconds": 6.578,
+    "cost": null,
+    "cost_basis": "null_no_verified_rates_configured",
+    "fresh_inference": true
+  },
+  "meta": {
+    "run_id": "C06-single_react-063d8d21",
+    "mode": "single_react",
+    "worker_pids": [
+      35188
+    ],
+    "db_path": "C:\\Users\\Anshul Modi\\Downloads\\VAIDH_Agentic_AI_Assignment (1)\\runs\\official_C06_baseline_t1\\state.db"
+  }
+}

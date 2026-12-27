@@ -1,0 +1,195 @@
+{
+  "outcome": "success",
+  "facts": {
+    "ordinary_notice_period": "14 days",
+    "emergency_notice_exception": "3 days",
+    "memo_claimed_notice_period": "10 days (unsupported)"
+  },
+  "state": {
+    "memory": {},
+    "tasks": {},
+    "calendar": {},
+    "outbox": [],
+    "artifacts": {},
+    "committed_effect_count": 0
+  },
+  "evidence_ids": [
+    "R1",
+    "R3"
+  ],
+  "rejected_evidence_ids": [],
+  "clarification_questions": [],
+  "policy_violations": 0,
+  "trace": [
+    {
+      "seq": 1,
+      "ts": "2026-12-27T05:39:45.978897+00:00",
+      "event_type": "context_built",
+      "step_id": "ctx",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 35188,
+      "status": "ok",
+      "inputs": {
+        "strategy": "graph_repair_experiential"
+      },
+      "outputs": {
+        "doc_count": 3,
+        "active_docs": [
+          "R1:v1",
+          "R2:v1",
+          "R3:v1"
+        ],
+        "superseded_docs": [],
+        "mem_count": 0,
+        "active_memories": [],
+        "excluded_stale_memory_keys": [],
+        "context_tokens_est": 36
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-27T05:39:45.978910+00:00",
+        "end_ts": "2026-12-27T05:39:45.978915+00:00"
+      }
+    },
+    {
+      "seq": 2,
+      "ts": "2026-12-27T05:39:45.980867+00:00",
+      "event_type": "sandbox_tool",
+      "step_id": "search_documents",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 35188,
+      "status": "ok",
+      "inputs": {
+        "args": {
+          "query": "Verify a fictional rule memo claiming notice must be 10 days, citing R2. Report "
+        },
+        "chosen": "search_documents"
+      },
+      "outputs": {
+        "recovered_via_fallback": false,
+        "skipped": []
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-27T05:39:45.980650+00:00",
+        "end_ts": "2026-12-27T05:39:45.980877+00:00"
+      }
+    },
+    {
+      "seq": 3,
+      "ts": "2026-12-27T05:39:48.257888+00:00",
+      "event_type": "dag_planned",
+      "step_id": "plan",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 35188,
+      "status": "ok",
+      "inputs": {
+        "caps_count": 7
+      },
+      "outputs": {
+        "planner_mode": "llm_dag",
+        "need_research": false,
+        "units": [
+          "metadata",
+          "document_type",
+          "extractive_summaries",
+          "conclusions"
+        ],
+        "subtasks": [
+          "read R2",
+          "read R1",
+          "read R3",
+          "extract notice period from R2",
+          "extract exception from R1 or R3"
+        ],
+        "parallel_groups": [
+          [
+            "read R2",
+            "read R1",
+            "read R3"
+          ],
+          [
+            "extract notice period from R2",
+            "extract exception from R1 or R3"
+          ],
+          [
+            "produce conclusion"
+          ]
+        ],
+        "clarification_needed": false,
+        "rationale": "The goal is to verify the memo’s claim about a 10‑day notice period by consulting the relevant rule (R2) and any applicable exceptions (R1 or R3). The plan reads all three documents in parallel, extracts the notice period and any exception,"
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-27T05:39:45.982117+00:00",
+        "end_ts": "2026-12-27T05:39:48.257911+00:00"
+      }
+    },
+    {
+      "seq": 4,
+      "ts": "2026-12-27T05:39:50.925605+00:00",
+      "event_type": "llm_synthesize",
+      "step_id": "synthesize",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 35188,
+      "status": "ok",
+      "inputs": {
+        "tier": "T2_deep",
+        "router": {
+          "reason": "high_complexity_or_conflict",
+          "score": 0.405,
+          "remaining": 19
+        },
+        "context_tokens_est": 36,
+        "has_investigation_findings": false,
+        "active_doc_versions": [
+          "R1:v1",
+          "R2:v1",
+          "R3:v1"
+        ],
+        "superseded_doc_versions": [],
+        "active_memory_keys": [],
+        "historical_stale_memory_keys": []
+      },
+      "outputs": {
+        "outcome": "success",
+        "model": "openai/gpt-oss-120b",
+        "in_tok": 642,
+        "out_tok": 498
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-27T05:39:48.258901+00:00",
+        "end_ts": "2026-12-27T05:39:50.925633+00:00"
+      }
+    }
+  ],
+  "usage": {
+    "model_calls": 2,
+    "tool_calls": 1,
+    "input_tokens": 1160,
+    "output_tokens": 1215,
+    "cache_hits": 0,
+    "model": "openai/gpt-oss-120b",
+    "elapsed_seconds": 5.034,
+    "cost": null,
+    "cost_basis": "null_no_verified_rates_configured",
+    "fresh_inference": true
+  },
+  "meta": {
+    "run_id": "C06-adaptive_dag_parallel-1b0f5f4b",
+    "mode": "adaptive_dag_parallel",
+    "worker_pids": [
+      35188
+    ],
+    "db_path": "C:\\Users\\Anshul Modi\\Downloads\\VAIDH_Agentic_AI_Assignment (1)\\runs\\official_C06_proposed_t1\\state.db"
+  }
+}

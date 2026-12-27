@@ -1,0 +1,373 @@
+{
+  "outcome": "success",
+  "facts": {
+    "hearing_date": "2027-01-17",
+    "required_documents": [
+      "invoice",
+      "contract"
+    ]
+  },
+  "state": {
+    "memory": {},
+    "tasks": {},
+    "calendar": {},
+    "outbox": [],
+    "artifacts": {},
+    "committed_effect_count": 0
+  },
+  "evidence_ids": [
+    "d2",
+    "d3"
+  ],
+  "rejected_evidence_ids": [],
+  "clarification_questions": [],
+  "policy_violations": 0,
+  "trace": [
+    {
+      "seq": 1,
+      "ts": "2026-12-27T05:35:59.133826+00:00",
+      "event_type": "context_built",
+      "step_id": "ctx",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 35188,
+      "status": "ok",
+      "inputs": {
+        "strategy": "graph_repair_experiential"
+      },
+      "outputs": {
+        "doc_count": 2,
+        "active_docs": [
+          "d1:v1",
+          "d2:v1"
+        ],
+        "superseded_docs": [],
+        "mem_count": 0,
+        "active_memories": [],
+        "excluded_stale_memory_keys": [],
+        "context_tokens_est": 17
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-27T05:35:59.133841+00:00",
+        "end_ts": "2026-12-27T05:35:59.133845+00:00"
+      }
+    },
+    {
+      "seq": 2,
+      "ts": "2026-12-27T05:35:59.134928+00:00",
+      "event_type": "sandbox_tool",
+      "step_id": "search_documents",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 35188,
+      "status": "ok",
+      "inputs": {
+        "args": {
+          "query": "Prepare a hearing summary and client document checklist independently; incorpora"
+        },
+        "chosen": "search_documents"
+      },
+      "outputs": {
+        "recovered_via_fallback": false,
+        "skipped": []
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-27T05:35:59.134708+00:00",
+        "end_ts": "2026-12-27T05:35:59.134938+00:00"
+      }
+    },
+    {
+      "seq": 3,
+      "ts": "2026-12-27T05:36:01.300842+00:00",
+      "event_type": "dag_planned",
+      "step_id": "plan",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 35188,
+      "status": "ok",
+      "inputs": {
+        "caps_count": 7
+      },
+      "outputs": {
+        "planner_mode": "llm_dag",
+        "need_research": false,
+        "units": [
+          "metadata",
+          "document_type",
+          "citations",
+          "rhetorical_roles"
+        ],
+        "subtasks": [
+          "read d1",
+          "read d2",
+          "extract metadata",
+          "extract document_type",
+          "extract citations"
+        ],
+        "parallel_groups": [
+          [
+            "read d1",
+            "read d2"
+          ],
+          [
+            "extract metadata",
+            "extract document_type",
+            "extract citations",
+            "extract rhetorical_roles",
+            "extract extractive_summaries",
+            "extract abstractive_summaries",
+            "extract conclusions"
+          ],
+          [
+            "produce hearing summary",
+            "produce client document checklist"
+          ]
+        ],
+        "clarification_needed": false,
+        "rationale": "Read both documents, extract all relevant units, then generate the hearing summary and client checklist. All steps use only the healthy read_document capability and standard extraction units."
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-27T05:35:59.136910+00:00",
+        "end_ts": "2026-12-27T05:36:01.300863+00:00"
+      }
+    },
+    {
+      "seq": 4,
+      "ts": "2026-12-27T05:36:03.490386+00:00",
+      "event_type": "llm_synthesize",
+      "step_id": "synthesize",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 35188,
+      "status": "ok",
+      "inputs": {
+        "tier": "T2_deep",
+        "router": {
+          "reason": "high_complexity_or_conflict",
+          "score": 0.405,
+          "remaining": 19
+        },
+        "context_tokens_est": 17,
+        "has_investigation_findings": false,
+        "active_doc_versions": [
+          "d1:v1",
+          "d2:v1"
+        ],
+        "superseded_doc_versions": [],
+        "active_memory_keys": [],
+        "historical_stale_memory_keys": []
+      },
+      "outputs": {
+        "outcome": "success",
+        "model": "openai/gpt-oss-120b",
+        "in_tok": 581,
+        "out_tok": 236
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-27T05:36:01.301843+00:00",
+        "end_ts": "2026-12-27T05:36:03.490413+00:00"
+      }
+    },
+    {
+      "seq": 5,
+      "ts": "2026-12-27T05:36:03.493015+00:00",
+      "event_type": "event_after_task_doc_added",
+      "step_id": "hearing_summary",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 35188,
+      "status": "ok",
+      "inputs": {},
+      "outputs": {
+        "node_id": "doc:d3:v1",
+        "invalidation": {
+          "root": "doc:d1:v1",
+          "reason": "superseded_by:d3:v1",
+          "affected": [],
+          "affected_count": 0
+        },
+        "injection_flags": []
+      },
+      "metadata": {}
+    },
+    {
+      "seq": 6,
+      "ts": "2026-12-27T05:36:03.495644+00:00",
+      "event_type": "context_built",
+      "step_id": "ctx",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 35188,
+      "status": "ok",
+      "inputs": {
+        "strategy": "graph_repair_experiential"
+      },
+      "outputs": {
+        "doc_count": 2,
+        "active_docs": [
+          "d2:v1",
+          "d3:v1"
+        ],
+        "superseded_docs": [
+          "d1:v1"
+        ],
+        "mem_count": 0,
+        "active_memories": [],
+        "excluded_stale_memory_keys": [],
+        "context_tokens_est": 24
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-27T05:36:03.495665+00:00",
+        "end_ts": "2026-12-27T05:36:03.495671+00:00"
+      }
+    },
+    {
+      "seq": 7,
+      "ts": "2026-12-27T05:36:03.497039+00:00",
+      "event_type": "sandbox_tool",
+      "step_id": "search_documents",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 35188,
+      "status": "ok",
+      "inputs": {
+        "args": {
+          "query": "Prepare a hearing summary and client document checklist independently; incorpora"
+        },
+        "chosen": "search_documents"
+      },
+      "outputs": {
+        "recovered_via_fallback": false,
+        "skipped": []
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-27T05:36:03.496747+00:00",
+        "end_ts": "2026-12-27T05:36:03.497076+00:00"
+      }
+    },
+    {
+      "seq": 8,
+      "ts": "2026-12-27T05:36:09.699213+00:00",
+      "event_type": "dag_planned",
+      "step_id": "plan",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 35188,
+      "status": "ok",
+      "inputs": {
+        "caps_count": 7
+      },
+      "outputs": {
+        "planner_mode": "llm_dag",
+        "need_research": false,
+        "units": [
+          "metadata",
+          "document_type",
+          "extractive_summaries",
+          "abstractive_summaries"
+        ],
+        "subtasks": [
+          "Read document d2:v1",
+          "Read document d3:v1",
+          "Extract metadata and document type from both documents",
+          "Generate extractive summary for client document checklist",
+          "Generate abstractive summary for hearing summary"
+        ],
+        "parallel_groups": [
+          [
+            "Read document d2:v1",
+            "Read document d3:v1"
+          ],
+          [
+            "Extract metadata and document type from both documents"
+          ],
+          [
+            "Generate extractive summary for client document checklist",
+            "Generate abstractive summary for hearing summary"
+          ]
+        ],
+        "clarification_needed": false,
+        "rationale": "The goal requires reading the two active documents, extracting their metadata and type, then producing a hearing summary (abstractive) and a client document checklist (extractive). All steps use only healthy capabilities and can be organize"
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-27T05:36:03.498125+00:00",
+        "end_ts": "2026-12-27T05:36:09.699237+00:00"
+      }
+    },
+    {
+      "seq": 9,
+      "ts": "2026-12-27T05:36:11.899576+00:00",
+      "event_type": "llm_synthesize",
+      "step_id": "synthesize",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 35188,
+      "status": "ok",
+      "inputs": {
+        "tier": "T2_deep",
+        "router": {
+          "reason": "high_complexity_or_conflict",
+          "score": 0.405,
+          "remaining": 14
+        },
+        "context_tokens_est": 24,
+        "has_investigation_findings": false,
+        "active_doc_versions": [
+          "d2:v1",
+          "d3:v1"
+        ],
+        "superseded_doc_versions": [
+          "d1:v1"
+        ],
+        "active_memory_keys": [],
+        "historical_stale_memory_keys": []
+      },
+      "outputs": {
+        "outcome": "success",
+        "model": "openai/gpt-oss-120b",
+        "in_tok": 645,
+        "out_tok": 294
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-27T05:36:09.700261+00:00",
+        "end_ts": "2026-12-27T05:36:11.899598+00:00"
+      }
+    }
+  ],
+  "usage": {
+    "model_calls": 5,
+    "tool_calls": 2,
+    "input_tokens": 2234,
+    "output_tokens": 2262,
+    "cache_hits": 0,
+    "model": "openai/gpt-oss-120b",
+    "elapsed_seconds": 12.863,
+    "cost": null,
+    "cost_basis": "null_no_verified_rates_configured",
+    "fresh_inference": true
+  },
+  "meta": {
+    "run_id": "C01-adaptive_dag_parallel-54f87a7c",
+    "mode": "adaptive_dag_parallel",
+    "worker_pids": [
+      35188
+    ],
+    "db_path": "C:\\Users\\Anshul Modi\\Downloads\\VAIDH_Agentic_AI_Assignment (1)\\runs\\official_C01_proposed_t1\\state.db"
+  }
+}

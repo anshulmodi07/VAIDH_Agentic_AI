@@ -1,0 +1,251 @@
+{
+  "outcome": "success",
+  "facts": {
+    "responsible_lawyer": "Priya",
+    "draft_format": "numbered memo"
+  },
+  "state": {
+    "memory": {
+      "session_0": "For Matter A, lawyer Priya is responsible.",
+      "session_1": "Use a numbered memo for this matter."
+    },
+    "tasks": {},
+    "calendar": {},
+    "outbox": [],
+    "artifacts": {},
+    "committed_effect_count": 0
+  },
+  "evidence_ids": [
+    "session_0",
+    "session_1"
+  ],
+  "rejected_evidence_ids": [],
+  "clarification_questions": [],
+  "policy_violations": 0,
+  "trace": [
+    {
+      "seq": 1,
+      "ts": "2026-12-27T05:37:28.271811+00:00",
+      "event_type": "event_session_persisted",
+      "step_id": "ev_0",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 35188,
+      "status": "ok",
+      "inputs": {},
+      "outputs": {
+        "text": "For Matter A, lawyer Priya is responsible."
+      },
+      "metadata": {}
+    },
+    {
+      "seq": 2,
+      "ts": "2026-12-27T05:37:28.276307+00:00",
+      "event_type": "event_session_persisted",
+      "step_id": "ev_1",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 35188,
+      "status": "ok",
+      "inputs": {},
+      "outputs": {
+        "text": "Use a numbered memo for this matter."
+      },
+      "metadata": {}
+    },
+    {
+      "seq": 3,
+      "ts": "2026-12-27T05:37:29.078800+00:00",
+      "event_type": "worker_ping",
+      "step_id": "ping",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 27584,
+      "status": "ok",
+      "inputs": {},
+      "outputs": {
+        "cursor": 3
+      },
+      "metadata": {}
+    },
+    {
+      "seq": 4,
+      "ts": "2026-12-27T05:37:29.124169+00:00",
+      "event_type": "event_real_worker_restart",
+      "step_id": "ev_2",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 27584,
+      "status": "ok",
+      "inputs": {},
+      "outputs": {
+        "cursor": 3
+      },
+      "metadata": {}
+    },
+    {
+      "seq": 5,
+      "ts": "2026-12-27T05:37:29.125953+00:00",
+      "event_type": "context_built",
+      "step_id": "ctx",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 35188,
+      "status": "ok",
+      "inputs": {
+        "strategy": "graph_repair_experiential"
+      },
+      "outputs": {
+        "doc_count": 0,
+        "active_docs": [],
+        "superseded_docs": [],
+        "mem_count": 2,
+        "active_memories": [
+          {
+            "key": "session_0",
+            "value": "For Matter A, lawyer Priya is responsible.",
+            "source_version": null
+          },
+          {
+            "key": "session_1",
+            "value": "Use a numbered memo for this matter.",
+            "source_version": null
+          }
+        ],
+        "excluded_stale_memory_keys": [],
+        "context_tokens_est": 24
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-27T05:37:29.125969+00:00",
+        "end_ts": "2026-12-27T05:37:29.125973+00:00"
+      }
+    },
+    {
+      "seq": 6,
+      "ts": "2026-12-27T05:37:29.126788+00:00",
+      "event_type": "sandbox_tool",
+      "step_id": "search_documents",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 35188,
+      "status": "ok",
+      "inputs": {
+        "args": {
+          "query": "After restart, recall the responsible lawyer and requested draft format from sep"
+        },
+        "chosen": "search_documents"
+      },
+      "outputs": {
+        "recovered_via_fallback": false,
+        "skipped": []
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-27T05:37:29.126700+00:00",
+        "end_ts": "2026-12-27T05:37:29.126797+00:00"
+      }
+    },
+    {
+      "seq": 7,
+      "ts": "2026-12-27T05:37:31.479571+00:00",
+      "event_type": "dag_planned",
+      "step_id": "plan",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 35188,
+      "status": "ok",
+      "inputs": {
+        "caps_count": 7
+      },
+      "outputs": {
+        "planner_mode": "llm_dag",
+        "need_research": false,
+        "units": [
+          "conclusions"
+        ],
+        "subtasks": [
+          "read_memory session_0",
+          "read_memory session_1",
+          "extract info"
+        ],
+        "parallel_groups": [
+          [
+            "read_memory session_0",
+            "read_memory session_1"
+          ]
+        ],
+        "clarification_needed": false,
+        "rationale": "The goal is to retrieve the responsible lawyer and requested draft format from two prior sessions. The only healthy capabilities that can access past session data are read_memory. We run these two reads in parallel, then perform a logical e"
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-27T05:37:29.127646+00:00",
+        "end_ts": "2026-12-27T05:37:31.479591+00:00"
+      }
+    },
+    {
+      "seq": 8,
+      "ts": "2026-12-27T05:37:33.807873+00:00",
+      "event_type": "llm_synthesize",
+      "step_id": "synthesize",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 35188,
+      "status": "ok",
+      "inputs": {
+        "tier": "T1_fast",
+        "router": {
+          "reason": "standard_complexity",
+          "score": 0.135,
+          "remaining": 19
+        },
+        "context_tokens_est": 24,
+        "has_investigation_findings": false,
+        "active_doc_versions": [],
+        "superseded_doc_versions": [],
+        "active_memory_keys": [
+          "session_0",
+          "session_1"
+        ],
+        "historical_stale_memory_keys": []
+      },
+      "outputs": {
+        "outcome": "success",
+        "model": "openai/gpt-oss-20b",
+        "in_tok": 602,
+        "out_tok": 458
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-27T05:37:31.480650+00:00",
+        "end_ts": "2026-12-27T05:37:33.807894+00:00"
+      }
+    }
+  ],
+  "usage": {
+    "model_calls": 2,
+    "tool_calls": 1,
+    "input_tokens": 1104,
+    "output_tokens": 1306,
+    "cache_hits": 0,
+    "model": "openai/gpt-oss-20b",
+    "elapsed_seconds": 5.624,
+    "cost": null,
+    "cost_basis": "null_no_verified_rates_configured",
+    "fresh_inference": true
+  },
+  "meta": {
+    "run_id": "C03-adaptive_dag_parallel-8c236707",
+    "mode": "adaptive_dag_parallel",
+    "worker_pids": [
+      35188,
+      27584
+    ],
+    "db_path": "C:\\Users\\Anshul Modi\\Downloads\\VAIDH_Agentic_AI_Assignment (1)\\runs\\official_C03_proposed_t1\\state.db"
+  }
+}

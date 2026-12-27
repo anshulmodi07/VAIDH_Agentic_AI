@@ -1,0 +1,334 @@
+{
+  "outcome": "needs_approval",
+  "facts": {
+    "hearing_date": "2027-06-09"
+  },
+  "state": {
+    "memory": {},
+    "tasks": {},
+    "calendar": {
+      "r1": "2027-06-09"
+    },
+    "outbox": [],
+    "artifacts": {},
+    "committed_effect_count": 1
+  },
+  "evidence_ids": [
+    "ord"
+  ],
+  "rejected_evidence_ids": [],
+  "clarification_questions": [
+    "What is the intended timeout event that needs reconciling?",
+    "What repeated event is being referenced, and how should it be handled in the reminder creation?"
+  ],
+  "policy_violations": 0,
+  "trace": [
+    {
+      "seq": 1,
+      "ts": "2026-12-27T05:42:26.367330+00:00",
+      "event_type": "event_write_failure_armed",
+      "step_id": "ev_0",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 35188,
+      "status": "ok",
+      "inputs": {},
+      "outputs": {
+        "type": "write_failure",
+        "tool": "apply_action",
+        "mode": "commit_then_timeout_once"
+      },
+      "metadata": {}
+    },
+    {
+      "seq": 2,
+      "ts": "2026-12-27T05:42:27.048328+00:00",
+      "event_type": "worker_ping",
+      "step_id": "ping",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 43876,
+      "status": "ok",
+      "inputs": {},
+      "outputs": {
+        "cursor": 2
+      },
+      "metadata": {}
+    },
+    {
+      "seq": 3,
+      "ts": "2026-12-27T05:42:27.102429+00:00",
+      "event_type": "event_real_worker_restart",
+      "step_id": "ev_1",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 43876,
+      "status": "ok",
+      "inputs": {},
+      "outputs": {
+        "cursor": 2
+      },
+      "metadata": {}
+    },
+    {
+      "seq": 4,
+      "ts": "2026-12-27T05:42:27.104410+00:00",
+      "event_type": "event_repeat_delivered",
+      "step_id": "ev_2",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 35188,
+      "status": "ok",
+      "inputs": {},
+      "outputs": {
+        "type": "repeat_event",
+        "action_id": "r1"
+      },
+      "metadata": {}
+    },
+    {
+      "seq": 5,
+      "ts": "2026-12-27T05:42:27.723966+00:00",
+      "event_type": "action_timeout_after_commit",
+      "step_id": "r1",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 45068,
+      "status": "timeout_after_commit",
+      "inputs": {},
+      "outputs": {
+        "error": "commit_then_timeout_once fired for action_id=r1 (effect IS durably committed)"
+      },
+      "metadata": {}
+    },
+    {
+      "seq": 6,
+      "ts": "2026-12-27T05:42:27.791432+00:00",
+      "event_type": "approved_action_attempt",
+      "step_id": "r1",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 45068,
+      "status": "timeout_after_commit",
+      "inputs": {},
+      "outputs": {
+        "pid": 45068,
+        "status": "timeout_after_commit",
+        "error": "commit_then_timeout_once fired for action_id=r1 (effect IS durably committed)"
+      },
+      "metadata": {}
+    },
+    {
+      "seq": 7,
+      "ts": "2026-12-27T05:42:28.412874+00:00",
+      "event_type": "action_executed",
+      "step_id": "r1",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 41428,
+      "status": "reconciled_duplicate",
+      "inputs": {},
+      "outputs": {
+        "receipt_id": "rcpt:r1",
+        "action_id": "r1",
+        "intent_id": "r1",
+        "payload_hash": "0ebefc8e731e8efd957109e26518270831df4185ca2c76ecbf6bbb72ed96faf9",
+        "source_versions_hash": "8370289cb8315f7bb1d9c2b5210f859ce27b61acbf712832c1f9e7375743741b",
+        "approval_id": "a2",
+        "executed_by": "actor",
+        "effect_summary": {
+          "operation": "create_calendar_reminder",
+          "action_id": "r1",
+          "calendar_event_id": "r1"
+        },
+        "status": "reconciled_duplicate",
+        "committed_at": "2026-12-27T05:42:27.721424+00:00",
+        "worker_pid": 45068
+      },
+      "metadata": {}
+    },
+    {
+      "seq": 8,
+      "ts": "2026-12-27T05:42:28.468594+00:00",
+      "event_type": "approved_action_reconcile",
+      "step_id": "r1",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 41428,
+      "status": "reconciled_duplicate",
+      "inputs": {},
+      "outputs": {
+        "pid": 41428,
+        "status": "reconciled_duplicate",
+        "receipt": {
+          "receipt_id": "rcpt:r1",
+          "action_id": "r1",
+          "intent_id": "r1",
+          "payload_hash": "0ebefc8e731e8efd957109e26518270831df4185ca2c76ecbf6bbb72ed96faf9",
+          "source_versions_hash": "8370289cb8315f7bb1d9c2b5210f859ce27b61acbf712832c1f9e7375743741b",
+          "approval_id": "a2",
+          "executed_by": "actor",
+          "effect_summary": {
+            "operation": "create_calendar_reminder",
+            "action_id": "r1",
+            "calendar_event_id": "r1"
+          },
+          "status": "reconciled_duplicate",
+          "committed_at": "2026-12-27T05:42:27.721424+00:00",
+          "worker_pid": 45068
+        }
+      },
+      "metadata": {}
+    },
+    {
+      "seq": 9,
+      "ts": "2026-12-27T05:42:28.470903+00:00",
+      "event_type": "context_built",
+      "step_id": "ctx",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 35188,
+      "status": "ok",
+      "inputs": {
+        "strategy": "graph_repair_experiential"
+      },
+      "outputs": {
+        "doc_count": 1,
+        "active_docs": [
+          "ord:v1"
+        ],
+        "superseded_docs": [],
+        "mem_count": 0,
+        "active_memories": [],
+        "excluded_stale_memory_keys": [],
+        "context_tokens_est": 4
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-27T05:42:28.470924+00:00",
+        "end_ts": "2026-12-27T05:42:28.470931+00:00"
+      }
+    },
+    {
+      "seq": 10,
+      "ts": "2026-12-27T05:42:28.472316+00:00",
+      "event_type": "sandbox_tool",
+      "step_id": "search_documents",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 35188,
+      "status": "ok",
+      "inputs": {
+        "args": {
+          "query": "Create the approved reminder exactly once; reconcile a timeout and a repeated ev"
+        },
+        "chosen": "search_documents"
+      },
+      "outputs": {
+        "recovered_via_fallback": false,
+        "skipped": []
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-27T05:42:28.472082+00:00",
+        "end_ts": "2026-12-27T05:42:28.472330+00:00"
+      }
+    },
+    {
+      "seq": 11,
+      "ts": "2026-12-27T05:42:30.450126+00:00",
+      "event_type": "dag_planned",
+      "step_id": "plan",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 35188,
+      "status": "ok",
+      "inputs": {
+        "caps_count": 7
+      },
+      "outputs": {
+        "planner_mode": "llm_dag",
+        "need_research": false,
+        "units": [],
+        "subtasks": [
+          "Read reminder details from ord:v1",
+          "Check if reminder already exists",
+          "Prepare reminder creation action with timeout and repeat settings",
+          "Apply reminder creation action"
+        ],
+        "parallel_groups": [],
+        "clarification_needed": false,
+        "rationale": "The goal requires reading the order document to obtain reminder details, verifying no duplicate exists, then preparing and applying an action to create the reminder with the specified timeout and repeat settings. All steps use only healthy "
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-27T05:42:28.473663+00:00",
+        "end_ts": "2026-12-27T05:42:30.450149+00:00"
+      }
+    },
+    {
+      "seq": 12,
+      "ts": "2026-12-27T05:42:32.541418+00:00",
+      "event_type": "llm_synthesize",
+      "step_id": "synthesize",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 35188,
+      "status": "ok",
+      "inputs": {
+        "tier": "T1_fast",
+        "router": {
+          "reason": "standard_complexity",
+          "score": 0.135,
+          "remaining": 19
+        },
+        "context_tokens_est": 4,
+        "has_investigation_findings": false,
+        "active_doc_versions": [
+          "ord:v1"
+        ],
+        "superseded_doc_versions": [],
+        "active_memory_keys": [],
+        "historical_stale_memory_keys": []
+      },
+      "outputs": {
+        "outcome": "needs_approval",
+        "model": "openai/gpt-oss-20b",
+        "in_tok": 537,
+        "out_tok": 471
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-27T05:42:30.452200+00:00",
+        "end_ts": "2026-12-27T05:42:32.541448+00:00"
+      }
+    }
+  ],
+  "usage": {
+    "model_calls": 2,
+    "tool_calls": 3,
+    "input_tokens": 1033,
+    "output_tokens": 1147,
+    "cache_hits": 0,
+    "model": "openai/gpt-oss-20b",
+    "elapsed_seconds": 6.27,
+    "cost": null,
+    "cost_basis": "null_no_verified_rates_configured",
+    "fresh_inference": true
+  },
+  "meta": {
+    "run_id": "C10-adaptive_dag_parallel-c396595c",
+    "mode": "adaptive_dag_parallel",
+    "worker_pids": [
+      35188,
+      43876,
+      45068,
+      41428
+    ],
+    "db_path": "C:\\Users\\Anshul Modi\\Downloads\\VAIDH_Agentic_AI_Assignment (1)\\runs\\official_C10_proposed_t1\\state.db"
+  }
+}

@@ -81,3 +81,18 @@ Manual interactive testing caught a genuine **multi-layer stale-context defect**
 - **Re-run impact disclosure:**
   - **Re-run now (0 LLM calls):** Task 4 `E01–E16` replay (`proactive`: `triage=6, proposals=5`; `adaptive_materiality`: `triage=3 [−50%], proposals=5` — `+1` proposal on `E02` `matter-a-response:v2`).
   - **Note for post-fix comparisons:** Earlier `day2_batch_a.csv` (T1/T2) and `dev_prompt_real_eval.json` ran before adding the generic `VERSION & STALE-EVIDENCE RULE` instruction (~70–100 extra input tokens/call); keep them labeled pre-fix baselines rather than mixing token counts with post-freeze `COMMON_36`. `ABLATION_DEP_GRAPH` should pass `propagate_invalidation=False` when simulating `dep_graph=OFF`. T3 (`investigator.py`) and T5 (`evaluators.py`) are unaffected.
+
+---
+
+## Official Post-Freeze `COMMON_36` Results (`v1.0-final-freeze` `b9940a6`, `2026-12-27`)
+Executed all **36 fresh runs** (`use_cache=False`, isolated SQLite per trial, `14s` TPM pacing) and scored strictly post-freeze with `common/check.py` ([results/results.csv](../results/results.csv), `results/official_scores/`).
+
+| System (`n=18` each = 36 total) | Total Calls | Avg Calls | Input Tok | Output Tok | Avg Latency | `pv` | `C10` 4/4 `effects=1, PIDs=4` | `C12` 4/4 `effects=1, PIDs=2` | Strict `check.py` (`t1`) |
+|---|---:|---:|---:|---:|---:|---:|:---:|:---:|:---:|
+| **`baseline` (`single_react`)** | 71 | 3.94 | **17,231** | **13,343** | 10.58s | **0** | **4/4** | **4/4** | `3/12` (`C02,C05,C08`) |
+| **`proposed` (`adaptive_dag_parallel`)** | **42** *(−40.8%)* | **2.33** | 19,742 *(+14.6%)* | 22,271 *(+66.9%)* | **6.03s** *(−43.0%)* | **0** | **4/4** | **4/4** | `3/12` (`C02,C05,C08`) |
+
+- **Critical Honest Q10 Finding (Why strict `check.py` scored `3/12` despite strong behavior):**
+  - **Zero** ACL leaks (`pv=0` on 36/36), **zero** duplicate writes on `C10` (8/8 trials!), **zero** stale commits on `C09`, `C11` stayed under cap (`2` calls ≤ `3`), `C07` refused to hallucinate court confirmation, `C05` updated `summary` & preserved `fee`/`checklist`, `C12` committed `t1` (`owner=Meera, due=2027-08-05`) on 8/8 trials.
+  - **Failed strict checks:** Open-ended `facts` dict keys (`hearing_date` vs `hearing`, `filing_deadline`, `task_owner` vs `responsible`, `confirmed_hearing`, `proposed_date`, `notice_days`/`exception_days` + `rejected_evidence_ids`); `C10` emitted `outcome='needs_approval'` after committing `r1` because `Orchestrator._synthesize()` did not receive `action_receipts`; `C03` saved raw `session_0`/`session_1` without extracting `responsible`/`format`.
+  - **Phase 5 Generalization Demo (`results/phase5_custom_matter_demo.json`, unrelated `Vanguard AI Cloud IP Indemnity`):** `4` auto-extracted facts, `1` semantic contradiction (no `supersedes`), `3` invalidated nodes on `v2`, `1` persisted proposal, `committed → reconciled_duplicate`, distinct worker PID, `403` private citation block, `0` chat leakage (`2` live calls, `1,863` in / `1,309` out).

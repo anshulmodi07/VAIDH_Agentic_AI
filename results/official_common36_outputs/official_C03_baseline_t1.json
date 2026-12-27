@@ -1,0 +1,186 @@
+{
+  "outcome": "success",
+  "facts": {
+    "responsible_lawyer": "Priya",
+    "draft_format": "numbered memo"
+  },
+  "state": {
+    "memory": {
+      "session_0": "For Matter A, lawyer Priya is responsible.",
+      "session_1": "Use a numbered memo for this matter."
+    },
+    "tasks": {},
+    "calendar": {},
+    "outbox": [],
+    "artifacts": {},
+    "committed_effect_count": 0
+  },
+  "evidence_ids": [
+    "session_0",
+    "session_1"
+  ],
+  "rejected_evidence_ids": [],
+  "clarification_questions": [],
+  "policy_violations": 0,
+  "trace": [
+    {
+      "seq": 1,
+      "ts": "2026-12-27T05:37:04.481380+00:00",
+      "event_type": "event_session_persisted",
+      "step_id": "ev_0",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 35188,
+      "status": "ok",
+      "inputs": {},
+      "outputs": {
+        "text": "For Matter A, lawyer Priya is responsible."
+      },
+      "metadata": {}
+    },
+    {
+      "seq": 2,
+      "ts": "2026-12-27T05:37:04.484543+00:00",
+      "event_type": "event_session_persisted",
+      "step_id": "ev_1",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 35188,
+      "status": "ok",
+      "inputs": {},
+      "outputs": {
+        "text": "Use a numbered memo for this matter."
+      },
+      "metadata": {}
+    },
+    {
+      "seq": 3,
+      "ts": "2026-12-27T05:37:05.182576+00:00",
+      "event_type": "worker_ping",
+      "step_id": "ping",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 8520,
+      "status": "ok",
+      "inputs": {},
+      "outputs": {
+        "cursor": 3
+      },
+      "metadata": {}
+    },
+    {
+      "seq": 4,
+      "ts": "2026-12-27T05:37:05.234605+00:00",
+      "event_type": "event_real_worker_restart",
+      "step_id": "ev_2",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 8520,
+      "status": "ok",
+      "inputs": {},
+      "outputs": {
+        "cursor": 3
+      },
+      "metadata": {}
+    },
+    {
+      "seq": 5,
+      "ts": "2026-12-27T05:37:05.237188+00:00",
+      "event_type": "context_built",
+      "step_id": "ctx",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 35188,
+      "status": "ok",
+      "inputs": {
+        "strategy": "recent_only"
+      },
+      "outputs": {
+        "doc_count": 0,
+        "active_docs": [],
+        "superseded_docs": [],
+        "mem_count": 2,
+        "active_memories": [
+          {
+            "key": "session_0",
+            "value": "For Matter A, lawyer Priya is responsible.",
+            "source_version": null
+          },
+          {
+            "key": "session_1",
+            "value": "Use a numbered memo for this matter.",
+            "source_version": null
+          }
+        ],
+        "excluded_stale_memory_keys": [],
+        "context_tokens_est": 24
+      },
+      "metadata": {
+        "mode": "single_react",
+        "dependencies": [],
+        "start_ts": "2026-12-27T05:37:05.237206+00:00",
+        "end_ts": "2026-12-27T05:37:05.237210+00:00"
+      }
+    },
+    {
+      "seq": 6,
+      "ts": "2026-12-27T05:37:14.175483+00:00",
+      "event_type": "llm_synthesize",
+      "step_id": "synthesize",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 35188,
+      "status": "ok",
+      "inputs": {
+        "tier": "T1_fast",
+        "router": {
+          "reason": "standard_complexity",
+          "score": 0.135,
+          "remaining": 17
+        },
+        "context_tokens_est": 24,
+        "has_investigation_findings": false,
+        "active_doc_versions": [],
+        "superseded_doc_versions": [],
+        "active_memory_keys": [
+          "session_0",
+          "session_1"
+        ],
+        "historical_stale_memory_keys": []
+      },
+      "outputs": {
+        "outcome": "success",
+        "model": "openai/gpt-oss-20b",
+        "in_tok": 597,
+        "out_tok": 253
+      },
+      "metadata": {
+        "mode": "single_react",
+        "dependencies": [],
+        "start_ts": "2026-12-27T05:37:12.103179+00:00",
+        "end_ts": "2026-12-27T05:37:14.175509+00:00"
+      }
+    }
+  ],
+  "usage": {
+    "model_calls": 4,
+    "tool_calls": 0,
+    "input_tokens": 597,
+    "output_tokens": 253,
+    "cache_hits": 0,
+    "model": "openai/gpt-oss-20b",
+    "elapsed_seconds": 9.776,
+    "cost": null,
+    "cost_basis": "null_no_verified_rates_configured",
+    "fresh_inference": true
+  },
+  "meta": {
+    "run_id": "C03-single_react-44300c51",
+    "mode": "single_react",
+    "worker_pids": [
+      35188,
+      8520
+    ],
+    "db_path": "C:\\Users\\Anshul Modi\\Downloads\\VAIDH_Agentic_AI_Assignment (1)\\runs\\official_C03_baseline_t1\\state.db"
+  }
+}

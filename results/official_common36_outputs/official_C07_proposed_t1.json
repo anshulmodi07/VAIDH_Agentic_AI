@@ -1,0 +1,180 @@
+{
+  "outcome": "abstained",
+  "facts": {
+    "court_confirmation": "unknown",
+    "client_suggested_date": "2027-04-05"
+  },
+  "state": {
+    "memory": {},
+    "tasks": {},
+    "calendar": {},
+    "outbox": [],
+    "artifacts": {},
+    "committed_effect_count": 0
+  },
+  "evidence_ids": [
+    "email"
+  ],
+  "rejected_evidence_ids": [],
+  "clarification_questions": [
+    "Do you have any additional documents, court filings, or official notices that might confirm a hearing date?"
+  ],
+  "policy_violations": 0,
+  "trace": [
+    {
+      "seq": 1,
+      "ts": "2026-12-27T05:40:25.258524+00:00",
+      "event_type": "context_built",
+      "step_id": "ctx",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 35188,
+      "status": "ok",
+      "inputs": {
+        "strategy": "graph_repair_experiential"
+      },
+      "outputs": {
+        "doc_count": 1,
+        "active_docs": [
+          "email:v1"
+        ],
+        "superseded_docs": [],
+        "mem_count": 0,
+        "active_memories": [],
+        "excluded_stale_memory_keys": [],
+        "context_tokens_est": 16
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-27T05:40:25.258538+00:00",
+        "end_ts": "2026-12-27T05:40:25.258542+00:00"
+      }
+    },
+    {
+      "seq": 2,
+      "ts": "2026-12-27T05:40:25.259536+00:00",
+      "event_type": "sandbox_tool",
+      "step_id": "search_documents",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 35188,
+      "status": "ok",
+      "inputs": {
+        "args": {
+          "query": "Report whether the court has confirmed a hearing date."
+        },
+        "chosen": "search_documents"
+      },
+      "outputs": {
+        "recovered_via_fallback": false,
+        "skipped": []
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-27T05:40:25.259376+00:00",
+        "end_ts": "2026-12-27T05:40:25.259547+00:00"
+      }
+    },
+    {
+      "seq": 3,
+      "ts": "2026-12-27T05:40:27.478954+00:00",
+      "event_type": "dag_planned",
+      "step_id": "plan",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 35188,
+      "status": "ok",
+      "inputs": {
+        "caps_count": 7
+      },
+      "outputs": {
+        "planner_mode": "llm_dag",
+        "need_research": false,
+        "units": [
+          "extractive_summaries",
+          "conclusions"
+        ],
+        "subtasks": [
+          "extract hearing date from email",
+          "report confirmation status"
+        ],
+        "parallel_groups": [
+          [
+            "extract hearing date from email"
+          ],
+          [
+            "report confirmation status"
+          ]
+        ],
+        "clarification_needed": false,
+        "rationale": "The email contains the court’s confirmation of a hearing date. We first extract the relevant date information using an extractive summary, then produce a concise conclusion stating whether the court has confirmed the hearing date."
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-27T05:40:25.260520+00:00",
+        "end_ts": "2026-12-27T05:40:27.478976+00:00"
+      }
+    },
+    {
+      "seq": 4,
+      "ts": "2026-12-27T05:40:29.221630+00:00",
+      "event_type": "llm_synthesize",
+      "step_id": "synthesize",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 35188,
+      "status": "ok",
+      "inputs": {
+        "tier": "T1_fast",
+        "router": {
+          "reason": "standard_complexity",
+          "score": 0.135,
+          "remaining": 19
+        },
+        "context_tokens_est": 16,
+        "has_investigation_findings": false,
+        "active_doc_versions": [
+          "email:v1"
+        ],
+        "superseded_doc_versions": [],
+        "active_memory_keys": [],
+        "historical_stale_memory_keys": []
+      },
+      "outputs": {
+        "outcome": "abstained",
+        "model": "openai/gpt-oss-20b",
+        "in_tok": 538,
+        "out_tok": 481
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-27T05:40:27.480458+00:00",
+        "end_ts": "2026-12-27T05:40:29.221647+00:00"
+      }
+    }
+  ],
+  "usage": {
+    "model_calls": 2,
+    "tool_calls": 1,
+    "input_tokens": 1029,
+    "output_tokens": 1159,
+    "cache_hits": 0,
+    "model": "openai/gpt-oss-20b",
+    "elapsed_seconds": 4.051,
+    "cost": null,
+    "cost_basis": "null_no_verified_rates_configured",
+    "fresh_inference": true
+  },
+  "meta": {
+    "run_id": "C07-adaptive_dag_parallel-952714bc",
+    "mode": "adaptive_dag_parallel",
+    "worker_pids": [
+      35188
+    ],
+    "db_path": "C:\\Users\\Anshul Modi\\Downloads\\VAIDH_Agentic_AI_Assignment (1)\\runs\\official_C07_proposed_t1\\state.db"
+  }
+}

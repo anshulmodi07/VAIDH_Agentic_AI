@@ -1,8 +1,15 @@
 # PROJECT_CONTEXT.md — Living Project State
 
 **Project:** IIT Kanpur Exploration Lab — VAIDH Agentic AI Developer Assignment
-**Status:** **Phases 1, 2, 3 & 5 COMPLETE (`40/40` pytest + live Phase 5 custom IP-indemnity demo verified!) — FREEZING `v1.0-final-freeze` and executing official `COMMON_36` (`Phase 4`).**
-**Last Updated:** 2026-12-27 11:08 IST
+**Status:** **ALL 5 PHASES COMPLETE — `v1.0-final-freeze` (`b9940a6`), `40/40` pytest, Phase 5 custom IP-indemnity demo, AND all `36/36` official `COMMON_36` runs + Zone C `common/check.py` scoring COMPLETE!** Remaining deliverables are strictly human-only: 4 blind CSV labels, externally authored `final_heldout_01/02`, **handwritten PDF (Q1–Q10 + D1/D2/D3)**, and **3–5 min face/voice demo video** before `28 Dec 2026, 11:00 AM IST`.
+**Last Updated:** 2026-12-27 11:22 IST
+
+- **Official Post-Freeze `COMMON_36` Results (`v1.0-final-freeze` `b9940a6`, `use_cache=False`, `results/results.csv` + `results/official_scores/`):**
+  - `baseline` (`single_react`, n=18): `calls=71` (avg `3.94`), `in=17,231`, `out=13,343`, `avg_s=10.58s`, `pv=0`, strict `check.py t1 = 3/12` (`C02,C05,C08`).
+  - `proposed` (`adaptive_dag_parallel`, n=18): **`calls=42` (−40.8%!)**, avg `2.33`, `in=19,742` (+14.6%), `out=22,271` (+66.9%), **`avg_s=6.03s` (−43.0%!)**, `pv=0`, strict `check.py t1 = 3/12` (`C02,C05,C08`).
+  - **Repeat consistency (4/4 trials each):** `C10` committed `calendar={'r1':'2027-06-09'}`, `effects=1`, `4` distinct PIDs (`0` duplicates!) on **8/8 runs**; `C12` committed `tasks={'t1':{'owner':'Meera','due':'2027-08-05','status':'open'}}`, `effects=1`, `2` distinct PIDs on **8/8 runs**!
+  - **Honest post-freeze root-cause note (Q10 evidence — do NOT overwrite `v1.0-final-freeze`!):** 8/9 strict `check.py` FAILs were **canonical JSON key mismatches** (`facts.hearing_date` vs `facts.hearing`, `facts.filing_deadline`, `facts.task_owner` vs `facts.responsible`, etc.) because `Orchestrator._synthesize()` left `facts` keys open-ended; `C10` emitted `outcome='needs_approval'` after committing `r1` because `action_receipts` were not passed into `_synthesize()`; `C03` stored session texts under `session_0`/`session_1` instead of extracting `responsible`/`format`.
+- **Groq Quota Remaining (`2026-12-27 11:19 IST`):** `openai/gpt-oss-20b` = **`0/100`** (`reset=24h`); `openai/gpt-oss-120b` = **`83/100`** (`reset=4h05m`); `qwen/qwen3.8-27b` = **`100/100`** untouched reserve.
 
 - **Phase 5 Custom Legal Matter Demo (`results/phase5_custom_matter_demo.json`, `Vanguard AI vs. Vertex Cloud` IP Indemnity — zero Matter A/B overlap!):**
   - `v1_extracted=4`, `contradictions_found=1` (semantic, no `supersedes`), `v2_invalidated_nodes=3`, `v2_proposals=1`, `exec1=committed`, `exec2=reconciled_duplicate`, `distinct_pid=true`, `ext_priv_cit=403`, `ext_sees_lead_chat=0`, `version_diff_present=true`, live `dag_plan` + `synth` = `2` calls (`1,863` in / `1,309` out, `5.475s`). *(Minor test-script note: initial run passed `document_id="x"` hitting `422` length validation before script was fixed to `"denied-doc"`.)*

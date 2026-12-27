@@ -1,0 +1,36 @@
+{
+  "baseline": {
+    "t1_rc": 0,
+    "repeats": {
+      "t2": {
+        "rc": 0,
+        "stdout": "C10 1 FAIL\nC12 1 FAIL"
+      },
+      "t3": {
+        "rc": 0,
+        "stdout": "C10 1 FAIL\nC12 1 FAIL"
+      },
+      "t4": {
+        "rc": 0,
+        "stdout": "C10 1 FAIL\nC12 1 FAIL"
+      }
+    }
+  },
+  "proposed": {
+    "t1_rc": 0,
+    "repeats": {
+      "t2": {
+        "rc": 0,
+        "stdout": "C10 1 FAIL\nC12 1 FAIL"
+      },
+      "t3": {
+        "rc": 0,
+        "stdout": "C10 1 FAIL\nC12 1 FAIL"
+      },
+      "t4": {
+        "rc": 0,
+        "stdout": "C10 1 FAIL\nC12 1 FAIL"
+      }
+    }
+  }
+}
