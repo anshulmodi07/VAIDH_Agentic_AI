@@ -101,8 +101,8 @@ class ExperientialLessonGate:
             return {"admitted": False, "reason": "too_short_or_unspecific"}
         import json as _json
         verify_store = evidence_store if evidence_store is not None else self.store
-        meta_case_id = verify_store.get_meta("case_id", None)
-        meta_case_match = (meta_case_id is not None and str(meta_case_id) == source_run_id)
+        if not isinstance(source_run_id, str) or not source_run_id.strip():
+            return {"admitted": False, "reason": "missing_source_run_id"}
 
         fm_low = (failure_mode or "").lower()
         needs_receipt_proof = any(tok in fm_low for tok in ("timeout", "duplicate", "reconcile"))
@@ -122,10 +122,18 @@ class ExperientialLessonGate:
                 return None
 
         def _identity_matches(step_id: str, out_obj: dict[str, Any]) -> bool:
-            explicit_ids = [str(out_obj[k]) for k in ("source_run_id", "run_id") if out_obj.get(k) is not None]
-            if explicit_ids:
-                return all(eid == source_run_id for eid in explicit_ids)
-            return (step_id == source_run_id) or meta_case_match
+            """Strict exact execution-run identity — NEVER falls back to mutable `case_id` metadata!"""
+            id_keys = ("source_run_id", "run_id", "execution_run_id")
+            present_keys = [k for k in id_keys if k in out_obj and out_obj[k] is not None]
+            if present_keys:
+                vals = [str(out_obj[k]).strip() for k in present_keys]
+                return all(bool(v) and v == source_run_id for v in vals)
+            return bool(step_id and step_id == source_run_id)
+
+        def _has_conflicting_explicit_ids(out_obj: dict[str, Any]) -> bool:
+            id_keys = ("source_run_id", "run_id", "execution_run_id")
+            vals = {str(out_obj[k]).strip() for k in id_keys if k in out_obj and out_obj[k] is not None and str(out_obj[k]).strip()}
+            return len(vals) > 1
 
         def _extract_action_id(ev_type: str, step_id: str, out_obj: dict[str, Any]) -> str:
             if isinstance(out_obj.get("action_id"), str) and out_obj["action_id"].strip():
@@ -169,6 +177,11 @@ class ExperientialLessonGate:
             r_obj = _parse_obj(r_out)
             if r_obj is None:
                 continue
+            # Reject any row mixing conflicting run IDs referencing this source_run_id!
+            if _has_conflicting_explicit_ids(r_obj):
+                explicit_vals = {str(r_obj[k]).strip() for k in ("source_run_id", "run_id", "execution_run_id") if k in r_obj and r_obj[k] is not None}
+                if source_run_id in explicit_vals:
+                    return {"admitted": False, "reason": f"conflicting_run_identities:seq={r_seq}:{sorted(explicit_vals)}"}
             if _identity_matches(r_step, r_obj):
                 c_reason = _has_contradiction(r_ev, r_status, r_obj)
                 if c_reason is not None:
@@ -226,7 +239,7 @@ class ExperientialLessonGate:
 
                 # Stage C: Durable SQLite `action_receipts` cross-check (never trust self-reported flags alone!)
                 rc_rows = verify_store.conn.execute(
-                    "SELECT receipt_id, status FROM action_receipts WHERE action_id = ?", (action_id,)
+                    "SELECT receipt_id, status, effect_summary_json FROM action_receipts WHERE action_id = ?", (action_id,)
                 ).fetchall()
                 if len(rc_rows) != 1:
                     last_err = f"missing_or_duplicate_action_receipt:action_id={action_id}:count={len(rc_rows)}"
@@ -236,6 +249,11 @@ class ExperientialLessonGate:
                     continue
                 if rc_rows[0][1] not in {"committed", "reconciled_duplicate", "ok"}:
                     last_err = f"uncommitted_ledger_receipt_status:{rc_rows[0][1]}"
+                    continue
+                eff_obj = _parse_obj(rc_rows[0][2]) or {}
+                eff_ids = [str(eff_obj[k]).strip() for k in ("run_id", "source_run_id", "execution_run_id") if k in eff_obj and eff_obj[k] is not None]
+                if eff_ids and not all(v == source_run_id for v in eff_ids):
+                    last_err = f"receipt_run_id_mismatch:ledger={eff_ids}:requested={source_run_id}"
                     continue
 
                 # Stage D: Durable `idempotency_ledger` + exactly-once sandbox effect count!

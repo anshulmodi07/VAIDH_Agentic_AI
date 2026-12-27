@@ -340,6 +340,7 @@ def run_t2_lesson(model_id: str, code_sha: str, *, out_root: Path, runs_root: Pa
         "limits": {"max_model_calls": 2, "max_tool_calls": 6},
     }
     rec_res = run_common_case(rec_case, mode="single_react", run_dir=rec_dir, use_llm_cache=False, llm_client=MeteredLLMClient(cfg, use_cache=False, budget_cap=2))
+    rec_run_id = rec_res["meta"]["run_id"]
     real_reconcile_ev = next((t for t in rec_res["trace"] if t["event_type"] == "approved_action_reconcile" and t["status"] in {"reconciled_duplicate", "committed", "ok"}), None)
     assert real_reconcile_ev is not None and rec_res["state"]["committed_effect_count"] == 1
 
@@ -363,14 +364,13 @@ def run_t2_lesson(model_id: str, code_sha: str, *, out_root: Path, runs_root: Pa
                     store.add_document(DocumentRecord(document_id="doc-1", version="v1", matter="M_TRANS", visibility="team_internal", text=c["doc_text"]))
                     admitted_info: dict[str, Any] = {"admitted": False}
                     if enable_lessons:
-                        # Review 7 Root Fix: Pass the REAL immutable recovery DB (`rec_store`) directly!
-                        # No copied single-row trace & no hardcoded `receipt_verified=True` literal!
+                        # Review 8 Root Fix: Bind admission to the unique execution `rec_run_id` (NEVER mutable `case_id`!)
                         admitted_info = ExperientialLessonGate(store).admit_lesson(
                             trigger_pattern="write call timed out after submission",
                             failure_mode="timeout_after_commit",
                             rule="Always query durable receipt/idempotency ledger before retrying any timed-out mutating write.",
                             counter_conditions="Not applicable to read-only clause summarization requests with zero write faults.",
-                            source_run_id="real_recovery_src", source_matter="M_TRANS",
+                            source_run_id=rec_run_id, source_matter="M_TRANS",
                             source_visibilities=["team_internal"], verified_by="real_isolated_timeout_reconcile",
                             verified_outcome_ok=True, evidence_store=rec_store,
                         )
@@ -380,6 +380,7 @@ def run_t2_lesson(model_id: str, code_sha: str, *, out_root: Path, runs_root: Pa
                     rows.append({
                         "arm_id": f"{c['case_label']}:{int(enable_lessons)}",
                         "case_label": c["case_label"], "enable_lessons": enable_lessons,
+                        "source_run_id": rec_run_id,
                         "lesson_admitted": admitted_info.get("admitted", False),
                         "lesson_reject_reason": admitted_info.get("reason"),
                         "recovery_chain": admitted_info.get("evidence_chain"),

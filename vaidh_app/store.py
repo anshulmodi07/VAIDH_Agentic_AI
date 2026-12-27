@@ -951,6 +951,7 @@ class SQLiteStore:
         approval_id: str | None,
         proposal_id: str | None = None,
         delegated_execution: bool = False,
+        execution_run_id: str | None = None,
     ) -> ActionReceipt:
         """Atomically validate actor scope, approval, source auth, freshness, operation & idempotency.
 
@@ -1089,6 +1090,8 @@ class SQLiteStore:
             # 4. Apply concrete sandbox effect and verify rowcount == 1!
             now = _now_iso()
             effect_summary: dict[str, Any] = {"operation": op, "action_id": action_id}
+            if execution_run_id:
+                effect_summary["run_id"] = execution_run_id
             if op in {"create_calendar_reminder", "calendar_reminder"}:
                 cur = self.conn.execute(
                     """

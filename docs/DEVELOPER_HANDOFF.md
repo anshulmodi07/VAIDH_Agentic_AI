@@ -2,10 +2,28 @@
 
 Persistent handoff record between **Antigravity** (sole implementation agent on `main`) and **Codex** (independent reviewer).
 
-- **Prior Checkpoints:** `b9940a6` (`v1.0-final-freeze`, **untouched**) · `5076eeb` (original `COMMON_36` results, **untouched**) · `295bc7b` · `6624811` · `1032c06` · `c0816c1` · `edd8b95` · `4e638c2` · `498f2f6` · `995725d`
-- **Current Checkpoint for Review:** See `git rev-parse HEAD` immediately after this handoff commit (**Review 7 Root-Design Fixes** resolving the final 2 blockers `t2_lesson` & `t5_opt` from `docs/REVIEW_HANDOFF.md` @ `995725d`).
+- **Prior Checkpoints:** `b9940a6` (`v1.0-final-freeze`, **untouched**) · `5076eeb` (original `COMMON_36` results, **untouched**) · `295bc7b` · `6624811` · `1032c06` · `c0816c1` · `edd8b95` · `4e638c2` · `498f2f6` · `995725d` · `e238869`
+- **Current Checkpoint for Review:** See `git rev-parse HEAD` immediately after this handoff commit (**Review 8 Focused Fix** resolving the final technical blocker `t2_lesson` exact execution-run isolation from `docs/REVIEW_HANDOFF.md` @ `e238869`).
 - **Live LLM Calls Spent in This Pass:** **`0`**
 - **Dataset / Protected Scoring Material Read or Modified:** **None**
+
+---
+
+## 0D. Review 8 Exact Execution-Run Isolation Fix (`docs/REVIEW_HANDOFF.md` @ `e238869`)
+
+| Blocker | Root Defect | Exact Focused Fix | Before (`e238869`) | After (`HEAD`) |
+| --- | --- | --- | --- | --- |
+| **`t2_lesson` exact execution-run isolation** (final technical blocker!) | `ExperientialLessonGate._identity_matches()` fell back to `verify_store.meta.case_id == source_run_id`, allowing unscoped traces from different executions of the same case to enter the causal scan; `run_t2_lesson()` passed `case_id="real_recovery_src"` instead of `rec_res["meta"]["run_id"]`; runtime traces/receipts didn't carry a uniform `run_id`. | **`vaidh_app/memory.py`**: removed `meta_case_id`/`meta_case_match` fallback completely; `_identity_matches()` requires explicit non-empty matching `source_run_id`/`run_id`/`execution_run_id` OR exact run-scoped `step_id == source_run_id`; rejects blank `source_run_id`, conflicting explicit IDs inside trace rows, and conflicting `run_id` inside `action_receipts.effect_summary_json`. **`vaidh_app/store.py`**: optional `execution_run_id` persisted in `action_receipts.effect_summary_json["run_id"]` (zero schema migration). **`vaidh_app/worker.py`**: propagates `run_id`/`source_run_id` into all worker traces and `execute_approved_action_atomic`. **`vaidh_app/runner.py`**: persists `meta["run_id"]` and propagates unique `run_id`/`source_run_id` across failure, restart, repeat delivery, and reconciliation traces + worker calls. **`scripts/run_phase4_matrix.py`**: `run_t2_lesson()` binds admission to `rec_res["meta"]["run_id"]`. | `BEFORE_E238869_CASE_FALLBACK: {"admitted": true, ...}` (unscoped traces admitted solely via `meta.case_id == 'CASE_SHARED'`) | Unscoped traces rejected even with matching `meta.case_id`; cross-run (`run_A` + `run_B`), blank ID, trace-ID conflict, and receipt-ID conflict all rejected; real `run_common_case()` unique `run_id` propagates through every trace + receipt and admits cleanly while `case_id` & sibling `run_id` are rejected |
+
+### Review 8 Verification Evidence
+- **Before-fix reproduction on `e238869`:** `git show e238869:vaidh_app/memory.py` admitted unscoped traces when `meta.case_id == 'CASE_SHARED'` (`admitted: true`).
+- **Full offline regression suite:** `python -m pytest tests/ -q` → **`148 passed in 43.59s`** (including **5/5** new tests in `tests/test_codex_review8_run_isolation.py` + updated `tests/test_codex_review7_root_fixes.py` verifying `case_id` alone is rejected while unique `rec_run_id` succeeds). Zero assertions weakened!
+- **Mocked Phase 4 rehearsal (`0` live calls):** `python scripts/run_phase4_matrix.py --mock-rehearsal` → **`mock_rehearsal_ok: true`**, `7/7` assertions `true`, `distinct_sys_prompt_hashes_seen: 16`.
+
+### Readiness Decision After Review 8
+- **8 sections already cleared by Codex at `e238869`:** `t4_wf`, `t1_orch`, `t2_mem`, `t2_models`, `ablation`, `t3_inv`, `budget`, `t5_opt` (note: live semantic accuracy remains a live experiment outcome, not a mocked claim).
+- **`t5_eval`:** implementation-ready awaiting user-supplied human labels & matching Zone B traces.
+- **Paused awaiting Codex targeted verification at `HEAD`:** **`t2_lesson`** (only remaining technical gate!).
 
 ---
 

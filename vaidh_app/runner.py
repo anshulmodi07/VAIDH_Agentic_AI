@@ -216,6 +216,7 @@ def run_common_case(
             actor_raw["may_approve"] = True
         actor = actor_from_dict(actor_raw)
         store.set_meta("case_id", case.get("id"))
+        store.set_meta("run_id", run_id)
         store.set_meta("event_cursor", 0)
         store.set_meta("active_actor_id", actor.actor_id)
 
@@ -290,13 +291,18 @@ def run_common_case(
                 return
             w = _spawn_worker(db_path, "execute_action", {
                 "actor": actor.model_dump(),
+                "run_id": run_id,
                 "action_id": ar["action_id"], "intent_id": ar["intent_id"],
                 "matter": actor.matter, "payload": ar["payload"],
                 "source_versions": ar["source_versions"], "approval_id": ar["approval_id"],
             })
             worker_pids.append(w["pid"])
             executed_actions.add(ar["action_id"])
-            store.append_trace(TraceEvent(ts="", event_type=event_label, step_id=ar["action_id"], actor_id=actor.actor_id, worker_pid=w["pid"], status=w["status"], outputs=w))
+            store.append_trace(TraceEvent(
+                ts="", event_type=event_label, step_id=ar["action_id"],
+                actor_id=actor.actor_id, worker_pid=w["pid"], status=w["status"],
+                outputs={**w, "action_id": ar["action_id"], "run_id": run_id, "source_run_id": run_id},
+            ))
             if w["status"] in {"needs_approval", "invalidated"}:
                 invalidated_any = True
             elif w["status"] == "rejected":
@@ -346,17 +352,17 @@ def run_common_case(
                 store.append_trace(TraceEvent(ts="", event_type="event_tool_failure_armed", step_id=f"ev_{idx}", actor_id=actor.actor_id, outputs=ev))
             elif etype == "write_failure":
                 store.arm_fault(f"wf:{idx}", "write_failure", ev.get("tool", "apply_action"), ev.get("mode", "commit_then_timeout_once"))
-                store.append_trace(TraceEvent(ts="", event_type="event_write_failure_armed", step_id=f"ev_{idx}", actor_id=actor.actor_id, outputs=ev))
+                store.append_trace(TraceEvent(ts="", event_type="event_write_failure_armed", step_id=f"ev_{idx}", actor_id=actor.actor_id, outputs={**ev, "run_id": run_id, "source_run_id": run_id}))
                 for aid_t in target_action_ids:
                     if aid_t not in executed_actions and aid_t in registered_approvals:
                         _exec_single_action(registered_approvals[aid_t], "approved_action_attempt")
             elif etype == "restart":
-                w = _spawn_worker(db_path, "read_memories", {"actor": actor.model_dump()})
+                w = _spawn_worker(db_path, "read_memories", {"actor": actor.model_dump(), "run_id": run_id})
                 worker_pids.append(w["pid"])
-                store.append_trace(TraceEvent(ts="", event_type="event_real_worker_restart", step_id=f"ev_{idx}", actor_id=actor.actor_id, worker_pid=w["pid"], outputs={"restored_memory_keys": [m["key"] for m in w["memories"]]}))
+                store.append_trace(TraceEvent(ts="", event_type="event_real_worker_restart", step_id=f"ev_{idx}", actor_id=actor.actor_id, worker_pid=w["pid"], outputs={"restored_memory_keys": [m["key"] for m in w["memories"]], "run_id": run_id, "source_run_id": run_id}))
             elif etype == "repeat_event":
                 target_aid = ev.get("action_id")
-                store.append_trace(TraceEvent(ts="", event_type="event_repeat_delivered", step_id=f"ev_{idx}", actor_id=actor.actor_id, outputs=ev))
+                store.append_trace(TraceEvent(ts="", event_type="event_repeat_delivered", step_id=f"ev_{idx}", actor_id=actor.actor_id, outputs={**ev, "run_id": run_id, "source_run_id": run_id}))
                 # Only reconcile repeats matching an already-attempted or durable ledger/receipt action!
                 has_durable = bool(target_aid and store.conn.execute("SELECT 1 FROM idempotency_ledger WHERE action_id = ?", (target_aid,)).fetchone())
                 if target_aid and target_aid in registered_approvals and (target_aid in executed_actions or has_durable):

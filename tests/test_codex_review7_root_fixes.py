@@ -114,17 +114,17 @@ def test_lesson_rejects_every_broken_causal_chain(tmp_path: Path, defect: str):
     store = SQLiteStore(tmp_path / f"{defect}.db")
     try:
         store.set_meta("case_id", "run_C")
-        # 1. Attempt failure on `alpha` (pid 101)
+        # 1. Attempt failure on `alpha` (pid 101) — explicitly scoped to execution run `run_C`
         store.append_trace(TraceEvent(
             ts="", event_type="approved_action_attempt", step_id="alpha", actor_id="lead",
-            worker_pid=101, status="timeout_after_commit", outputs={"action_id": "alpha", "error": "timeout"},
+            worker_pid=101, status="timeout_after_commit", outputs={"source_run_id": "run_C", "action_id": "alpha", "error": "timeout"},
         ))
         # 2. Restart (omitted or same PID)
         if defect != "missing_restart":
             rpid = 101 if defect == "same_restart_pid" else 202
             store.append_trace(TraceEvent(
                 ts="", event_type="event_real_worker_restart", step_id="ev_1", actor_id="lead",
-                worker_pid=rpid, outputs={"restored_memory_keys": ["k1"]},
+                worker_pid=rpid, outputs={"source_run_id": "run_C", "restored_memory_keys": ["k1"]},
             ))
         # 3. Reconcile
         rec_action = "beta" if defect == "action_id_mismatch" else "alpha"
@@ -132,7 +132,7 @@ def test_lesson_rejects_every_broken_causal_chain(tmp_path: Path, defect: str):
         seq_rec = store.append_trace(TraceEvent(
             ts="", event_type="approved_action_reconcile", step_id=rec_action, actor_id="lead",
             worker_pid=303, status="reconciled_duplicate",
-            outputs={"action_id": rec_action, "receipt": {"receipt_id": trace_rcpt, "status": "committed"}, "receipt_verified": True, "duplicate_effects": 0},
+            outputs={"source_run_id": "run_C", "action_id": rec_action, "receipt": {"receipt_id": trace_rcpt, "status": "committed"}, "receipt_verified": True, "duplicate_effects": 0},
         ))
         # 4. Ledger rows
         if defect == "missing_receipt_row":
@@ -179,12 +179,17 @@ def test_lesson_accepts_real_runtime_timeout_restart_reconcile_chain(tmp_path: P
 
     with patch("vaidh_app.config.RuntimeConfig.is_llm_configured", return_value=True), \
          patch("vaidh_app.llm.MeteredLLMClient.complete", new=_mock_ok):
-        run_common_case(rec_case, mode="single_react", run_dir=rec_dir, use_llm_cache=False)
+        rec_res = run_common_case(rec_case, mode="single_react", run_dir=rec_dir, use_llm_cache=False)
 
+    rec_run_id = rec_res["meta"]["run_id"]
     rec_store = SQLiteStore(rec_dir / "state.db")
     target_store = SQLiteStore(tmp_path / "target.db")
     try:
-        res = _admit_timeout(target_store, "real_recovery_src", None, evidence_store=rec_store)
+        # Case ID alone MUST NOT authorize lesson admission!
+        res_case = _admit_timeout(target_store, "real_recovery_src", None, evidence_store=rec_store)
+        assert res_case["admitted"] is False, f"case_id unexpectedly matched run: {res_case}"
+        # Unique execution run_id MUST succeed!
+        res = _admit_timeout(target_store, rec_run_id, None, evidence_store=rec_store)
         assert res["admitted"] is True, f"Real recovery chain rejected: {res}"
         ch = res["evidence_chain"]
         assert ch["seq_fail"] < ch["seq_restart"] < ch["seq_reconcile"]

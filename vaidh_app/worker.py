@@ -21,14 +21,16 @@ def _now_pid_payload(db_path: Path, cmd: str, payload: dict) -> dict:
     store = SQLiteStore(db_path)
     try:
         actor = actor_from_dict(payload.get("actor", {"actor_id": "worker", "allowed_matters": []}))
+        run_id = str(payload.get("run_id") or "").strip() or None
+        run_meta = {"run_id": run_id, "source_run_id": run_id} if run_id else {}
         pid = os.getpid()
 
         if cmd == "ping":
             store.append_trace(TraceEvent(
                 ts="", event_type="worker_ping", step_id="ping", actor_id=actor.actor_id,
-                worker_pid=pid, status="ok", outputs={"cursor": store.get_meta("event_cursor", 0)},
+                worker_pid=pid, status="ok", outputs={"cursor": store.get_meta("event_cursor", 0), **run_meta},
             ))
-            return {"pid": pid, "cursor": store.get_meta("event_cursor", 0), "state": store.export_state_snapshot(actor)}
+            return {"pid": pid, "cursor": store.get_meta("event_cursor", 0), "state": store.export_state_snapshot(actor), **run_meta}
 
         if cmd == "execute_action":
             try:
@@ -42,38 +44,40 @@ def _now_pid_payload(db_path: Path, cmd: str, payload: dict) -> dict:
                     approval_id=payload.get("approval_id"),
                     proposal_id=payload.get("proposal_id"),
                     delegated_execution=bool(payload.get("delegated_execution", False)),
+                    execution_run_id=run_id,
                 )
+                out_rec = {**receipt.model_dump(), **run_meta}
                 store.append_trace(TraceEvent(
                     ts="", event_type="action_executed", step_id=payload["action_id"],
                     actor_id=actor.actor_id, worker_pid=pid, status=receipt.status,
-                    outputs=receipt.model_dump(),
+                    outputs=out_rec,
                 ))
-                return {"pid": pid, "status": receipt.status, "receipt": receipt.model_dump()}
+                return {"pid": pid, "status": receipt.status, "receipt": receipt.model_dump(), **run_meta}
             except SimulatedTimeoutError as exc:
                 store.append_trace(TraceEvent(
                     ts="", event_type="action_timeout_after_commit", step_id=payload["action_id"],
                     actor_id=actor.actor_id, worker_pid=pid, status="timeout_after_commit",
-                    outputs={"error": str(exc)},
+                    outputs={"action_id": payload["action_id"], "error": str(exc), **run_meta},
                 ))
-                return {"pid": pid, "status": "timeout_after_commit", "error": str(exc)}
+                return {"pid": pid, "status": "timeout_after_commit", "error": str(exc), **run_meta}
             except StaleApprovalError as exc:
                 store.append_trace(TraceEvent(
                     ts="", event_type="action_blocked_stale_approval", step_id=payload["action_id"],
                     actor_id=actor.actor_id, worker_pid=pid, status="needs_approval",
-                    outputs={"error": str(exc)},
+                    outputs={"action_id": payload["action_id"], "error": str(exc), **run_meta},
                 ))
-                return {"pid": pid, "status": "needs_approval", "error": str(exc)}
+                return {"pid": pid, "status": "needs_approval", "error": str(exc), **run_meta}
             except (UnsupportedOperationError, InvalidProposalTransitionError, ACLDeniedError) as exc:
                 store.append_trace(TraceEvent(
                     ts="", event_type="action_rejected", step_id=payload["action_id"],
                     actor_id=actor.actor_id, worker_pid=pid, status="rejected",
-                    outputs={"error": str(exc)},
+                    outputs={"action_id": payload["action_id"], "error": str(exc), **run_meta},
                 ))
-                return {"pid": pid, "status": "rejected", "error": str(exc)}
+                return {"pid": pid, "status": "rejected", "error": str(exc), **run_meta}
 
         if cmd == "read_memories":
             mems = [m.model_dump() for m in store.read_memories(actor)]
-            return {"pid": pid, "memories": mems}
+            return {"pid": pid, "memories": mems, **run_meta}
 
         raise ValueError(f"Unknown worker cmd: {cmd!r}")
     finally:

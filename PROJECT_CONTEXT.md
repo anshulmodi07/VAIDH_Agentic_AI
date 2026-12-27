@@ -1,8 +1,15 @@
 # PROJECT_CONTEXT.md — Living Project State
 
 **Project:** IIT Kanpur Exploration Lab — VAIDH Agentic AI Developer Assignment
-**Status:** **Review 7 Root-Design Correction Pass COMPLETE (`docs/REVIEW_HANDOFF.md` @ `995725d`) — resolved the final 2 blockers (`t2_lesson` genuine causal recovery-chain + SQLite ledger verification; `t5_opt` two-layer semantic claim grounding reusing `EvidenceVerifier` + `Layer2Assessment` with metered `verify_llm`). `143 passed in 42.16s`, `mock_rehearsal_ok: true` (`7/7` assertions, `0` live LLM calls). `t2_lesson` & `t5_opt` paused for Codex verification; 7 sections (`t4_wf`, `t1_orch`, `t2_mem`, `t2_models`, `ablation`, `t3_inv`, `budget`) cleared and `t5_eval` implementation-ready awaiting human labels.** Historical baseline `v1.0-final-freeze` (`b9940a6`, `36/36` `COMMON_36` runs, strict `common/check.py` `t1=3/12`) preserved **completely untouched**.
-**Last Updated:** 2026-12-27 19:26 IST
+**Status:** **Review 8 Focused Fix COMPLETE (`docs/REVIEW_HANDOFF.md` @ `e238869`) — removed `meta.case_id` fallback from `ExperientialLessonGate._identity_matches()`, propagated unique execution `run_id` end-to-end across `runner.py` → `worker.py` → `store.py` receipts & traces, and bound `run_t2_lesson()` to `rec_res["meta"]["run_id"]`. `148 passed in 43.59s`, `mock_rehearsal_ok: true` (`7/7` assertions, `0` live LLM calls). 8 sections cleared (`t4_wf`, `t1_orch`, `t2_mem`, `t2_models`, `ablation`, `t3_inv`, `budget`, `t5_opt`), `t5_eval` implementation-ready awaiting human labels, ONLY `t2_lesson` paused for targeted Codex verification.** Historical baseline `v1.0-final-freeze` (`b9940a6`, `36/36` `COMMON_36` runs, strict `common/check.py` `t1=3/12`) preserved **completely untouched**.
+**Last Updated:** 2026-12-27 19:33 IST
+
+- **Review 8 Exact Run-Isolation Fix (`docs/REVIEW_HANDOFF.md` @ `e238869` → `docs/DEVELOPER_HANDOFF.md`):**
+  - Reproduced `e238869` `meta.case_id` fallback (`admitted: true` on unscoped traces matching `CASE_SHARED`).
+  - Removed fallback in `vaidh_app/memory.py`, rejected blank & conflicting run IDs across traces and `action_receipts.effect_summary_json`, propagated unique `run_id` in `vaidh_app/store.py`, `vaidh_app/worker.py`, `vaidh_app/runner.py`, and `scripts/run_phase4_matrix.py`.
+  - Verified: **`148 passed in 43.59s`** (incl. `5/5` new tests in `tests/test_codex_review8_run_isolation.py`), `mock_rehearsal_ok: true` (`7/7` assertions, `0` live calls).
+
+- **Review 7 Root-Design Fixes (`docs/REVIEW_HANDOFF.md` @ `995725d` → `docs/DEVELOPER_HANDOFF.md`):** Codex independently verified `e238869` (`143/143` pytest, `7/7` rehearsal assertions), cleared **`t5_opt`** (8 sections `GO` total), and confirmed `t5_eval` implementation-ready.
 
 - **Review 7 Root-Design Fixes (`docs/REVIEW_HANDOFF.md` @ `995725d` → `docs/DEVELOPER_HANDOFF.md`):**
   - **Before-fix exact probes (`995725d`):** single-row `approved_action_reconcile` returned `admitted=true`; negated/unsupported facts (`motion:"denied"`, `claim:"dismissed"`, `status:"rehearing granted"`) all returned `(True, [])`.
