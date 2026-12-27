@@ -151,23 +151,56 @@ def rrf_fuse_ranked_lists(
     return fused
 
 
-def _build_falsification_query(focused_q: str) -> str:
-    """Generic contradiction-seeking query expansion (no case-specific IDs or answers)."""
-    return f"{focused_q} exception coercion duress fraud voluntary not absolute bar"
+def _build_falsification_query(
+    focused_q: str,
+    llm: MeteredLLMClient | None = None,
+    *,
+    max_model_calls: int = 10,
+    round_num: int = 2,
+    prior_findings_note: str = "",
+) -> tuple[str, str]:
+    """Generic proposition-driven falsification query (zero domain/story hardcoding!).
+
+    Uses 1 lightweight T1 LLM call when budgeted to derive competing legal exceptions &
+    counter-arguments for ANY proposition; falls back to domain-neutral exception markers.
+    """
+    if llm is not None and llm.config.is_llm_configured() and (max_model_calls - llm.model_calls) >= 2:
+        try:
+            resp = llm.complete(
+                system_prompt=(
+                    "Generate ONE concise legal-search falsification query (8-18 words) to find Supreme Court "
+                    "passages that LIMIT, QUALIFY, DISTINGUISH, or REFUTE the given proposition. "
+                    "Do NOT assume contract law or any specific topic. Respond ONLY JSON: {\"query\": str}."
+                ),
+                user_prompt=f"PROPOSITION: {focused_q}\nROUND: {round_num}\nPRIOR_NOTE: {prior_findings_note[:300]}",
+                tier="T1_fast", json_mode=True, kind="inv_falsify_query",
+            )
+            q_out = str(json.loads(resp.text).get("query", "")).strip()
+            if len(q_out) >= 10:
+                return q_out, "llm_proposition_driven"
+        except Exception:
+            pass
+    return f"{focused_q} exception subject to limitation distinguished contrary not absolute", "generic_exception_markers"
 
 
 def _match_case_name_to_corpus(case_name: str, resources: CorpusResources) -> str | None:
-    """Lightweight fuzzy title match to follow `scope == 'cited_case'` references inside the 230-doc corpus."""
-    tokens = {t for t in re.findall(r"[a-z0-9]{4,}", (case_name or "").lower()) if t not in {"state", "india", "union", "court", "versus"}}
+    """Fuzzy title + year match to follow `scope == 'cited_case'` references inside the 230-doc corpus."""
+    tokens = {t for t in re.findall(r"[a-z0-9]{4,}", (case_name or "").lower()) if t not in {"state", "india", "union", "court", "versus", "limited", "others"}}
     if not tokens:
         return None
+    years = set(re.findall(r"\b(19\d{2}|20\d{2})\b", case_name or ""))
     best_id: str | None = None
     best_score = 0.0
     for did, rec in resources.judgments.items():
-        title_tokens = set(re.findall(r"[a-z0-9]{4,}", rec.get("title", "").lower()))
+        title = rec.get("title", "")
+        title_tokens = set(re.findall(r"[a-z0-9]{4,}", title.lower()))
         if not title_tokens:
             continue
-        score = len(tokens & title_tokens) / len(tokens)
+        overlap = len(tokens & title_tokens) / len(tokens)
+        if overlap < 0.5:
+            continue
+        year_bonus = 0.25 if (years and str(rec.get("decision_date", ""))[:4] in years) else 0.0
+        score = overlap + year_bonus
         if score >= 0.6 and score > best_score:
             best_score = score
             best_id = did
@@ -328,25 +361,44 @@ def run_investigation(
                 targeted_passages.append(tp)
 
         if mode == "adversarial_hypothesis_verify":
-            # Round 2: Execute genuine falsification query + gather `Precedent not relied on` lead as testable hypothesis!
-            fq = _build_falsification_query(focused_q)
-            f_plain, _ = resources.search_rag_query("plain", fq, top_k=3, allow_download=allow_download)
-            f_meta, _ = resources.search_rag_query("metadata", fq, top_k=3, allow_download=allow_download)
-            f_fused = rrf_fuse_ranked_lists([("f_plain", f_plain), ("f_meta", f_meta)], k=60, top_n=3)
-            for fh in f_fused:
-                if fh["document_id"] not in candidate_docs:
-                    candidate_docs.append(fh["document_id"])
-            for did in candidate_docs[:4]:
-                counter_leads.extend(find_not_relied_on_leads(did, resources, max_leads=2))
-            round_trace.append({
-                "step": "round_2_adversarial_falsification",
-                "falsification_query": fq,
-                "new_docs_found": [fh["document_id"] for fh in f_fused],
-                "not_relied_on_leads_count": len(counter_leads),
-            })
-            # Queue 1 counter-lead or falsification RRF hit SPECIFICALLY for adversarial verification!
-            if counter_leads:
-                cl = counter_leads[0]
+            # Actual bounded iterative loop honoring `max_rounds`, novelty & remaining call budget!
+            seen_adv_docs: set[str] = set(candidate_docs)
+            prior_note = ""
+            effective_rounds = max(2, min(int(max_rounds), 3))
+            for round_num in range(2, effective_rounds + 1):
+                if (max_model_calls - llm.model_calls) < 1:
+                    round_trace.append({"step": f"round_{round_num}_skipped_budget", "remaining_calls": max(0, max_model_calls - llm.model_calls)})
+                    break
+                fq, fq_method = _build_falsification_query(
+                    focused_q, llm=llm, max_model_calls=max_model_calls,
+                    round_num=round_num, prior_findings_note=prior_note,
+                )
+                f_plain, _ = resources.search_rag_query("plain", fq, top_k=3, allow_download=allow_download)
+                f_meta, _ = resources.search_rag_query("metadata", fq, top_k=3, allow_download=allow_download)
+                f_fused = rrf_fuse_ranked_lists([("f_plain", f_plain), ("f_meta", f_meta)], k=60, top_n=3)
+                new_docs = [fh["document_id"] for fh in f_fused if fh["document_id"] not in seen_adv_docs]
+                novelty = round(len(new_docs) / max(1, len(f_fused)), 3)
+                for fh in f_fused:
+                    if fh["document_id"] not in candidate_docs:
+                        candidate_docs.append(fh["document_id"])
+                    seen_adv_docs.add(fh["document_id"])
+                for did in candidate_docs[:4]:
+                    for lead in find_not_relied_on_leads(did, resources, max_leads=2):
+                        if not any(existing["document_id"] == lead["document_id"] and existing["start"] == lead["start"] for existing in counter_leads):
+                            counter_leads.append(lead)
+                round_trace.append({
+                    "step": f"round_{round_num}_adversarial_falsification",
+                    "falsification_query": fq,
+                    "query_method": fq_method,
+                    "new_docs_found": new_docs,
+                    "novelty_ratio": novelty,
+                    "not_relied_on_leads_count": len(counter_leads),
+                })
+                prior_note = f"round={round_num} new_docs={new_docs} leads={len(counter_leads)}"
+                if round_num >= 2 and novelty == 0.0 and len(counter_leads) > 0:
+                    break
+            # Queue up to 2 DISTINCT counter-leads (or falsification RRF hits) for adversarial verification!
+            for cl in counter_leads[:2]:
                 cl_doc = resources.get_judgment(cl["document_id"], "clean_v1")
                 falsification_passages.append({
                     "document_id": cl["document_id"],
@@ -358,7 +410,7 @@ def run_investigation(
                     "is_generated_context": False,
                     "profile": "adversarial_counter_lead",
                 })
-            elif f_fused and "source_start" in f_fused[0]:
+            if not falsification_passages and f_fused and "source_start" in f_fused[0]:
                 fh0 = dict(f_fused[0])
                 fh0["profile"] = "adversarial_falsification_hit"
                 falsification_passages.append(fh0)
@@ -384,8 +436,8 @@ def run_investigation(
 
     # Step 4: Distinct verification queue per mode!
     if mode == "adversarial_hypothesis_verify":
-        # Adversarial explicitly tests: seed/hop holding + falsification/counter-lead + top RRF hit
-        verify_queue = [*targeted_passages[:1], *falsification_passages[:1], *evidence_hits[:1]]
+        # Adversarial explicitly tests: seed/hop holding + up to 2 counter-leads + top RRF hit
+        verify_queue = [*targeted_passages[:1], *falsification_passages[:2], *evidence_hits[:1]]
     else:
         verify_queue = [*targeted_passages, *evidence_hits][:3]
 

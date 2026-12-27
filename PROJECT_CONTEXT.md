@@ -1,8 +1,16 @@
 # PROJECT_CONTEXT.md — Living Project State
 
 **Project:** IIT Kanpur Exploration Lab — VAIDH Agentic AI Developer Assignment
-**Status:** **Phase 1 (Critical P0 Correctness) COMPLETE (`33/33` pytest passing) — proceeding immediately into Phase 2 (Genuine Agentic Intelligence) → Phase 3 (Generalized 3-Section Portal) → Phase 4 (Freeze & Official Benchmarks) → Phase 5 (Custom Matter Demo).**
-**Last Updated:** 2026-12-27 10:57 IST
+**Status:** **Phase 2 (Genuine Agentic Intelligence) COMPLETE (`37/37` pytest passing) — proceeding immediately into Phase 3 (Generalized 3-Section Portal) → Phase 4 (Validation, Freeze & Official Benchmarks) → Phase 5 (Custom Legal Matter Demo).**
+**Last Updated:** 2026-12-27 11:00 IST
+
+- **Phase 2 Upgrades (committed):**
+  - `vaidh_app/extractor.py` (NEW): generic deterministic + optional LLM structured fact extraction (`alleged`/`verified`/`disputed`/`uncertain`), semantic contradiction detection even WITHOUT `supersedes` (`contradicts` edges in `DepGraph`), prompt-injection write block.
+  - `vaidh_app/orchestrator.py`: genuine bounded `single_react` Thought→Tool→Observe loop, LLM-driven `adaptive_dag_parallel` planner (`_plan_dag`) over healthy `CapabilityRegistry` + observation-driven replanning + auto `ExperientialLessonGate` admission on tool recovery, genuine `hierarchical_specialist` Coordinator→Researcher→Critic coordination (with budget-compact fallback for tight caps like `C11=3`).
+  - `vaidh_app/investigator.py`: proposition-driven falsification query generation (no hardcoded no-dues wording), real bounded `max_rounds` novelty loop, top-2 `not_relied_on` leads verified, title+year citation-hop scoring.
+  - `vaidh_app/compressor.py` & `vaidh_app/memory.py`: broadened legal domain qualifier sentinels + generalized entity scrubbing (removed `A-CEDAR`/`B-LOTUS` literals).
+  - `vaidh_app/prompts.py` & `vaidh_app/optimizer.py`: JSON-persisted `PromptRegistry` lineage + multi-candidate validated prompt optimization (`dev_eval_fn` + separate `val_eval_fn` holdout + per-case deltas).
+  - New tests: `tests/test_phase2_intelligence.py` (4/4; total **37/37** green).
 
 - **Phase 1 P0 Fixes (committed):**
   - `vaidh_app/runner.py`: generic NL supersession (`extract_supersedes_target`), `artifacts` `depends_on` graph edges, generic `memory`/`artifact` sync preserving unrelated state, real `worker.py` `execute_action` subprocess for approved actions (fixed `needs_approval` status match from `worker.py`!), generic approval gate, `budget_cap` + `deadline_ts`. Zero `C01–C12` branches.

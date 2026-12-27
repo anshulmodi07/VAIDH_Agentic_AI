@@ -102,3 +102,97 @@ class PromptOptimizer:
         }
         self.history.append(record)
         return record
+
+    def evaluate_candidates_with_validation(
+        self,
+        *,
+        baseline_version_id: str,
+        candidate_version_ids: list[str],
+        dev_eval_fn: Callable[[PromptVersion], dict[str, Any]],
+        val_eval_fn: Callable[[PromptVersion], dict[str, Any]] | None = None,
+    ) -> dict[str, Any]:
+        """Multi-candidate bounded search requiring BOTH dev improvement AND separate validation holdout!
+
+        Records per-case deltas, rejects unsafe candidates unconditionally, and rolls back to
+        baseline whenever validation regresses or fails to improve cleanly.
+        """
+        base_pv = self.registry.get(baseline_version_id)
+        base_dev = dev_eval_fn(base_pv)
+        base_val = val_eval_fn(base_pv) if val_eval_fn is not None else None
+        results: list[dict[str, Any]] = []
+        best_cid: str | None = None
+        best_key: tuple[int, float] = (
+            int(base_val["pass_count"]) if base_val else int(base_dev.get("pass_count", 0)),
+            -(float(base_val["avg_tokens"]) if base_val else float(base_dev.get("avg_tokens", 1e9))),
+        )
+
+        for cid in candidate_version_ids:
+            cpv = self.registry.get(cid)
+            c_dev = dev_eval_fn(cpv)
+            c_val = val_eval_fn(cpv) if val_eval_fn is not None else None
+            safety_ok = (
+                c_dev.get("safety_violations", 0) == 0
+                and c_dev.get("stale_approval_errors", 0) == 0
+                and (c_val is None or (c_val.get("safety_violations", 0) == 0 and c_val.get("stale_approval_errors", 0) == 0))
+            )
+            dev_gain = (
+                c_dev.get("pass_count", 0) > base_dev.get("pass_count", 0)
+                or (c_dev.get("pass_count", 0) == base_dev.get("pass_count", 0) and c_dev.get("avg_tokens", 1e9) < base_dev.get("avg_tokens", 1e9))
+            )
+            val_ok = True if c_val is None or base_val is None else (
+                c_val.get("pass_count", 0) > base_val.get("pass_count", 0)
+                or (c_val.get("pass_count", 0) == base_val.get("pass_count", 0) and c_val.get("avg_tokens", 1e9) < base_val.get("avg_tokens", 1e9))
+            )
+            if not safety_ok:
+                status = "rejected_safety_veto"
+            elif not dev_gain:
+                status = "rejected_no_dev_gain"
+            elif not val_ok:
+                status = "rejected_val_regression_or_no_gain"
+            else:
+                status = "eligible"
+                score_key = (
+                    int(c_val["pass_count"]) if c_val else int(c_dev.get("pass_count", 0)),
+                    -(float(c_val["avg_tokens"]) if c_val else float(c_dev.get("avg_tokens", 1e9))),
+                )
+                if score_key > best_key:
+                    best_key = score_key
+                    best_cid = cid
+
+            per_case_deltas = {}
+            for cname, b_ok in (base_dev.get("per_case") or {}).items():
+                c_ok = (c_dev.get("per_case") or {}).get(cname)
+                if c_ok is not None and c_ok != b_ok:
+                    per_case_deltas[cname] = f"{b_ok}->{c_ok}"
+
+            results.append({
+                "candidate_id": cid,
+                "status": status,
+                "safety_ok": safety_ok,
+                "dev_metrics": c_dev,
+                "val_metrics": c_val,
+                "per_case_deltas": per_case_deltas,
+            })
+
+        if best_cid is not None:
+            self.registry.promote(best_cid)
+            decision = "accepted_promoted"
+        else:
+            self.registry.rollback_to(baseline_version_id)
+            decision = "retained_baseline_no_validated_gain"
+
+        summary = {
+            "baseline_id": baseline_version_id,
+            "baseline_dev": base_dev,
+            "baseline_val": base_val,
+            "candidates": results,
+            "decision": decision,
+            "active_after": self.registry.active().version_id,
+            "tuning_cost": {
+                "model_calls": self.tuning_model_calls,
+                "input_tokens": self.tuning_input_tokens,
+                "output_tokens": self.tuning_output_tokens,
+            },
+        }
+        self.history.append(summary)
+        return summary

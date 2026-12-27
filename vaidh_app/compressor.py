@@ -22,12 +22,12 @@ from typing import Any
 from .resources import CorpusResources, CapabilityUnavailableError
 
 QUALIFIER_PATTERNS: list[re.Pattern[str]] = [
-    re.compile(r"\b(unless|except|exception|provided\s+that|subject\s+to|only\s+if|only\s+when)\b", re.I),
-    re.compile(r"\b(notwithstanding|however|nevertheless|conversely|whereas|although|even\s+though)\b", re.I),
-    re.compile(r"\b(coercion|duress|undue\s+influence|fraud|pressure|financial\s+distress|economic\s+duress)\b", re.I),
-    re.compile(r"\b(without\s+prejudice|full\s+and\s+final|no[- ]dues|discharge\s+voucher|voluntar\w+)\b", re.I),
-    re.compile(r"\b(tentative|unverified|disputed|alleged|asserts?|no\s+finding|supersedes?|replaces?|amended?)\b", re.I),
-    re.compile(r"\b(cannot\s+confirm|not\s+authorised|not\s+authorized|must\s+not|shall\s+not)\b", re.I),
+    re.compile(r"\b(unless|except|exception|provided\s+that|subject\s+to|only\s+if|only\s+when|save\s+as)\b", re.I),
+    re.compile(r"\b(notwithstanding|however|nevertheless|conversely|whereas|although|even\s+though|mutatis\s+mutandis)\b", re.I),
+    re.compile(r"\b(coercion|duress|undue\s+influence|fraud|pressure|financial\s+distress|economic\s+duress|force\s+majeure|good\s+faith)\b", re.I),
+    re.compile(r"\b(without\s+prejudice|without\s+limiting|full\s+and\s+final|no[- ]dues|discharge\s+voucher|voluntar\w+|prima\s+facie)\b", re.I),
+    re.compile(r"\b(tentative|unverified|disputed|alleged|asserts?|no\s+finding|supersedes?|replaces?|amended?|burden\s+of\s+proof)\b", re.I),
+    re.compile(r"\b(cannot\s+confirm|not\s+authorised|not\s+authorized|must\s+not|shall\s+not|limitation|jurisdiction|arbitrabl\w+|indemnif\w+|terminat\w+)\b", re.I),
 ]
 
 ROLE_PRIORITY: dict[str, float] = {

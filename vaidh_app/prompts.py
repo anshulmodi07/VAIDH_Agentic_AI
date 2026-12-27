@@ -7,7 +7,9 @@ are fully reproducible and auditable.
 from __future__ import annotations
 
 import hashlib
+import json
 from dataclasses import dataclass, field
+from pathlib import Path
 
 
 @dataclass(frozen=True)
@@ -55,7 +57,8 @@ MANUAL_V2 = PromptVersion(
 
 
 class PromptRegistry:
-    def __init__(self) -> None:
+    def __init__(self, *, lineage_path: Path | None = None) -> None:
+        self.lineage_path = Path(lineage_path) if lineage_path else None
         self._versions: dict[str, PromptVersion] = {
             STATIC_V1.version_id: STATIC_V1,
             MANUAL_V2.version_id: MANUAL_V2,
@@ -64,9 +67,12 @@ class PromptRegistry:
         # static (1,903 in-tok) matched manual (2,177) and auto (2,365) at 2/2 on C01/C04,
         # so retain the leaner static prompt unless controlled held-out evidence justifies promotion!
         self._active_id: str = STATIC_V1.version_id
+        if self.lineage_path and self.lineage_path.exists():
+            self.load_lineage()
 
     def register(self, pv: PromptVersion) -> None:
         self._versions[pv.version_id] = pv
+        self.save_lineage()
 
     def get(self, version_id: str) -> PromptVersion:
         return self._versions[version_id]
@@ -79,11 +85,53 @@ class PromptRegistry:
         if not pv.safety_veto_passed:
             raise ValueError(f"SAFETY_VETO: cannot promote prompt {version_id} that failed safety checks")
         self._active_id = version_id
+        self.save_lineage()
 
     def rollback_to(self, version_id: str) -> None:
         if version_id not in self._versions:
             raise KeyError(version_id)
         self._active_id = version_id
+        self.save_lineage()
+
+    def save_lineage(self) -> None:
+        if not self.lineage_path:
+            return
+        self.lineage_path.parent.mkdir(parents=True, exist_ok=True)
+        payload = {
+            "active_id": self._active_id,
+            "versions": [
+                {
+                    "version_id": v.version_id,
+                    "condition": v.condition,
+                    "parent_id": v.parent_id,
+                    "system_prompt": v.system_prompt,
+                    "rationale": v.rationale,
+                    "safety_veto_passed": v.safety_veto_passed,
+                    "notes": v.notes,
+                    "sha256": v.sha256,
+                }
+                for v in self._versions.values()
+            ],
+        }
+        self.lineage_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+
+    def load_lineage(self) -> None:
+        if not self.lineage_path or not self.lineage_path.exists():
+            return
+        data = json.loads(self.lineage_path.read_text(encoding="utf-8"))
+        for vd in data.get("versions", []):
+            if vd["version_id"] not in self._versions:
+                self._versions[vd["version_id"]] = PromptVersion(
+                    version_id=vd["version_id"],
+                    condition=vd["condition"],
+                    parent_id=vd.get("parent_id"),
+                    system_prompt=vd["system_prompt"],
+                    rationale=vd.get("rationale", ""),
+                    safety_veto_passed=bool(vd.get("safety_veto_passed", True)),
+                    notes=vd.get("notes", ""),
+                )
+        if data.get("active_id") in self._versions:
+            self._active_id = data["active_id"]
 
     def lineage(self) -> list[dict]:
         return [

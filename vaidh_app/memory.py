@@ -31,13 +31,14 @@ MemoryStrategy = Literal[
     "graph_repair_experiential",
 ]
 
-# Additional safeguard against leaking case-specific entities into generalized lessons
+# Generic safeguard against leaking case-specific entities into generalized lessons (zero fixture IDs!)
 _ENTITY_LEAK_PATTERNS = [
-    re.compile(r"\bINV-\d{4}-\d+\b", re.I),
-    re.compile(r"\bPO-\d{4}-\d+\b", re.I),
-    re.compile(r"\bINR\s*[\d,]+\b", re.I),
-    re.compile(r"\b\d{4}-\d{2}-\d{2}\b"),
-    re.compile(r"\b(A-CEDAR-\d+|B-LOTUS-\d+|TXN-[A-Z]+-\d+)\b", re.I),
+    re.compile(r"\b[A-Z]{2,6}-\d{4}-\d+\b"),                     # INV-2026-017, PO-2026-17, CASE-2025-99
+    re.compile(r"\b[A-Z]{1,4}-[A-Z]{3,10}-\d{2,}\b"),           # Any prefixed matter/txn ref code
+    re.compile(r"\b(?:INR|USD|EUR|GBP|Rs\.?)\s*[\d,]+(?:\.\d+)?\b", re.I),
+    re.compile(r"\b\d{4}-\d{2}-\d{2}\b"),                       # ISO dates
+    re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.-]+\b"),                # Email addresses
+    re.compile(r"\b(?:\+?\d[\d\s-]{8,14}\d)\b"),                # Phone numbers
 ]
 
 

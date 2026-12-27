@@ -157,6 +157,11 @@ def test_superseding_response_v2_invalidates_memory_chat_and_context(tmp_path: P
 
     def _fake_complete(self, *, system_prompt, user_prompt, tier="T1_fast", json_mode=True, kind="gen", **kw):
         payload = json.loads(user_prompt)
+        if kind == "dag_plan":
+            return LLMResponse(
+                text='{"need_research":false,"units":[],"subtasks":["brief"],"parallel_groups":[],"clarification_needed":false,"rationale":"matter docs only"}',
+                model="mock", tier=tier, input_tokens=5, output_tokens=5, elapsed_seconds=0.01,
+            )
         captured_prompts.append(payload)
         if len(captured_prompts) == 1:
             return LLMResponse(
