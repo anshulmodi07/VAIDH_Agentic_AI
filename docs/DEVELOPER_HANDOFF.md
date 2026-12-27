@@ -2,10 +2,27 @@
 
 Persistent handoff record between **Antigravity** (sole implementation agent on `main`) and **Codex** (independent reviewer).
 
-- **Prior Checkpoints:** `b9940a6` (`v1.0-final-freeze`, **untouched**) · `5076eeb` (original `COMMON_36` results, **untouched**) · `295bc7b` (Phase 1) · `6624811` (Phase 2) · `1032c06` (Phase 3) · `c0816c1` (Review 2 fixes)
-- **Current Checkpoint for Review:** See `git rev-parse HEAD` immediately after this handoff commit (referenced as **`HEAD`** below).
+- **Prior Checkpoints:** `b9940a6` (`v1.0-final-freeze`, **untouched**) · `5076eeb` (original `COMMON_36` results, **untouched**) · `295bc7b` (Phase 1) · `6624811` (Phase 2) · `1032c06` (Phase 3) · `c0816c1` (Review 2 fixes) · `edd8b95` (Review 3 fixes)
+- **Current Checkpoint for Review:** See `git rev-parse HEAD` immediately after this handoff commit (Review 4 fixes addressing `docs/REVIEW_HANDOFF.md`).
 - **Live LLM Calls Spent in This Pass:** **`0`**
 - **Dataset / Protected Scoring Material Read or Modified:** **None**
+
+---
+
+## 0. Review 4 Targeted Fixes (`docs/REVIEW_HANDOFF.md`, Post-`edd8b95`)
+
+| # | Finding | Status | Exact Fix & File | Before (`edd8b95`) | After (`HEAD`) |
+| --- | --- | --- | --- | --- | --- |
+| **1** | Ambiguous multi-action (`"alpha or beta"`, `"alpha; leave beta unchanged"`) | `fixed` | Conservative `_select_requested_actions()` in `vaidh_app/runner.py`: rejects `\bor\b`, `\bleave\b.+\bunchanged\b`, `\bskip\b`, exclusions; multiple IDs require explicit inclusive `\b(both\|all)\b` without `"only"` | Both committed `{alpha, beta}` | `0` writes, clarification populated, `outcome != "success"`; `"alpha only"` still commits `alpha` |
+| **2** | Unrelated `list_documents` trace admitted lesson | `fixed` | `vaidh_app/memory.py` (`admit_lesson`): binds to allowed recovery events, matching `source_run_id`, and receipt/duplicate proof for timeout/duplicate modes; `scripts/run_phase4_matrix.py` (`run_t2_lesson`) executes a **real isolated `commit_then_timeout_once` → `restart` → `reconcile`** recovery first | Both no-seq and wrong-seq admitted | Both rejected; real recovery lesson admitted & selectively injected |
+| **3** | `t5_opt` prompt not delivered & weak quality scoring | `fixed` | Added `system_prompt` param to `run_common_case()` (`vaidh_app/runner.py`); `run_t5_opt` passes `pv.system_prompt`, records `prompt_hashes_seen` (4 distinct SHA-256 hashes verified!), and scores case-level grounded evidence + safety (`_score_case_quality`); updated `ESTIMATED_CALLS["t5_opt"] = 48` | All 23 calls used default `1fd260ec`; unrelated fact scored 2/2 | 4 distinct prompt hashes delivered; unrelated unsupported fact rejected (`ungrounded_success_no_case_evidence_id`) |
+| **4** | Compression ablation identical & `t5_eval` synthetic fallback | `fixed` (`t5_eval` explicitly blocked pending human CSV) | `t2_mem`/`ablation` add long qualification-bearing annexure (`max_doc_chars=900` binds strictly below `original_chars`) and record `user_context_sha256` + `critical_qualification_retained`; `t5_eval` returns `status: "awaiting_human_labels"` when `task5_trace_labels.csv` has no non-`EXAMPLE_ONLY` rows | Identical prompts; silent synthetic ground truth | Distinct context hash + retained qualification verified; zero synthetic substitution |
+| **5** | Missing-row/dup-arm resume, unisolated story rehearsal & unmetered mock budget | `fixed` | `vaidh_app/provenance.py` (`should_skip_existing_output`) requires `rows` when `min_rows > 0` + exact unique `expected_arm_ids`; `vaidh_app/story_replay.py` accepts `runs_root`; `run_mock_rehearsal` enforces metered mock `budget_cap` and asserts all **7 behavioral invariants** | Missing-row skipped; story touched workspace `runs/`; mock budget stayed 0 | `mock_rehearsal_ok: true` with all 7 assertions `true` & `distinct_sys_prompt_hashes_seen: 16` |
+
+### Independent Arm Readiness Status (Post-Review 4)
+- **Ready for Codex Wave A clearance (once verified):** `t4_wf` (0 LLM), `t1_orch`, `t2_mem`, `ablation`, `t2_lesson`, `t2_models`
+- **Ready for Codex Wave B clearance (once verified & quota confirmed):** `t3_inv`, `budget`, `t5_opt`
+- **Explicitly blocked awaiting human input:** **`t5_eval`** (`status: "awaiting_human_labels"` — needs user-filled `labels/templates/task5_trace_labels.csv` matching real frozen trace IDs), plus user-authored `final_heldout/final_heldout_01.json` & `02.json`.
 
 ---
 
@@ -37,7 +54,7 @@ Persistent handoff record between **Antigravity** (sole implementation agent on 
    ```powershell
    python -m pytest tests/ -q
    ```
-   Output: **`85 passed in 39.36s`**.
+   Output: **`89 passed in 43.03s`** (incl. `test_codex_review4_probes.py` 4/4, `test_codex_review3_blockers.py` 5/5, `test_codex_review2_blockers.py` 11/11).
 
 ---
 

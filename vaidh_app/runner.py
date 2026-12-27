@@ -30,6 +30,7 @@ from .config import DATA_DIR, RUNS_DIR, RuntimeConfig
 from .extractor import ingest_document_facts_and_detect_contradictions, ingest_session_text
 from .llm import MeteredLLMClient
 from .orchestrator import OrchestrationMode, Orchestrator, ToolBudget
+from .prompts import STATIC_V1
 from .provenance import to_portable_path
 from .resources import CorpusResources
 from .schemas import ApprovalRecord, DocumentRecord, GraphEdge, GraphNode, MemoryRecord, TraceEvent, UsageReport
@@ -94,8 +95,8 @@ def _select_requested_actions(goal: str, registered_approvals: dict[str, dict[st
     if not wants_exec or not registered_approvals:
         return "none", []
 
-    # 1. Explicit alternatives -> ALWAYS clarify (0 writes!)
-    if re.search(r"\beither\b.+\bor\b|\bone\s+of\b|\bwhichever\b", low):
+    # 1. Explicit alternatives or conservative exclusion/deferral markers -> ALWAYS clarify (0 writes!)
+    if re.search(r"\beither\b.+\bor\b|\bone\s+of\b|\bwhichever\b|\bor\b|\bleave\b.+\bunchanged\b|\bskip\b", low):
         return "ambiguous", []
 
     # 2. Explicit exclusions/negations ("not beta", "except beta", "excluding beta", "without beta") -> ALWAYS clarify (0 writes!)
@@ -107,8 +108,13 @@ def _select_requested_actions(goal: str, registered_approvals: dict[str, dict[st
         aid for aid in registered_approvals
         if re.search(rf"(?<![A-Za-z0-9_-]){re.escape(aid.lower())}(?![A-Za-z0-9_-])", low)
     ]
-    if matched:
+    if len(matched) == 1:
         return "execute", matched
+    if len(matched) > 1:
+        # Conservative rule: multiple matched IDs require explicit inclusive batch intent ("both" / "all")!
+        if re.search(r"\b(both|all)\b", low) and "only" not in low:
+            return "execute", matched
+        return "ambiguous", []
 
     # 4. Detect explicit unknown target name after reminder/task/action/message/email
     for m_t in re.finditer(r"\b(?:reminder|task|action|message|email)\s+([a-z0-9][a-z0-9_-]{1,})\b", low):
@@ -213,6 +219,7 @@ def run_common_case(
     use_llm_cache: bool = False,
     llm_client: MeteredLLMClient | None = None,
     timeout_seconds: float = 170.0,
+    system_prompt: str = STATIC_V1.system_prompt,
 ) -> dict[str, Any]:
     """Execute one standalone benchmark/CLI case in a fresh isolated SQLite DB."""
     t0 = time.monotonic()
@@ -408,7 +415,7 @@ def run_common_case(
         _repair_artifacts_from_memory(store, actor)
 
         inc_pub = bool(case.get("enable_public_research", False))
-        orch = Orchestrator(store=store, resources=resources, llm=llm, mode=mode)
+        orch = Orchestrator(store=store, resources=resources, llm=llm, mode=mode, system_prompt=system_prompt)
         if ambiguous_clarif:
             out = {
                 "outcome": "abstained",

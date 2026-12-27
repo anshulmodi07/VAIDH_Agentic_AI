@@ -89,8 +89,10 @@ def should_skip_existing_output(
     *,
     min_rows: int = 1,
     required_keys: tuple[str, ...] = (),
+    expected_arm_ids: tuple[str, ...] = (),
+    arm_key: str = "arm_id",
 ) -> bool:
-    """R10 + Review 3 invariant: NEVER skip/resume unless fingerprint matches AND output is complete!"""
+    """R10 + Review 4 invariant: NEVER skip unless fingerprint matches, required keys/rows exist, and arms are unique & complete!"""
     if not out_path.exists():
         return False
     try:
@@ -103,10 +105,14 @@ def should_skip_existing_output(
     for k in required_keys:
         if not data.get(k):
             return False
-    if "rows" in data:
+    if min_rows > 0:
         rows = data.get("rows")
         if not isinstance(rows, list) or len(rows) < min_rows:
             return False
+        if expected_arm_ids:
+            seen = [str(r.get(arm_key, "")) for r in rows if isinstance(r, dict)]
+            if len(seen) != len(set(seen)) or set(seen) != set(expected_arm_ids):
+                return False
     return True
 
 

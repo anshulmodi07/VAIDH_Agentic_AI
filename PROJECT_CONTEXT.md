@@ -1,8 +1,12 @@
 # PROJECT_CONTEXT.md — Living Project State
 
 **Project:** IIT Kanpur Exploration Lab — VAIDH Agentic AI Developer Assignment
-**Status:** **Codex Review 3 Correction Pass COMPLETE — 3 remaining blockers + trace-backed lesson gate fixed, 10/10 Phase 4 sections mock-rehearsed (incl. resume & empty-row rerun checks), `docs/DEVELOPER_HANDOFF.md` initialized!** Historical baseline `v1.0-final-freeze` (`b9940a6`, `36/36` `COMMON_36` runs, strict `common/check.py` `t1=3/12`) preserved **completely untouched**.
-**Last Updated:** 2026-12-27 12:52 IST
+**Status:** **Review 4 Correction Pass COMPLETE (`docs/REVIEW_HANDOFF.md`) — ALL 5 remaining findings fixed, behavioral 10-section Phase 4 rehearsal (`7/7` assertions, `16` distinct system-prompt hashes) passed, `t5_eval` explicitly gated on human CSV labels (`awaiting_human_labels`).** Historical baseline `v1.0-final-freeze` (`b9940a6`, `36/36` `COMMON_36` runs, strict `common/check.py` `t1=3/12`) preserved **completely untouched**.
+**Last Updated:** 2026-12-27 13:05 IST
+
+- **Review 4 Fixes (`docs/REVIEW_HANDOFF.md` → `docs/DEVELOPER_HANDOFF.md`):**
+  - **Before-fix (`edd8b95`):** `tests/test_codex_review4_probes.py` → **`4 failed in 1.83s`**.
+  - **Fixed:** Conservative multi-action selection rejecting `or` / `leave..unchanged` / `skip` / multiple IDs without explicit inclusive `both`/`all` (`runner.py`); `admit_lesson()` bound to recovery/reconcile events matching `source_run_id` + receipt/duplicate proof (`memory.py`); `run_common_case(..., system_prompt=...)` delivering distinct prompt hashes into synthesis + `_score_case_quality()` rejecting ungrounded success (`runner.py`, `run_phase4_matrix.py`); long qualification-bearing annexure so `max_doc_chars=900` genuinely binds compression & changes `user_context_sha256`; `t5_eval` returns `awaiting_human_labels` when no human CSV rows exist; `should_skip_existing_output()` rejects missing `rows` & duplicate/missing `expected_arm_ids` (`provenance.py`); isolated `runs_root` on `run_story_replay()` (`story_replay.py`); metered mock budget enforcement in `--mock-rehearsal` (`7/7` behavioral assertions `true`, `distinct_sys_prompt_hashes_seen: 16`).
 
 - **Codex Review 3 Correction Pass (`docs/CODEX_REVIEW_3.md` → `docs/DEVELOPER_HANDOFF.md`):**
   - **Before-fix baseline on `c0816c1`:** `tests/test_codex_review2_blockers.py` + `tests/test_codex_review3_blockers.py` → **`5 failed in 3.12s`** on Review 3 reproductions (`r3_excl` committed both, `r3_empty_tools` committed `alpha`, historical private memory downgraded to `team_internal`, fake `source_run_id` admitted lesson, `min_rows` missing).

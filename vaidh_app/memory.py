@@ -82,21 +82,56 @@ class ExperientialLessonGate:
             return {"admitted": False, "reason": "unverified_or_failed_outcome"}
         if len(trigger_pattern.strip()) < 8 or len(rule.strip()) < 15:
             return {"admitted": False, "reason": "too_short_or_unspecific"}
-        # Independently verify recorded evidence trace exists in this store with status='ok'
+        # Review 4 fix: Bind verification to a SPECIFIC recovery/reconciliation trace matching `source_run_id`
+        # AND confirming outcome semantics (NEVER accept an unrelated successful `list_documents` read!).
+        import json as _json
+        allowed_recovery_events = {
+            "timeout_reconcile_verified",
+            "recovery_verified",
+            "dag_replanned",
+            "approved_action_reconcile",
+            "approved_action_attempt",
+        }
+        needs_receipt_proof = any(tok in (failure_mode or "").lower() for tok in ("timeout", "duplicate", "reconcile"))
+
+        def _row_proves_recovery(ev_type: str, step_id: str, status: str, out_json: str) -> bool:
+            if status not in {"ok", "committed", "reconciled_duplicate"}:
+                return False
+            if ev_type not in allowed_recovery_events:
+                return False
+            if step_id != source_run_id and source_run_id not in (out_json or ""):
+                return False
+            if needs_receipt_proof:
+                try:
+                    out_obj = _json.loads(out_json or "{}")
+                except Exception:
+                    return False
+                has_proof = (
+                    out_obj.get("receipt_verified") is True
+                    or out_obj.get("status") in {"committed", "reconciled_duplicate"}
+                    or bool(out_obj.get("receipt"))
+                    or (out_obj.get("duplicate_effects") == 0 and "duplicate_effects" in out_obj)
+                )
+                if not has_proof:
+                    return False
+            return True
+
         if evidence_trace_seq is not None:
             trow = self.store.conn.execute(
-                "SELECT status FROM traces WHERE seq = ?", (int(evidence_trace_seq),)
+                "SELECT event_type, step_id, status, outputs_json FROM traces WHERE seq = ?", (int(evidence_trace_seq),)
             ).fetchone()
-            if not trow or trow[0] != "ok":
-                return {"admitted": False, "reason": f"missing_verified_trace:seq={evidence_trace_seq}"}
+            if not trow or not _row_proves_recovery(trow[0], trow[1], trow[2], trow[3]):
+                return {"admitted": False, "reason": f"missing_verified_recovery_trace:seq={evidence_trace_seq}"}
         else:
-            # Must match a recorded successful trace linked to `source_run_id` or active run meta
-            has_ok_trace = self.store.conn.execute(
-                "SELECT 1 FROM traces WHERE status='ok' AND (event_type LIKE '%recovery%' OR event_type LIKE '%replan%' OR event_type='sandbox_tool' OR event_type='approved_action_attempt' OR step_id=? OR outputs_json LIKE ?) LIMIT 1",
-                (source_run_id, f"%{source_run_id}%"),
-            ).fetchone()
-            if not has_ok_trace:
-                return {"admitted": False, "reason": f"missing_verified_trace:source_run_id={source_run_id}"}
+            matched_trace = False
+            for tr in self.store.conn.execute(
+                "SELECT event_type, step_id, status, outputs_json FROM traces WHERE status IN ('ok','committed','reconciled_duplicate')"
+            ).fetchall():
+                if _row_proves_recovery(tr[0], tr[1], tr[2], tr[3]):
+                    matched_trace = True
+                    break
+            if not matched_trace:
+                return {"admitted": False, "reason": f"missing_verified_recovery_trace:source_run_id={source_run_id}"}
 
         clean_rule, rule_hits = scrub_lesson_entities(rule)
         clean_trig, trig_hits = scrub_lesson_entities(trigger_pattern)

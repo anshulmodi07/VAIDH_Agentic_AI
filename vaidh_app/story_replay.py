@@ -68,12 +68,13 @@ def run_story_replay(
     strategy: WorkflowStrategy = "adaptive_materiality",
     run_id: str | None = None,
     use_llm_for_s11_review: bool = False,
+    runs_root: Path | None = None,
 ) -> dict[str, Any]:
     """Execute the entire E01–E16 `vaidh-story-1` sequence in a fresh isolated SQLite DB."""
     t0 = time.monotonic()
     fixture = load_story_fixture()
     rid = run_id or f"story_{strategy}_{uuid.uuid4().hex[:8]}"
-    run_dir = RUNS_DIR / rid
+    run_dir = (runs_root or RUNS_DIR) / rid
     run_dir.mkdir(parents=True, exist_ok=True)
     db_path = run_dir / "state.db"
     if db_path.exists():

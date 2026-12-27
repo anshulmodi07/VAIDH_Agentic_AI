@@ -93,9 +93,9 @@ def test_provenance_fingerprint_blocks_stale_resume_and_portable_paths(tmp_path:
     out_file = tmp_path / "run_out.json"
     out_file.write_text(json.dumps({"provenance": fp1, "result": "ok"}), encoding="utf-8")
 
-    assert should_skip_existing_output(out_file, fp1["composite_hash"]) is True
-    assert should_skip_existing_output(out_file, fp2["composite_hash"]) is False
-    assert should_skip_existing_output(tmp_path / "missing.json", fp1["composite_hash"]) is False
+    assert should_skip_existing_output(out_file, fp1["composite_hash"], min_rows=0, required_keys=("result",)) is True
+    assert should_skip_existing_output(out_file, fp2["composite_hash"], min_rows=0, required_keys=("result",)) is False
+    assert should_skip_existing_output(tmp_path / "missing.json", fp1["composite_hash"], min_rows=0, required_keys=("result",)) is False
 
     nested = tmp_path / "results" / "sub" / "file.json"
     assert to_portable_path(nested, tmp_path) == "results/sub/file.json"

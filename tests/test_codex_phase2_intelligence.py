@@ -143,7 +143,7 @@ def test_failed_fallback_does_not_admit_lesson(tmp_path: Path):
 
         # M5: Scrubbing applies to counter_conditions & failure_mode too!
         from vaidh_app.schemas import TraceEvent
-        ev_seq = store.append_trace(TraceEvent(ts="", event_type="recovery_verified", step_id="r2", actor_id="lead", status="ok"))
+        ev_seq = store.append_trace(TraceEvent(ts="", event_type="recovery_verified", step_id="r2", actor_id="lead", status="ok", outputs={"receipt_verified": True, "duplicate_effects": 0}))
         ok = gate.admit_lesson(
             trigger_pattern="dispute on INV-2026-017",
             failure_mode="timeout INR 480,000",

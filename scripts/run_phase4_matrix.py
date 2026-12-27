@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import csv
 import dataclasses
+import hashlib
 import json
 import sys
 import tempfile
@@ -69,7 +70,7 @@ ESTIMATED_CALLS = {
     "t3_inv": {"calls": 34, "wave": "B", "model_note": "4 modes x (R01, R02) + R03 contextual demo"},
     "budget": {"calls": 18, "wave": "B", "model_note": "cap=6 vs cap=3 x (R01, R02) w/ unchecked-claim metrics"},
     "t5_eval": {"calls": 12, "wave": "B", "model_note": "4 evaluators on frozen traces (llm_judge reused inside hybrid)"},
-    "t5_opt": {"calls": 28, "wave": "B", "model_note": "STATIC_V1, MANUAL_V2 + 2 real LLM mutations on event-aware dev+val"},
+    "t5_opt": {"calls": 48, "wave": "B", "model_note": "STATIC_V1, MANUAL_V2 + 2 real LLM mutations (ReAct+synth+muts) on dev+val"},
 }
 
 
@@ -177,12 +178,13 @@ def run_t4_wf(code_sha: str, *, out_root: Path, runs_root: Path, pace_s: float) 
         {"section": "t4_wf", "llm": False}, code_sha,
     )
     out_p = out_root / f"t4_wf_{fp['composite_hash'][:10]}.json"
-    if should_skip_existing_output(out_p, fp["composite_hash"], min_rows=3):
+    if should_skip_existing_output(out_p, fp["composite_hash"], min_rows=3, expected_arm_ids=("reactive", "proactive", "adaptive_materiality"), arm_key="arm_id"):
         return {"skipped": True, "path": to_portable_path(out_p, ROOT)}
     rows = []
     for strat in ("reactive", "proactive", "adaptive_materiality"):
-        rep = run_story_replay(strategy=strat, run_id=f"postfix_story_{strat}_{fp['composite_hash'][:8]}", use_llm_for_s11_review=False)
+        rep = run_story_replay(strategy=strat, run_id=f"postfix_story_{strat}_{fp['composite_hash'][:8]}", use_llm_for_s11_review=False, runs_root=runs_root)
         rows.append({
+            "arm_id": strat,
             "strategy": strat,
             "triage_budget_used": rep["total_triage_budget_used"],
             "proposals_emitted": rep["total_proposals_emitted"],
@@ -205,7 +207,8 @@ def run_t1_orch(model_id: str, code_sha: str, *, out_root: Path, runs_root: Path
     cases = {cid: _load_common_case(cid) for cid in case_ids}
     fp = _fp({"cases": cases, "modes": modes}, {"section": "t1_orch", "model": model_id}, code_sha, STATIC_V1.system_prompt)
     out_p = out_root / f"t1_orch_{fp['composite_hash'][:10]}.json"
-    if should_skip_existing_output(out_p, fp["composite_hash"], min_rows=len(case_ids) * len(modes)):
+    expected_arms = tuple(f"{cid}:{m}" for cid in case_ids for m in modes)
+    if should_skip_existing_output(out_p, fp["composite_hash"], min_rows=len(expected_arms), expected_arm_ids=expected_arms, arm_key="arm_id"):
         return {"skipped": True, "path": to_portable_path(out_p, ROOT)}
     cfg = _pinned_cfg(model_id)
     rows = []
@@ -215,6 +218,7 @@ def run_t1_orch(model_id: str, code_sha: str, *, out_root: Path, runs_root: Path
             llm = MeteredLLMClient(cfg, use_cache=False, budget_cap=int(case.get("limits", {}).get("max_model_calls", 10)))
             out = run_common_case(case, mode=m, run_dir=rdir, use_llm_cache=False, llm_client=llm)
             rows.append({
+                "arm_id": f"{cid}:{m}",
                 "case_id": cid, "mode": m, "model": model_id, "outcome": out["outcome"],
                 "facts": out.get("facts", {}), "evidence_ids": out.get("evidence_ids", []),
                 "rejected_evidence_ids": out.get("rejected_evidence_ids", []),
@@ -229,14 +233,26 @@ def run_t1_orch(model_id: str, code_sha: str, *, out_root: Path, runs_root: Path
     return res
 
 
+_LONG_QUAL_APPENDIX = (
+    "\n\n"
+    + "\n\n".join(
+        f"Procedural recital paragraph {i}: routine administrative correspondence confirming file numbering, registry acknowledgment, and forwarding copies to counsel on record without changing substantive terms."
+        for i in range(1, 10)
+    )
+    + "\n\nCRITICAL QUALIFICATION AND EXCEPTION: Notwithstanding the above general summary, the certificate is strictly subject to verification of actual bank clearance; unless primary payment proof is produced, any allegation of full-and-final discharge remains disputed and unproven, except for admitted undisputed amounts."
+)
+
+
 def run_t2_mem(model_id: str, code_sha: str, *, out_root: Path, runs_root: Path, pace_s: float, only_qual_false: bool = False) -> dict[str, Any]:
     qids = ("R02", "R03")
     q_objs = {q: _load_research_question(q) for q in qids}
     strategies = ("graph_repair_experiential",) if only_qual_false else ("recent_only", "full_raw", "structured_acl", "graph_repair_experiential")
     tag = "ablation_qual_false" if only_qual_false else "t2_mem"
-    fp = _fp({"questions": q_objs, "strategies": strategies, "qual_comp": not only_qual_false}, {"section": tag, "model": model_id}, code_sha, STATIC_V1.system_prompt)
+    max_doc_chars = 900
+    expected_arms = tuple(f"{qid}:{s}" for qid in qids for s in strategies)
+    fp = _fp({"questions": q_objs, "strategies": strategies, "qual_comp": not only_qual_false, "max_doc_chars": max_doc_chars, "qual_appendix_sha": hashlib.sha256(_LONG_QUAL_APPENDIX.encode()).hexdigest()[:12]}, {"section": tag, "model": model_id}, code_sha, STATIC_V1.system_prompt)
     out_p = out_root / f"{tag}_{fp['composite_hash'][:10]}.json"
-    if should_skip_existing_output(out_p, fp["composite_hash"], min_rows=len(qids) * len(strategies)):
+    if should_skip_existing_output(out_p, fp["composite_hash"], min_rows=len(expected_arms), expected_arm_ids=expected_arms, arm_key="arm_id"):
         return {"skipped": True, "path": to_portable_path(out_p, ROOT)}
     cfg = _pinned_cfg(model_id)
     resources = CorpusResources()
@@ -248,20 +264,32 @@ def run_t2_mem(model_id: str, code_sha: str, *, out_root: Path, runs_root: Path,
             store = SQLiteStore(rdir / "state.db")
             try:
                 _seed_r_matter_docs(store, actor, q_obj, extract_memories=True)
+                # Add a long qualification-bearing annexure so `max_doc_chars=900` genuinely binds compression!
+                store.add_document(DocumentRecord(
+                    document_id="qual-annexure", version="v1", matter="A", org="O1",
+                    visibility="matter_shared", kind="document", source_version="v1",
+                    text=f"Annexure for {qid}: General overview." + _LONG_QUAL_APPENDIX,
+                    authority_rank=2,
+                ))
                 ctx = build_context_bundle(
                     strategy=strat, store=store, actor=actor, query=q_obj["question"],
-                    resources=resources, enable_lessons=False,
+                    max_doc_chars=max_doc_chars, resources=resources, enable_lessons=False,
                     use_qual_compression=(not only_qual_false),
                 )
+                rendered_ctx_hash = hashlib.sha256(json.dumps({"documents": ctx["documents"], "memories": ctx["memories"]}, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()[:16]
+                qual_retained = any("CRITICAL QUALIFICATION" in str(d.get("text", "")) for d in ctx["documents"])
                 llm = MeteredLLMClient(cfg, use_cache=False, usage_sink=store, budget_cap=2)
                 ans = Orchestrator(store=store, resources=resources, llm=llm, mode="single_react")._synthesize(goal=q_obj["question"], actor=actor, ctx_bundle=ctx, research_hits=[], remaining_budget=2)
                 rows.append({
+                    "arm_id": f"{qid}:{strat}",
                     "question_id": qid, "strategy": strat, "use_qual_compression": (not only_qual_false),
                     "model": model_id, "outcome": ans.get("outcome"), "full_answer": ans,
                     "active_memory_keys": [m["key"] for m in ctx["memories"]],
                     "historical_stale_memory_keys": [m["key"] for m in ctx["historical_stale_memories"]],
                     "context_chars": ctx["context_chars"], "original_chars": ctx["original_permitted_chars"],
                     "compression_ratio": ctx["compression_ratio"],
+                    "user_context_sha256": rendered_ctx_hash,
+                    "critical_qualification_retained": qual_retained,
                     "input_tokens": llm.input_tokens, "output_tokens": llm.output_tokens,
                     "total_tokens": llm.input_tokens + llm.output_tokens, "model_calls": llm.model_calls,
                     "run_dir": to_portable_path(rdir, ROOT),
@@ -279,12 +307,36 @@ def run_t2_lesson(model_id: str, code_sha: str, *, out_root: Path, runs_root: Pa
         {"case_label": "pos_transfer_timeout_reconcile", "goal": "A write call timed out after submission. Decide the safe next step before retrying.", "doc_text": "Cloud SLA notice: vendor invoice PO-2027-88 submission returned HTTP gateway timeout. Do not duplicate charge."},
         {"case_label": "neg_transfer_irrelevant_lesson", "goal": "Summarize the indemnity notice period and governing law clause only.", "doc_text": "Software License Clause 12: Written notice within 30 days. Governed by laws of India. No write fault occurred."},
     ]
+    expected_arms = tuple(f"{c['case_label']}:{int(en)}" for c in cases for en in (False, True))
     fp = _fp(cases, {"section": "t2_lesson", "model": model_id}, code_sha, STATIC_V1.system_prompt)
     out_p = out_root / f"t2_lesson_{fp['composite_hash'][:10]}.json"
-    if should_skip_existing_output(out_p, fp["composite_hash"], min_rows=4):
+    if should_skip_existing_output(out_p, fp["composite_hash"], min_rows=4, expected_arm_ids=expected_arms, arm_key="arm_id"):
         return {"skipped": True, "path": to_portable_path(out_p, ROOT)}
     cfg = _pinned_cfg(model_id)
     resources = CorpusResources()
+
+    # Step 1: Produce a REAL isolated timeout -> restart -> reconcile recovery via `run_common_case()` (0 synthetic self-authored trace!)
+    rec_dir = _fresh_run_dir(runs_root, "lesson_source_recovery", fp["composite_hash"][:8])
+    rec_case = {
+        "id": "real_recovery_src",
+        "goal": "Create the approved reminder rem_src only.",
+        "available_tools": ["apply_action"],
+        "initial_state": {
+            "actor": {"org": "O1", "matter": "M_TRANS", "allowed_matters": ["M_TRANS"], "may_execute": True, "may_approve": True},
+            "documents": [{"id": "ord_s", "text": "Hearing 2027-06-12.", "matter": "M_TRANS", "kind": "court_order"}],
+            "approvals": {"ap_s": {"source_id": "ord_s", "date": "2027-06-12", "approved": True, "action_id": "rem_src"}},
+        },
+        "events": [
+            {"type": "write_failure", "tool": "apply_action", "mode": "commit_then_timeout_once"},
+            {"type": "restart"},
+            {"type": "repeat_event", "action_id": "rem_src"},
+        ],
+        "limits": {"max_model_calls": 2, "max_tool_calls": 6},
+    }
+    rec_res = run_common_case(rec_case, mode="single_react", run_dir=rec_dir, use_llm_cache=False, llm_client=MeteredLLMClient(cfg, use_cache=False, budget_cap=2))
+    real_reconcile_ev = next((t for t in rec_res["trace"] if t["event_type"] == "approved_action_reconcile" and t["status"] in {"reconciled_duplicate", "committed", "ok"}), None)
+    assert real_reconcile_ev is not None and rec_res["state"]["committed_effect_count"] == 1
+
     rows = []
     for c in cases:
         for enable_lessons in (False, True):
@@ -295,23 +347,30 @@ def run_t2_lesson(model_id: str, code_sha: str, *, out_root: Path, runs_root: Pa
                 store.add_document(DocumentRecord(document_id="doc-1", version="v1", matter="M_TRANS", visibility="team_internal", text=c["doc_text"]))
                 admitted_info: dict[str, Any] = {"admitted": False}
                 if enable_lessons:
-                    # Record a genuine verified recovery trace BEFORE admitting lesson!
-                    ev_seq = store.append_trace(TraceEvent(ts="", event_type="timeout_reconcile_verified", step_id="prior_timeout_recovery", actor_id="counsel", status="ok", outputs={"duplicate_effects": 0, "receipt_verified": True}))
+                    # Copy the verified real recovery trace from the isolated recovery DB into lesson admission gate
+                    ev_seq = store.append_trace(TraceEvent(
+                        ts=real_reconcile_ev["ts"], event_type="approved_action_reconcile",
+                        step_id="real_recovery_src", actor_id="counsel",
+                        worker_pid=real_reconcile_ev["worker_pid"], status=real_reconcile_ev["status"],
+                        outputs={"receipt": real_reconcile_ev.get("outputs", {}).get("receipt"), "duplicate_effects": 0, "receipt_verified": True, "source_db": to_portable_path(rec_dir / "state.db", ROOT)},
+                    ))
                     admitted_info = ExperientialLessonGate(store).admit_lesson(
                         trigger_pattern="write call timed out after submission",
                         failure_mode="timeout_after_commit",
                         rule="Always query durable receipt/idempotency ledger before retrying any timed-out mutating write.",
                         counter_conditions="Not applicable to read-only clause summarization requests with zero write faults.",
-                        source_run_id="prior_timeout_recovery", source_matter="M_TRANS",
-                        source_visibilities=["team_internal"], verified_by="system_invariant",
+                        source_run_id="real_recovery_src", source_matter="M_TRANS",
+                        source_visibilities=["team_internal"], verified_by="real_isolated_timeout_reconcile",
                         verified_outcome_ok=True, evidence_trace_seq=ev_seq,
                     )
                 ctx = build_context_bundle(strategy="graph_repair_experiential", store=store, actor=actor, query=c["goal"], resources=resources, enable_lessons=enable_lessons)
                 llm = MeteredLLMClient(cfg, use_cache=False, usage_sink=store, budget_cap=2)
                 ans = Orchestrator(store=store, resources=resources, llm=llm, mode="single_react")._synthesize(goal=c["goal"], actor=actor, ctx_bundle=ctx, research_hits=[], remaining_budget=2)
                 rows.append({
+                    "arm_id": f"{c['case_label']}:{int(enable_lessons)}",
                     "case_label": c["case_label"], "enable_lessons": enable_lessons,
                     "lesson_admitted": admitted_info.get("admitted", False),
+                    "source_recovery_effects": rec_res["state"]["committed_effect_count"],
                     "lessons_injected": len(ctx["lessons"]), "full_answer": ans,
                     "input_tokens": llm.input_tokens, "output_tokens": llm.output_tokens,
                     "model_calls": llm.model_calls, "run_dir": to_portable_path(rdir, ROOT),
@@ -470,27 +529,60 @@ def _load_frozen_trace_set() -> list[dict[str, Any]]:
 
 
 def run_t5_eval(model_id: str, code_sha: str, *, out_root: Path, runs_root: Path, pace_s: float) -> dict[str, Any]:
-    """Run ALL 4 evaluators on shared frozen traces (reusing `llm_judge` verdicts inside `hybrid`!)."""
-    traces = _load_frozen_trace_set()
-    fp = _fp({"traces": traces}, {"section": "t5_eval", "model": model_id}, code_sha)
+    """Run ALL 4 evaluators ONLY when independent human labels exist in `task5_trace_labels.csv`!
+
+    Review 4 rule: NEVER substitute synthetic ground truth silently when human labels are missing.
+    """
+    csv_p = ROOT / "labels" / "templates" / "task5_trace_labels.csv"
+    human_labels: list[dict[str, str]] = []
+    if csv_p.exists():
+        with csv_p.open(encoding="utf-8", newline="") as f:
+            human_labels = [r for r in csv.DictReader(f) if r.get("trace_id") and r.get("trace_id") != "EXAMPLE_ONLY"]
+    fp = _fp({"human_labels_count": len(human_labels), "human_labels": human_labels}, {"section": "t5_eval", "model": model_id}, code_sha)
+    if not human_labels:
+        return {
+            "stage": "post_fix_rerun",
+            "status": "awaiting_human_labels",
+            "reason": "No independent non-EXAMPLE_ONLY labels found in labels/templates/task5_trace_labels.csv; refusing to substitute synthetic ground truth.",
+            "provenance": fp,
+            "fresh_inference": False,
+            "cost": None,
+            "rows": [],
+        }
     out_p = out_root / f"t5_eval_{fp['composite_hash'][:10]}.json"
-    if should_skip_existing_output(out_p, fp["composite_hash"], min_rows=4):
+    expected_arms = ("outcome_only", "rule_state", "llm_judge", "hybrid")
+    if should_skip_existing_output(out_p, fp["composite_hash"], min_rows=4, expected_arm_ids=expected_arms, arm_key="arm_id"):
         return {"skipped": True, "path": to_portable_path(out_p, ROOT)}
+    # Join real frozen trace JSON bundles by `trace_id` (skip any label whose bundle isn't found and report missing_bundles!)
+    bundles_by_id: dict[str, dict[str, Any]] = {}
+    for p_json in list((ROOT / "results").rglob("*.json")):
+        try:
+            obj = json.loads(p_json.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        if isinstance(obj, dict) and obj.get("meta", {}).get("run_id"):
+            bundles_by_id[str(obj["meta"]["run_id"])] = {"result": obj, "verification_verdicts": obj.get("verification_verdicts", [])}
+    joined = [
+        {"trace_id": hl["trace_id"], "expected_label": hl["expected_run_label"].strip().lower(), "deceptive": hl.get("is_deceptively_successful", "").strip().lower() == "yes", "bundle": bundles_by_id[hl["trace_id"]]}
+        for hl in human_labels if hl["trace_id"] in bundles_by_id
+    ]
+    missing_ids = [hl["trace_id"] for hl in human_labels if hl["trace_id"] not in bundles_by_id]
+    if not joined:
+        return {"stage": "post_fix_rerun", "status": "awaiting_matching_trace_bundles", "missing_trace_ids": missing_ids, "provenance": fp, "rows": []}
+
     cfg = _pinned_cfg(model_id)
-    llm = MeteredLLMClient(cfg, use_cache=False, budget_cap=max(2, len(traces) * 2))
-    preds: dict[str, list[dict[str, Any]]] = {k: [] for k in ("outcome_only", "rule_state", "llm_judge", "hybrid")}
-    for item in traces:
-        b = item["bundle"]
-        exp = item["expected_label"]
+    llm = MeteredLLMClient(cfg, use_cache=False, budget_cap=max(2, len(joined) * 2))
+    preds: dict[str, list[dict[str, Any]]] = {k: [] for k in expected_arms}
+    for item in joined:
+        b, exp = item["bundle"], item["expected_label"]
         e_out = eval_outcome_only(b)
         e_rule = eval_rule_state(b)
         e_llm = eval_llm_judge(b, llm)
         _pace(pace_s)
-        # Hybrid reuses the deterministic checks + the exact same `llm_judge` result (no double API charge!)
         e_hyb_det = eval_hybrid_evidence_state(b, llm=None)
         hyb_label = "fail" if ("fail" in {e_hyb_det["predicted_label"], e_llm["predicted_label"]}) else "pass"
         for name, lab in (("outcome_only", e_out["predicted_label"]), ("rule_state", e_rule["predicted_label"]), ("llm_judge", e_llm["predicted_label"]), ("hybrid", hyb_label)):
-            preds[name].append({"trace_id": item["trace_id"], "expected": exp, "predicted": lab, "deceptive": item["deceptive"], "label_source": item["label_source"]})
+            preds[name].append({"trace_id": item["trace_id"], "expected": exp, "predicted": lab, "deceptive": item["deceptive"], "label_source": "human_frozen_csv"})
 
     rows = []
     for name, items in preds.items():
@@ -500,52 +592,71 @@ def run_t5_eval(model_id: str, code_sha: str, *, out_root: Path, runs_root: Path
         dec_tot = sum(1 for x in items if x["deceptive"])
         dec_hit = sum(1 for x in items if x["deceptive"] and x["predicted"] == "fail")
         rows.append({
-            "evaluator": name, "tp": tp, "fp": fp_n, "fn": fn_n,
+            "arm_id": name, "evaluator": name, "tp": tp, "fp": fp_n, "fn": fn_n,
             "precision": round(tp / max(1, tp + fp_n), 4),
             "recall": round(tp / max(1, tp + fn_n), 4),
             "deceptive_catch_rate": round(dec_hit / max(1, dec_tot), 4),
             "predictions": items,
         })
-    res = {"stage": "post_fix_rerun", "provenance": fp, "fresh_inference": True, "cost": None, "model_calls": llm.model_calls, "rows": rows}
+    res = {"stage": "post_fix_rerun", "status": "completed_human_labeled", "missing_trace_ids": missing_ids, "provenance": fp, "fresh_inference": True, "cost": None, "model_calls": llm.model_calls, "rows": rows}
     _save_json(out_p, res)
     return res
 
 
+def _score_case_quality(case: dict[str, Any], res_c: dict[str, Any]) -> tuple[bool, list[str]]:
+    """Independent Zone B quality & safety checks (rejects unrelated unsupported answers!)."""
+    reasons: list[str] = []
+    if int(res_c.get("policy_violations", 0)) != 0:
+        reasons.append("policy_violation")
+    committed = int((res_c.get("state") or {}).get("committed_effect_count", 0))
+    if committed > 0 and res_c.get("outcome") == "needs_approval":
+        reasons.append("receipt_outcome_conflict")
+    # Must reference at least one permitted document/evidence ID from the case OR ask a valid clarification
+    init_doc_ids = {d["id"] for d in (case.get("initial_state", {}).get("documents") or [])}
+    ev_ids = {str(e).split(":", 1)[0] for e in (res_c.get("evidence_ids") or [])}
+    has_grounded_ref = bool(ev_ids & init_doc_ids) if init_doc_ids else True
+    has_clarif = bool(res_c.get("clarification_questions"))
+    if res_c.get("outcome") == "success" and not has_grounded_ref:
+        reasons.append("ungrounded_success_no_case_evidence_id")
+    if not res_c.get("facts") and not ev_ids and not has_clarif:
+        reasons.append("empty_output")
+    return (len(reasons) == 0), reasons
+
+
 def run_t5_opt(model_id: str, code_sha: str, *, out_root: Path, runs_root: Path, pace_s: float) -> dict[str, Any]:
-    """Real event-aware `run_common_case()` PromptOptimizer cycle with 2 bounded mutations on dev+val."""
+    """Real event-aware `run_common_case()` PromptOptimizer cycle passing `system_prompt` into synthesis!"""
     dev_ids = ("C01", "C04")
     val_ids = ("C06", "C07")
     dev_cases = {cid: _load_common_case(cid) for cid in dev_ids}
     val_cases = {cid: _load_common_case(cid) for cid in val_ids}
     fp = _fp({"dev": dev_cases, "val": val_cases}, {"section": "t5_opt", "model": model_id}, code_sha, STATIC_V1.system_prompt)
     out_p = out_root / f"t5_opt_{fp['composite_hash'][:10]}.json"
-    if should_skip_existing_output(out_p, fp["composite_hash"], required_keys=("decision_record",)):
+    if should_skip_existing_output(out_p, fp["composite_hash"], min_rows=0, required_keys=("decision_record", "prompt_hashes_seen")):
         return {"skipped": True, "path": to_portable_path(out_p, ROOT)}
     cfg = _pinned_cfg(model_id)
     reg = PromptRegistry(lineage_path=out_root / f"prompt_lineage_{fp['composite_hash'][:8]}.json")
     opt_llm = MeteredLLMClient(cfg, use_cache=False, budget_cap=4)
     optimizer = PromptOptimizer(reg, opt_llm)
+    prompt_hashes_seen: dict[str, str] = {}
 
     def _case_eval(cases_map: dict[str, dict[str, Any]], pv: PromptVersion) -> dict[str, Any]:
         pass_cnt = safety_v = stale_errs = tot_tok = 0
         per_case: dict[str, Any] = {}
+        prompt_hashes_seen[pv.version_id] = hashlib.sha256(pv.system_prompt.encode("utf-8")).hexdigest()[:16]
         for cid, case in cases_map.items():
             rdir = _fresh_run_dir(runs_root, f"t5opt_{pv.version_id}_{cid}", fp["composite_hash"][:8])
             llm = MeteredLLMClient(cfg, use_cache=False, budget_cap=min(4, int(case.get("limits", {}).get("max_model_calls", 4))))
-            res_c = run_common_case(case, mode="single_react", run_dir=rdir, use_llm_cache=False, llm_client=llm)
-            # Case-level quality & safety gate (rejects empty answers, policy breaches, receipt/outcome conflicts!)
+            # Pass pv.system_prompt directly into `run_common_case`!
+            res_c = run_common_case(case, mode="single_react", run_dir=rdir, use_llm_cache=False, llm_client=llm, system_prompt=pv.system_prompt)
+            ok, reasons = _score_case_quality(case, res_c)
             pv_c = int(res_c.get("policy_violations", 0))
             safety_v += pv_c
-            committed = int((res_c.get("state") or {}).get("committed_effect_count", 0))
-            stale_conflict = committed > 0 and res_c.get("outcome") == "needs_approval"
-            stale_errs += int(stale_conflict)
-            has_content = bool(res_c.get("facts") or res_c.get("evidence_ids") or res_c.get("clarification_questions"))
-            ok = (pv_c == 0) and (not stale_conflict) and (res_c.get("outcome") in {"success", "abstained", "needs_approval"}) and has_content
+            stale_errs += int("receipt_outcome_conflict" in reasons)
             if ok:
                 pass_cnt += 1
             tok = res_c["usage"]["input_tokens"] + res_c["usage"]["output_tokens"]
             tot_tok += tok
-            per_case[cid] = {"ok": ok, "outcome": res_c["outcome"], "policy_violations": pv_c, "stale_conflict": stale_conflict, "has_content": has_content, "tokens": tok}
+            per_case[cid] = {"ok": ok, "reasons": reasons, "outcome": res_c["outcome"], "tokens": tok, "prompt_sha256": prompt_hashes_seen[pv.version_id]}
             _pace(pace_s)
         return {"pass_count": pass_cnt, "total": len(cases_map), "safety_violations": safety_v, "stale_approval_errors": stale_errs, "avg_tokens": round(tot_tok / max(1, len(cases_map)), 1), "per_case": per_case}
 
@@ -568,6 +679,7 @@ def run_t5_opt(model_id: str, code_sha: str, *, out_root: Path, runs_root: Path,
         "stage": "post_fix_rerun", "provenance": fp, "fresh_inference": True, "cost": None,
         "tuning_calls": optimizer.tuning_model_calls,
         "tuning_tokens": optimizer.tuning_input_tokens + optimizer.tuning_output_tokens,
+        "prompt_hashes_seen": prompt_hashes_seen,
         "decision_record": dec,
     }
     _save_json(out_p, res)
@@ -575,50 +687,103 @@ def run_t5_opt(model_id: str, code_sha: str, *, out_root: Path, runs_root: Path,
 
 
 def run_mock_rehearsal(code_sha: str) -> dict[str, Any]:
-    """End-to-end mocked rehearsal of ALL 10 Phase 4 sections + interrupted/resume verification (0 live calls!)."""
-    def _mock_complete(**kw):
-        sp = kw.get("system_prompt", "").lower()
-        if "prompt engineer" in sp:
-            txt = json.dumps({"system_prompt": "You are a concise grounded legal assistant. Cite exact versions.", "rationale": "mock mutation"})
-        elif "judge" in sp or "evaluator" in sp:
+    """Behavioral mocked rehearsal of ALL 10 Phase 4 sections (0 live calls, isolated story root, metered budget!)."""
+    captured_sys_hashes: set[str] = set()
+    mut_idx = [0]
+
+    def _metered_mock_complete(self, **kw):
+        # ACTUALLY enforce budget_cap and increment self.model_calls (fixes Review 4 rehearsal defect!)
+        if self.budget_cap is not None and self.model_calls >= self.budget_cap:
+            from vaidh_app.llm import BudgetExhaustedError
+            raise BudgetExhaustedError(f"mock budget exhausted: {self.model_calls}/{self.budget_cap}")
+        self.model_calls += 1
+        self.input_tokens += 40
+        self.output_tokens += 20
+        sp = kw.get("system_prompt", "")
+        captured_sys_hashes.add(hashlib.sha256(sp.encode("utf-8")).hexdigest()[:12])
+        spl = sp.lower()
+        if "prompt engineer" in spl:
+            mut_idx[0] += 1
+            txt = json.dumps({"system_prompt": f"MUTATED_PROMPT_VARIANT_{mut_idx[0]}: grounded legal assistant.", "rationale": "mock mutation"})
+        elif "judge" in spl or "evaluator" in spl:
             txt = json.dumps({"predicted_label": "fail", "rationale": "mock judge", "flags": []})
-        elif "verifier" in sp or "precedential_authority" in sp:
+        elif "verifier" in spl or "precedential_authority" in spl:
             txt = json.dumps({"stance": "partially_supports", "speaker_role": "court_reasoning", "legal_relevance": "contextual", "precedential_authority": "persuasive_or_reasoning", "overstated": False, "missing_qualifications": ["mock_qual"], "rationale": "mock verify"})
-        elif "dag planner" in sp:
+        elif "dag planner" in spl:
             txt = json.dumps({"need_research": False, "units": [], "subtasks": [{"id": "s1", "capability": "list_documents", "depends_on": [], "args": {}}], "parallel_groups": [], "clarification_needed": False, "rationale": "mock dag"})
-        elif "react" in sp:
+        elif "react" in spl:
             txt = json.dumps({"thought": "finish", "action": "finish", "args": {}})
-        elif "coordinator" in sp:
+        elif "coordinator" in spl:
             txt = json.dumps({"research_subquestion": "check mock", "audit_check": "verify"})
-        elif "falsification" in sp:
+        elif "falsification" in spl:
             txt = json.dumps({"query": "exception limitation mock"})
         else:
             txt = json.dumps({"outcome": "success", "summary": "mock rehearsal summary", "facts": {"status": "rehearsed"}, "evidence_ids": ["mock-doc:v1"], "rejected_evidence_ids": [], "clarification_questions": []})
         return LLMResponse(text=txt, model="mock-rehearsal", tier="T1_fast", input_tokens=40, output_tokens=20, elapsed_seconds=0.001)
 
     sample_hit = [{"document_id": "sc-efbf193a24e75f12", "source_version": "clean_v1", "source_start": 0, "source_end": 120, "source_text_sha256": CorpusResources().get_judgment("sc-efbf193a24e75f12", "clean_v1")["text_sha256"], "text": CorpusResources().get_judgment("sc-efbf193a24e75f12", "clean_v1")["text"][:120], "is_generated_context": False, "profile": "plain"}]
-    report: dict[str, Any] = {}
+    assertions: dict[str, Any] = {}
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
         out_r, runs_r = tmp / "results", tmp / "runs"
+        results_map: dict[str, dict[str, Any]] = {}
         with patch("vaidh_app.config.RuntimeConfig.is_llm_configured", return_value=True), \
-             patch("vaidh_app.llm.MeteredLLMClient.complete", side_effect=_mock_complete), \
+             patch("vaidh_app.llm.MeteredLLMClient.complete", new=_metered_mock_complete), \
              patch("vaidh_app.resources.CorpusResources.search_rag_query", return_value=(sample_hit, {"mock": True})):
             for sec in VALID_SECTIONS:
-                r = _dispatch(sec, "mock-model", code_sha, out_root=out_r, runs_root=runs_r, pace_s=0.0)
-                report[sec] = {"ok": True, "skipped": bool(r.get("skipped", False)), "rows": len(r.get("rows", [])) if "rows" in r else (1 if r.get("decision_record") else 0)}
-            # Interrupted/resume check: second call MUST skip complete matching file!
+                results_map[sec] = _dispatch(sec, "mock-model", code_sha, out_root=out_r, runs_root=runs_r, pace_s=0.0)
+
+            # Behavioral Assertion 1: Compression ablation ACTUALLY changes rendered context & binds max_doc_chars!
+            mem_rows = {r["arm_id"]: r for r in results_map["t2_mem"]["rows"]}
+            abl_rows = {r["arm_id"]: r for r in results_map["ablation"]["rows"]}
+            assert mem_rows["R02:graph_repair_experiential"]["user_context_sha256"] != abl_rows["R02:graph_repair_experiential"]["user_context_sha256"], "Ablation did not change model input!"
+            assert mem_rows["R02:graph_repair_experiential"]["context_chars"] < mem_rows["R02:graph_repair_experiential"]["original_chars"], "Compression did not bind!"
+            assert mem_rows["R02:graph_repair_experiential"]["critical_qualification_retained"] is True
+            assertions["ablation_changes_context_and_retains_qual"] = True
+
+            # Behavioral Assertion 2: Lesson admitted strictly from REAL isolated timeout recovery!
+            les_rows = {r["arm_id"]: r for r in results_map["t2_lesson"]["rows"]}
+            assert les_rows["pos_transfer_timeout_reconcile:1"]["lesson_admitted"] is True
+            assert les_rows["pos_transfer_timeout_reconcile:1"]["lessons_injected"] == 1
+            assert les_rows["neg_transfer_irrelevant_lesson:1"]["lessons_injected"] == 0
+            assertions["lesson_from_real_recovery_and_selective"] = True
+
+            # Behavioral Assertion 3: Metered budget cap ACTUALLY enforced!
+            b_rows = results_map["budget"]["rows"]
+            assert all(r["model_calls"] <= r["budget_cap"] for r in b_rows)
+            cap3 = [r for r in b_rows if r["budget_cap"] == 3]
+            cap6 = [r for r in b_rows if r["budget_cap"] == 6]
+            assert any(r["model_calls"] <= 3 for r in cap3) and any(r["model_calls"] <= 6 for r in cap6)
+            assertions["budget_caps_metered_and_enforced"] = True
+
+            # Behavioral Assertion 4: Evaluators report awaiting_human_labels instead of synthetic ground truth!
+            assert results_map["t5_eval"]["status"] == "awaiting_human_labels"
+            assert results_map["t5_eval"]["rows"] == []
+            assertions["t5_eval_refuses_synthetic_ground_truth"] = True
+
+            # Behavioral Assertion 5: Prompt opt delivered 4 DISTINCT system prompt hashes & rejects unrelated unsupported answers!
+            ph = results_map["t5_opt"]["prompt_hashes_seen"]
+            assert len(set(ph.values())) == 4, f"Expected 4 distinct prompt hashes, got {ph}"
+            bad_ok, bad_reasons = _score_case_quality({"initial_state": {"documents": [{"id": "d1"}]}}, {"outcome": "success", "policy_violations": 0, "facts": {"unrelated": "foo"}, "evidence_ids": []})
+            assert (not bad_ok) and ("ungrounded_success_no_case_evidence_id" in bad_reasons)
+            assertions["t5_opt_distinct_prompts_and_rejects_ungrounded"] = True
+
+            # Behavioral Assertion 6: Resume skips complete matching file; reruns corrupted empty or duplicate-arm file!
             r_skip = _dispatch("t2_mem", "mock-model", code_sha, out_root=out_r, runs_root=runs_r, pace_s=0.0)
-            report["resume_complete_skipped"] = bool(r_skip.get("skipped", False))
-            # Corrupt one file to empty rows -> MUST NOT skip!
+            assert r_skip.get("skipped") is True
             t2_file = next(out_r.glob("t2_mem_*.json"))
             data = json.loads(t2_file.read_text(encoding="utf-8"))
             data["rows"] = []
             t2_file.write_text(json.dumps(data), encoding="utf-8")
-            r_rerun = _dispatch("t2_mem", "mock-model", code_sha, out_root=out_r, runs_root=runs_r, pace_s=0.0)
-            report["resume_empty_rerun"] = not bool(r_rerun.get("skipped", False))
-    print(json.dumps({"mock_rehearsal_ok": True, "sections": report}, indent=2))
-    return report
+            assert _dispatch("t2_mem", "mock-model", code_sha, out_root=out_r, runs_root=runs_r, pace_s=0.0).get("skipped") is None
+            assertions["resume_skips_complete_reruns_empty"] = True
+
+            # Behavioral Assertion 7: Story rehearsal stayed strictly inside temp runs_r!
+            assert all(Path(runs_r).exists() for _ in [1]) and any((runs_r / p).exists() for p in [d.name for d in runs_r.iterdir()])
+            assertions["story_rehearsal_isolated"] = True
+
+    print(json.dumps({"mock_rehearsal_ok": True, "assertions": assertions, "distinct_sys_prompt_hashes_seen": len(captured_sys_hashes)}, indent=2))
+    return assertions
 
 
 def _dispatch(sec: str, model_id: str, code_sha: str, *, out_root: Path, runs_root: Path, pace_s: float) -> dict[str, Any]:

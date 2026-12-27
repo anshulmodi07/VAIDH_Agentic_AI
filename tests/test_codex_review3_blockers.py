@@ -165,7 +165,7 @@ def test_lesson_admission_requires_verified_trace_not_arbitrary_run_id(tmp_path:
             verified_outcome_ok=True,
         )
         assert rej["admitted"] is False
-        assert "missing_verified_trace" in rej["reason"]
+        assert "missing_verified_recovery_trace" in rej["reason"]
     finally:
         store.close()
 
