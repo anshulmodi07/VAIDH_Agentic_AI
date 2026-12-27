@@ -37,41 +37,41 @@ Status vocabulary: `fixed` · `partially_fixed` · `pending_phase_2` · `pending
 
 ## 3. Agentic Autonomy & Orchestration (`A1–A6`)
 
-| ID | Severity | Status | Summary | Target Phase |
-| --- | --- | --- | --- | --- |
-| **A1** | P1 | `pending_phase_2` | Pass bounded ACL-filtered `observations` ledger into `single_react` `_synthesize()` | Phase 2 |
-| **A2** | P1 | `pending_phase_2` | Adaptive ReAct depth driven by budget, progress & repeated-action detection (not hard cap 3) | Phase 2 |
-| **A3** | P1 | `pending_phase_2` | Executable validated DAG scheduler honoring model-generated `subtasks`, `dependencies`, `parallel_groups`, output passing & `clarification_needed` stop | Phase 2 |
-| **A4** | P1 | `pending_phase_2` | Forward compact attributed `unit_outputs` into `_synthesize()` as non-binding annotation aids | Phase 2 |
-| **A5** | P1 | `pending_phase_2` | Outcome-validated capability-compatible fallback before recording recovery or admitting lesson | Phase 2 |
-| **A6** | P1 | `pending_phase_2` | Pass goal, researcher claims & exact cited evidence passages to `hierarchical_specialist` Critic with structured verdict | Phase 2 |
+| ID | Severity | Status | Root Cause | Changed Files / Functions | Regression Tests | Required Reruns | Remaining Limitations |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| **A1** | P1 | `fixed` | `single_react` tool observations were not forwarded to final `_synthesize()` | `vaidh_app/orchestrator.py` (`_synthesize` `tool_observations`) | `test_react_observation_reaches_synthesis_and_repeat_stop` | Post-fix Task 1 | Bounded to last 8 observations |
+| **A2** | P1 | `fixed` | ReAct loop hard-capped at 3 steps without repeated-action / failure stop | `vaidh_app/orchestrator.py` (`run` `single_react` loop) | `test_react_observation_reaches_synthesis_and_repeat_stop` | Post-fix Task 1 | Bounded by `max_model_calls - 1` |
+| **A3** | P1 | `fixed` | Model-generated DAG `subtasks` dependencies & `clarification_needed` stop were not executed | `vaidh_app/orchestrator.py` (`_plan_dag`, wave-based topological executor) | `test_dag_dependencies_control_execution`, `test_dag_clarification_stops_execution` | Post-fix Task 1 | Cycles abort safely with trace |
+| **A4** | P1 | `fixed` | Selected NLP unit outputs were traced but not passed into `_synthesize()` | `vaidh_app/orchestrator.py` (`nlp_unit_outputs` labeled `non_binding_nlp_annotation_aid`) | `test_selected_nlp_output_reaches_synthesis` | Post-fix Task 1 | Truncated preview per unit |
+| **A5** | P1 | `fixed` | Fallback selection did not validate compatibility or non-error outcome before recovery/lesson | `vaidh_app/orchestrator.py` (`_exec_sandbox_tool`, DAG replan), `vaidh_app/memory.py` | `test_failed_fallback_does_not_admit_lesson` | Post-fix Task 1 | Requires matching `kind` and `read_only` |
+| **A6** | P1 | `fixed` | `hierarchical_specialist` Critic lacked original goal & exact cited evidence passages | `vaidh_app/orchestrator.py` (`critic_evidence_package`) | `test_critic_receives_cited_evidence` | Post-fix Task 1 | Up to 6 passages forwarded |
 
 ## 4. Memory, Extraction & Experiential Learning (`M1–M6`)
 
-| ID | Severity | Status | Summary | Target Phase |
-| --- | --- | --- | --- | --- |
-| **M1** | P0 | `fixed` | Shared `ingest_session_text()` + `ingest_document_facts_and_detect_contradictions()` across CLI/UI | Phase 1 (verify story replay in Phase 2) |
-| **M2** | P0 | `fixed` | `_validate_extracted_fact()` enforces exact source quote anchor & authority ceiling on `verified` | Phase 1 (explicit test in Phase 2) |
-| **M3** | P1 | `partially_fixed` | `_proposition_key()` scopes invoice/ref predicates + generic `_date` base-key alignment; full multi-word semantic contradiction check in Phase 2 | Phase 1 + Phase 2 |
-| **M4** | P0 | `fixed` | Tombstone check moved inside `BEGIN IMMEDIATE`; monotonic version across all rows; unique `memory_id` | `test_tombstone_race_with_ingestion` |
-| **M5** | P1 | `pending_phase_2` | Require verified successful outcome for lesson admission & scrub all retained fields incl. `counter_conditions` / `failure_mode` | Phase 2 |
-| **M6** | P1 | `pending_phase_4` | Live behavioral experiential transfer test (lessons on vs off) + negative transfer case | Phase 4 |
+| ID | Severity | Status | Summary | Changed Files / Tests | Target Phase |
+| --- | --- | --- | --- | --- | --- |
+| **M1** | P0 | `fixed` | Shared `ingest_session_text()` + `ingest_document_facts_and_detect_contradictions()` across CLI/UI | `vaidh_app/extractor.py`, `vaidh_app/runner.py` | Done |
+| **M2** | P0 | `fixed` | `_validate_extracted_fact()` enforces exact source quote anchor & authority ceiling on `verified` | `test_unanchored_extracted_fact_is_rejected` | Done |
+| **M3** | P1 | `partially_fixed` | `_proposition_key()` scopes invoice/ref predicates + generic `_date` base-key alignment; multi-word paraphrase equivalence not LLM-clustered | `vaidh_app/extractor.py` | Phase 1+2 |
+| **M4** | P0 | `fixed` | Tombstone check moved inside `BEGIN IMMEDIATE`; monotonic version across all rows; unique `memory_id` | `test_tombstone_race_with_ingestion` | Done |
+| **M5** | P1 | `fixed` | `verified_outcome_ok` gate on `admit_lesson()` + scrubbing across ALL retained fields incl. `counter_conditions` & `failure_mode` | `vaidh_app/memory.py`, `test_failed_fallback_does_not_admit_lesson` | Done |
+| **M6** | P1 | `pending_phase_4` | Live behavioral experiential transfer test (lessons on vs off) + negative transfer case | Planned in Phase 4 | Phase 4 |
 
 ## 5. Legal Investigation & Evidence Verification (`I1–I4`)
 
-| ID | Severity | Status | Summary | Target Phase |
-| --- | --- | --- | --- | --- |
-| **I1** | P1 | `pending_phase_2` | Interleave retrieval → verify → hypothesis revision → targeted follow-up enquiry | Phase 2 |
-| **I2** | P1 | `pending_phase_2` | Reserve minimum semantic verification budget before query-gen; separate `retrieved_candidates` from `semantically_verified` | Phase 2 |
-| **I3** | P1 | `pending_phase_2` | Strict Pydantic schema on L2 verifier JSON; missing fields fail closed to `insufficient_evidence` | Phase 2 |
-| **I4** | P1 | `pending_phase_2` | Apply anchor/verification check to ordinary briefs (`web/app.py`), propagating `rejected_evidence_ids` & reasons | Phase 2 |
+| ID | Severity | Status | Summary | Changed Files / Tests | Target Phase |
+| --- | --- | --- | --- | --- | --- |
+| **I1** | P1 | `fixed` | Interleaved Round 1 verify → preliminary finding → Round 2 targeted falsification enquiry | `vaidh_app/investigator.py`, `test_contradiction_reopens_investigation_and_low_budget_preserves_verification` | Done |
+| **I2** | P1 | `fixed` | Reserved `min_verify_reserve` before query-gen LLM calls; exports `retrieved_candidates_count`, `semantically_verified_count`, `unchecked_candidates_count` | `vaidh_app/investigator.py`, `test_contradiction_reopens_investigation_and_low_budget_preserves_verification` | Done |
+| **I3** | P1 | `fixed` | Strict `Layer2Assessment` Pydantic schema; missing/invalid fields fail closed to `insufficient_evidence` | `vaidh_app/verifier.py`, `test_missing_semantic_fields_fail_closed` | Done |
+| **I4** | P1 | `fixed` | Ordinary briefs in `workspace_ask()` run deterministic Layer-1 anchor check & export `rejected_evidence_ids` + `rejection_reasons` | `vaidh_app/web/app.py` | Done |
 
 ## 6. Proactive Workflows (`W1`, `W3`) & Generalized Portal (`P1–P3`)
 
-| ID | Severity | Status | Summary | Target Phase |
-| --- | --- | --- | --- | --- |
-| **W1** | P1 | `pending_phase_2` | Decouple generic event replay from explicit `S05–S11` branches | Phase 2 |
-| **W3** | P1 | `pending_phase_2` | Type-aware `create`/`revise`/`cancel`/`clarify` proposals with resolved owners & due dates | Phase 2 |
+| ID | Severity | Status | Summary | Changed Files / Tests | Target Phase |
+| --- | --- | --- | --- | --- | --- |
+| **W1** | P1 | `fixed` | Decoupled `story_replay.py` from hardcoded `S05–S11` branches to generic structural handling (`approval_record`, fault reconciliation, generic ACL audit) | `vaidh_app/story_replay.py`, `test_full_e01_e16_story_replay_all_three_strategies` | Done |
+| **W3** | P1 | `fixed` | Type-aware `propose_cancel`/`propose_reschedule`/`propose_revise`/`propose_create` with `affected_proposal_ids` & `detected_date` | `vaidh_app/workflows.py`, `vaidh_app/web/app.py`, `test_type_aware_workflow_proposals` | Done |
 | **P1** | P0 | `fixed` | Removed assignment-specific defaults (`nisha`, `dev`, `hearing_reminder`, `2026-04-19`, `Room 2`) from `AskReq`, `AddDocumentReq`, `CreateProposalReq` | Phase 1 |
 | **P2** | P0 | `fixed` | Replaced literal `"meera"` check with `is_external_client_actor(actor)` | `test_exact_document_version_materiality_matching_and_no_literal_actor` |
 | **P3** | P2 | `pending_phase_3` | Chunk/paragraph selection for long docs + truncation/encrypted/scanned PDF disclosure | Phase 3 |

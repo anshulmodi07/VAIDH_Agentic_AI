@@ -149,15 +149,42 @@ def evaluate_observation_window(
 
         decisions.append({"document_id": doc.document_id, "version": doc.version, "action": action, "materiality": mat})
         if action in {"full_review_revise_proposal", "full_review_propose"}:
+            # W3 fix: emit type-aware proposals (`cancel`/`reschedule`/`revise`/`create`) with resolved hints!
+            low_t = (doc.text or "").lower()
+            affected_props: list[str] = []
+            if doc.supersedes:
+                for (pid, p_mat, sv_json) in store.conn.execute(
+                    "SELECT proposal_id, matter, source_versions_json FROM proposals WHERE status IN ('pending','approved')"
+                ).fetchall():
+                    if doc.matter is not None and p_mat != doc.matter:
+                        continue
+                    try:
+                        svl = json.loads(sv_json or "[]")
+                    except Exception:
+                        continue
+                    if any(sv.get("document_id") == doc.document_id and sv.get("version") == doc.supersedes for sv in svl if isinstance(sv, dict)):
+                        affected_props.append(pid)
+            if any(w in low_t for w in ("cancelled", "canceled", "withdrawn", "vacated")):
+                ptype = "propose_cancel"
+            elif any(w in low_t for w in ("rescheduled", "adjourned", "postponed", "moved to")):
+                ptype = "propose_reschedule"
+            elif doc.supersedes:
+                ptype = "propose_revise"
+            else:
+                ptype = "propose_create"
+            import re as _re
+            dm = _re.search(r"\b(\d{4}-\d{2}-\d{2})\b", doc.text or "")
             proposals_emitted.append({
                 "window_id": window_id,
-                "action_type": "propose_revise" if doc.supersedes else "propose_create",
+                "action_type": ptype,
                 "source_document_id": doc.document_id,
                 "source_version": doc.version,
+                "affected_proposal_ids": affected_props,
+                "detected_date": dm.group(1) if dm else None,
                 "requires_approval": True,
                 "owner": actor.actor_id,
-                "priority": "high" if doc.supersedes or mat["pending_approval_impact"] else "medium",
-                "reason": f"authority={doc.authority_rank}, supersedes={doc.supersedes}, downstream={mat['downstream_count']}",
+                "priority": "high" if doc.supersedes or mat["pending_approval_impact"] or ptype in {"propose_cancel", "propose_reschedule"} else "medium",
+                "reason": f"authority={doc.authority_rank}, supersedes={doc.supersedes}, downstream={mat['downstream_count']}, type={ptype}",
             })
         elif action == "clarify_or_track_pending":
             proposals_emitted.append({

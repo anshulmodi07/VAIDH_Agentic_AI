@@ -347,9 +347,13 @@ def run_investigation(
     # Collect unique candidate court docs
     candidate_docs: list[str] = list(dict.fromkeys([*seed_ids, *[h["document_id"] for h in evidence_hits]]))
 
-    # Step 2: Citation-hop & genuine adversarial falsification round!
+    # I2 fix: reserve minimum semantic verification budget BEFORE spending calls on query generation!
+    min_verify_reserve = min(2, max_model_calls) if run_layer2_verifier else 0
+    # Step 2: Citation-hop & genuinely interleaved adversarial falsification/verification loop!
     targeted_passages: list[dict[str, Any]] = []
     falsification_passages: list[dict[str, Any]] = []
+    f_fused: list[dict[str, Any]] = []
+    verified_keys: set[tuple[str, str, int | None, int | None]] = set()
     if mode in {"hybrid_unit_citation_hop", "adversarial_hypothesis_verify"}:
         for did in candidate_docs[:3]:
             citation_hops.extend(follow_cited_case_leads(did, resources, max_hops=2))
@@ -361,16 +365,43 @@ def run_investigation(
                 targeted_passages.append(tp)
 
         if mode == "adversarial_hypothesis_verify":
-            # Actual bounded iterative loop honoring `max_rounds`, novelty & remaining call budget!
-            seen_adv_docs: set[str] = set(candidate_docs)
+            # I1 fix: Verify primary candidate FIRST so follow-up falsification reacts to actual verified findings!
+            primary_cand = targeted_passages[0] if targeted_passages else (evidence_hits[0] if evidence_hits else None)
             prior_note = ""
+            if primary_cand and "source_start" in primary_cand and "text" in primary_cand:
+                p_anchor = SourceAnchor(
+                    document_id=primary_cand["document_id"],
+                    source_version=primary_cand["source_version"],
+                    source_text_sha256=primary_cand["source_text_sha256"],
+                    start=primary_cand["source_start"], end=primary_cand["source_end"],
+                    quote=primary_cand["text"], is_generated_context=bool(primary_cand.get("is_generated_context", False)),
+                )
+                pv = verifier.verify_claim(
+                    claim_id="round1_primary_check",
+                    claim_text=focused_q,
+                    anchor=p_anchor, actor=actor,
+                    run_layer2=run_layer2_verifier and (llm.model_calls < max_model_calls),
+                    tier="T1_fast",
+                )
+                verdicts.append(pv.model_dump())
+                verified_keys.add((p_anchor.document_id, p_anchor.source_version, p_anchor.start, p_anchor.end))
+                prior_note = f"round1_status={pv.overall_status} stance={pv.l2_stance} missing_quals={pv.l2_missing_qualifications[:3]}"
+                round_trace.append({"step": "round_1_preliminary_verify", "doc_id": p_anchor.document_id, "status": pv.overall_status, "stance": pv.l2_stance})
+
+            # Actual bounded iterative loop honoring `max_rounds`, novelty, AND verification budget reserve!
+            seen_adv_docs: set[str] = set(candidate_docs)
             effective_rounds = max(2, min(int(max_rounds), 3))
             for round_num in range(2, effective_rounds + 1):
-                if (max_model_calls - llm.model_calls) < 1:
-                    round_trace.append({"step": f"round_{round_num}_skipped_budget", "remaining_calls": max(0, max_model_calls - llm.model_calls)})
+                remaining = max(0, max_model_calls - llm.model_calls)
+                # I2: Do NOT spend query-gen LLM call if remaining calls <= verification reserve!
+                allow_qgen_llm = remaining > min_verify_reserve
+                if remaining < 1:
+                    round_trace.append({"step": f"round_{round_num}_skipped_budget", "remaining_calls": remaining})
                     break
                 fq, fq_method = _build_falsification_query(
-                    focused_q, llm=llm, max_model_calls=max_model_calls,
+                    focused_q,
+                    llm=llm if allow_qgen_llm else None,
+                    max_model_calls=max_model_calls,
                     round_num=round_num, prior_findings_note=prior_note,
                 )
                 f_plain, _ = resources.search_rag_query("plain", fq, top_k=3, allow_download=allow_download)
@@ -390,11 +421,12 @@ def run_investigation(
                     "step": f"round_{round_num}_adversarial_falsification",
                     "falsification_query": fq,
                     "query_method": fq_method,
+                    "verify_reserve_preserved": not allow_qgen_llm,
                     "new_docs_found": new_docs,
                     "novelty_ratio": novelty,
                     "not_relied_on_leads_count": len(counter_leads),
                 })
-                prior_note = f"round={round_num} new_docs={new_docs} leads={len(counter_leads)}"
+                prior_note = f"round={round_num} new_docs={new_docs} leads={len(counter_leads)} prev={prior_note[:100]}"
                 if round_num >= 2 and novelty == 0.0 and len(counter_leads) > 0:
                     break
             # Queue up to 2 DISTINCT counter-leads (or falsification RRF hits) for adversarial verification!
@@ -444,6 +476,10 @@ def run_investigation(
     for idx, hit in enumerate(verify_queue):
         if "source_start" not in hit or "text" not in hit:
             continue
+        k_anchor = (hit["document_id"], hit["source_version"], hit["source_start"], hit["source_end"])
+        if k_anchor in verified_keys:
+            continue
+        verified_keys.add(k_anchor)
         anchor = SourceAnchor(
             document_id=hit["document_id"],
             source_version=hit["source_version"],
@@ -510,6 +546,7 @@ def run_investigation(
         )
     round_trace.append({"step": "stop_decision", "reason": stopping_reason, "model_calls_used": llm.model_calls})
 
+    sem_verified_count = sum(1 for v in verdicts if v.get("l2_checked"))
     return {
         "mode": mode,
         "question": question,
@@ -517,6 +554,9 @@ def run_investigation(
         "encoder_meta": enc_meta,
         "rrf_rankings": rrf_rankings_meta,
         "candidate_documents": candidate_docs,
+        "retrieved_candidates_count": len(candidate_docs),
+        "semantically_verified_count": sem_verified_count,
+        "unchecked_candidates_count": max(0, len(verdicts) - sem_verified_count),
         "evidence_hits_count": len(evidence_hits),
         "targeted_passages_count": len(targeted_passages),
         "falsification_passages_count": len(falsification_passages),

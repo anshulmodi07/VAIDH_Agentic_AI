@@ -18,11 +18,24 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from pydantic import BaseModel, Field, ValidationError
+
 from .acl import can_read
 from .llm import MeteredLLMClient
 from .resources import CorpusResources, CapabilityUnavailableError
-from .schemas import ActorScope, SourceAnchor, SpeakerRole, VerificationVerdict
+from .schemas import ActorScope, LegalRelevance, PrecedentialAuthority, SourceAnchor, SpeakerRole, Stance, VerificationVerdict
 from .store import SQLiteStore
+
+
+class Layer2Assessment(BaseModel):
+    """I3 fix: Strict schema for Layer-2 semantic verifier output (missing fields fail closed!)."""
+    stance: Stance
+    speaker_role: SpeakerRole
+    legal_relevance: LegalRelevance
+    precedential_authority: PrecedentialAuthority
+    overstated: bool
+    missing_qualifications: list[str] = Field(default_factory=list)
+    rationale: str = Field(min_length=1)
 
 def _default_authority_for_role(role: SpeakerRole) -> str:
     """Conservative default authority mapping — never promotes reasoning/statute to ratio_or_holding automatically."""
@@ -204,21 +217,25 @@ class EvidenceVerifier:
         )
         resp = self.llm.complete(system_prompt=sys_prompt, user_prompt=user_prompt, tier=tier, json_mode=True, kind="verify_l2")
         try:
-            parsed = json.loads(resp.text)
+            raw_parsed = json.loads(resp.text)
+            if not isinstance(raw_parsed, dict):
+                raise ValueError("l2_response_must_be_json_object")
+            assessed = Layer2Assessment.model_validate(raw_parsed)
             verdict.l2_checked = True
-            verdict.l2_stance = parsed.get("stance", "insufficient")
-            verdict.l2_speaker_role = parsed.get("speaker_role", role_signal)
-            verdict.legal_relevance = parsed.get("legal_relevance", "unrelated" if verdict.l2_stance == "irrelevant" else "direct")
-            verdict.precedential_authority = parsed.get("precedential_authority", _default_authority_for_role(verdict.l2_speaker_role))
+            verdict.l2_stance = assessed.stance
+            verdict.l2_speaker_role = assessed.speaker_role
+            verdict.legal_relevance = assessed.legal_relevance
+            verdict.precedential_authority = assessed.precedential_authority
             # Hard guard: non-holding speaker roles can NEVER be upgraded to ratio_or_holding by LLM error!
             if verdict.l2_speaker_role not in {"court_holding"} and verdict.precedential_authority == "ratio_or_holding":
                 verdict.precedential_authority = _default_authority_for_role(verdict.l2_speaker_role)  # type: ignore[assignment]
-            verdict.l2_overstated = bool(parsed.get("overstated", False))
-            verdict.l2_missing_qualifications = list(parsed.get("missing_qualifications", []))
-            verdict.l2_rationale = str(parsed.get("rationale", ""))
-        except Exception as exc:
+            verdict.l2_overstated = assessed.overstated
+            verdict.l2_missing_qualifications = list(assessed.missing_qualifications)
+            verdict.l2_rationale = assessed.rationale
+        except (ValidationError, Exception) as exc:
             verdict.l2_checked = False
-            verdict.l2_rationale = f"l2_json_parse_error:{exc}"
+            verdict.l2_stance = "unverified"
+            verdict.l2_rationale = f"l2_schema_validation_failed:{str(exc)[:220]}"
             verdict.overall_status = "insufficient_evidence"
             return verdict
 

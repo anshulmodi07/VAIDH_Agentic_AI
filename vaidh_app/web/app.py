@@ -985,8 +985,14 @@ def workspace_ask(req: AskReq) -> dict[str, Any]:
                 include_public_research=req.include_public_research,
                 retrieval_query=req.message,
             )
-            # Resolve client document citations to their ACTUAL active version (NEVER "clean_v1"!)
+            # I4 fix: Deterministic Layer-1 citation integrity check on ordinary briefs (0 LLM calls)!
+            from ..verifier import EvidenceVerifier
+            from ..schemas import SourceAnchor
+            ev_ver = EvidenceVerifier(resources=res, store=store, llm=None)
+            doc_sha_map = {(d.document_id, d.version): d.text_sha256 for d in active_docs_list}
             citations = []
+            rejected_ids: list[str] = list(out.get("rejected_evidence_ids", []))
+            rejection_reasons: dict[str, list[str]] = {}
             for i, eid in enumerate(out.get("evidence_ids", [])):
                 raw_id = str(eid)
                 if ":" in raw_id:
@@ -995,15 +1001,32 @@ def workspace_ask(req: AskReq) -> dict[str, Any]:
                     doc_id, src_ver = raw_id, active_doc_versions[raw_id]
                 else:
                     doc_id, src_ver = raw_id, "clean_v1"
+                sha = doc_sha_map.get((doc_id, src_ver), "")
+                if not sha and src_ver == "clean_v1":
+                    try:
+                        sha = res.get_judgment(doc_id, "clean_v1")["text_sha256"]
+                    except Exception:
+                        sha = ""
+                l1_ok, l1_reasons, _ = ev_ver.verify_layer1(
+                    SourceAnchor(document_id=doc_id, source_version=src_ver, source_text_sha256=sha), actor
+                ) if sha else (False, ["source_not_found_or_inaccessible"], "")
+                if not l1_ok:
+                    rejected_ids.append(f"{doc_id}:{src_ver}")
+                    rejection_reasons[f"{doc_id}:{src_ver}"] = l1_reasons
                 citations.append({
                     "claim_id": f"ev_{i+1}", "document_id": doc_id, "source_version": src_ver,
-                    "overall_status": "needs_qualification", "speaker_role": "unknown", "precedential_authority": "unestablished",
+                    "l1_passed": l1_ok,
+                    "overall_status": "needs_qualification" if l1_ok else "integrity_failure",
+                    "rejection_reasons": l1_reasons,
+                    "speaker_role": "unknown", "precedential_authority": "unestablished",
                 })
             meta = {
                 "outcome": out.get("outcome", "abstained"),
                 "summary": out.get("summary", ""),
                 "facts": out.get("facts", {}),
                 "citations": citations,
+                "rejected_evidence_ids": list(dict.fromkeys(rejected_ids)),
+                "rejection_reasons": rejection_reasons,
                 "clarification_questions": out.get("clarification_questions", []),
                 "units_invoked": out.get("units_invoked", []),
                 "source_versions_used": out.get("source_versions_used", []),
@@ -1132,7 +1155,7 @@ def _ingest_document_shared(
             "reason": f"semantic_contradictions={len(extraction['contradictions'])} ({', '.join(c['key'] for c in extraction['contradictions'][:3])})",
         })
     for idx, pe in enumerate(pending_emits):
-        if pe.get("action_type") in {"propose_revise", "propose_create"}:
+        if pe.get("action_type") in {"propose_revise", "propose_create", "propose_cancel", "propose_reschedule"}:
             pid = f"prop-wf-{uuid.uuid4().hex[:6]}"
             aid = f"review-{document_id}-{version}" + (f"-{idx+1}" if idx > 0 else "")
             prop = ActionProposal(

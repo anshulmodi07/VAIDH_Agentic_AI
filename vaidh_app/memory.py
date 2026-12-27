@@ -74,20 +74,26 @@ class ExperientialLessonGate:
         source_matter: str | None,
         source_visibilities: list[Visibility],
         verified_by: str = "system_invariant",
+        verified_outcome_ok: bool = True,
     ) -> dict[str, Any]:
+        """M5 fix: Require verified successful outcome & scrub ALL retained fields."""
+        if not verified_outcome_ok:
+            return {"admitted": False, "reason": "unverified_or_failed_outcome"}
         if len(trigger_pattern.strip()) < 8 or len(rule.strip()) < 15:
             return {"admitted": False, "reason": "too_short_or_unspecific"}
 
         clean_rule, rule_hits = scrub_lesson_entities(rule)
         clean_trig, trig_hits = scrub_lesson_entities(trigger_pattern)
+        clean_cc, cc_hits = scrub_lesson_entities(counter_conditions)
+        clean_fm, fm_hits = scrub_lesson_entities(failure_mode)
         # Inherit strictest visibility of contributing sources — NEVER auto-declassify!
         inherited_vis = strictest_visibility(source_visibilities) if source_visibilities else "team_internal"
         lesson = ExperientialLesson(
             lesson_id=f"les-{uuid.uuid4().hex[:10]}",
             trigger_pattern=clean_trig,
-            failure_mode=failure_mode,
+            failure_mode=clean_fm,
             rule=clean_rule,
-            counter_conditions=counter_conditions,
+            counter_conditions=clean_cc,
             source_run_id=source_run_id,
             matter_scope=source_matter,
             visibility=inherited_vis,
@@ -98,7 +104,7 @@ class ExperientialLessonGate:
             "admitted": True,
             "lesson_id": lesson.lesson_id,
             "inherited_visibility": inherited_vis,
-            "scrubbed_identifiers": rule_hits + trig_hits,
+            "scrubbed_identifiers": rule_hits + trig_hits + cc_hits + fm_hits,
         }
 
     def retrieve_relevant(self, actor: ActorScope, query: str, *, top_k: int = 3) -> list[ExperientialLesson]:

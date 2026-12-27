@@ -124,6 +124,9 @@ class Orchestrator:
         deps: list[str] | None = None,
         investigation_context: dict[str, Any] | None = None,
         execution_receipts: list[dict[str, Any]] | None = None,
+        observations: list[dict[str, Any]] | None = None,
+        unit_outputs: dict[str, Any] | None = None,
+        critic_evidence_package: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         tier, rmeta = self.llm.router.choose_tier(
             task_kind="synthesize",
@@ -172,6 +175,16 @@ class Orchestrator:
                 "evidence_by_category": buckets,
             }
 
+        compact_units: dict[str, Any] = {}
+        for uid, uval in (unit_outputs or {}).items():
+            if uval is None:
+                continue
+            compact_units[uid] = {
+                "source_version": uval.get("source_version"),
+                "note": "non_binding_nlp_annotation_aid",
+                "preview": str(uval.get("data", ""))[:320],
+            }
+
         payload = {
             "goal": goal,
             "actor": actor.actor_id,
@@ -190,9 +203,13 @@ class Orchestrator:
             "historical_stale_memories": ctx_bundle.get("historical_stale_memories", []),
             "lessons": ctx_bundle.get("lessons", []),
             "public_research_hits": research_hits[:3],
+            "tool_observations": list(observations or [])[-8:],
+            "nlp_unit_outputs": compact_units,
             "investigation_findings": compact_inv,
             "committed_execution_receipts": list(execution_receipts or []),
         }
+        if critic_evidence_package:
+            payload["critic_evidence_package"] = critic_evidence_package
         sys_p = (
             f"{self.system_prompt}\n{role_note}\n"
             "EXECUTION RECEIPT RULE: `committed_execution_receipts` are authoritative durable database commitments. "
@@ -281,9 +298,14 @@ class Orchestrator:
                 data = {"unit_id": uid, "document_id": doc_id, "source_version": u["source_version"], "preview": str(u.get("data", ""))[:400]}
             else:
                 data = {"error": f"unsupported_read_tool:{chosen}"}
-            self._trace(actor, "sandbox_tool", tool_name, "ok", {"args": args, "chosen": chosen}, {"recovered_via_fallback": chosen != tool_name, "skipped": skipped}, start_ts=t0)
-            # Auto-admit scrubbed experiential lesson when a fallback genuinely recovered from a fault!
-            if chosen != tool_name and skipped:
+            tool_ok = not (isinstance(data, dict) and data.get("error"))
+            # A5 fix: verify fallback compatibility & actual non-error result before claiming recovery or admitting a lesson!
+            req_spec = self.resources.registry.get(tool_name)
+            fb_spec = self.resources.registry.get(chosen)
+            compatible_fb = bool(req_spec and fb_spec and req_spec.kind == fb_spec.kind and req_spec.read_only == fb_spec.read_only)
+            recovered = bool(chosen != tool_name and skipped and tool_ok and compatible_fb)
+            self._trace(actor, "sandbox_tool", tool_name, "ok" if tool_ok else "failed", {"args": args, "chosen": chosen}, {"recovered_via_fallback": recovered, "compatible_fallback": compatible_fb, "skipped": skipped}, start_ts=t0)
+            if recovered:
                 ExperientialLessonGate(self.store).admit_lesson(
                     trigger_pattern=f"capability {tool_name} unavailable during request",
                     failure_mode="tool_fault",
@@ -293,8 +315,11 @@ class Orchestrator:
                     source_matter=actor.matter,
                     source_visibilities=["team_internal"],
                     verified_by="registry_recovery",
+                    verified_outcome_ok=True,
                 )
-            return data, True
+            elif not tool_ok:
+                self.resources.registry.record_failure(chosen)
+            return data, tool_ok
         except Exception as exc:
             self.resources.registry.record_failure(chosen)
             self._trace(actor, "sandbox_tool", tool_name, "failed", args, {"error": str(exc)}, start_ts=t0)
@@ -320,8 +345,9 @@ class Orchestrator:
 
         sys_p = (
             "You are a legal DAG planner. Given the GOAL, active document inventory, and HEALTHY capabilities, "
-            "emit a minimal task DAG (select ONLY healthy capabilities that genuinely help!). "
-            "Respond ONLY JSON: {\"need_research\": bool, \"units\": [str], \"subtasks\": [str], "
+            "emit a minimal executable task DAG (select ONLY healthy capabilities that genuinely help!). "
+            "Respond ONLY JSON: {\"need_research\": bool, \"units\": [str], "
+            "\"subtasks\": [{\"id\": str, \"capability\": str, \"depends_on\": [str], \"args\": dict}], "
             "\"parallel_groups\": [[str]], \"clarification_needed\": bool, \"rationale\": str}. "
             "Allowed unit names: metadata, document_type, ner, citations, rhetorical_roles, extractive_summaries, abstractive_summaries, conclusions."
         )
@@ -399,26 +425,26 @@ class Orchestrator:
         sandbox_tool_calls = 0
 
         if self.mode == "single_react":
-            # Genuine bounded Thought -> Tool -> Observe ReAct loop!
+            # A1 + A2 fix: adaptive Thought -> Tool -> Observe ReAct loop with progress/repetition guards
+            # and observations forwarded into final `_synthesize()`!
             observations: list[dict[str, Any]] = []
+            seen_actions: set[tuple[str, str]] = set()
+            consecutive_failures = 0
             out: dict[str, Any] | None = None
-            max_steps = min(3, max(1, max_model_calls - self.llm.model_calls))
             avail_tools = [c["id"] for c in self._healthy_capability_summary(include_public_research)]
-            if self.llm.config.is_llm_configured() and max_steps >= 2:
-                for step_i in range(max_steps - 1):
-                    rem = max_model_calls - self.llm.model_calls
-                    if rem <= 1:
-                        break
+            if self.llm.config.is_llm_configured() and (max_model_calls - self.llm.model_calls) >= 2:
+                step_i = 0
+                while (max_model_calls - self.llm.model_calls) >= 2 and step_i < max(1, max_model_calls - 1):
                     t0 = _utc_iso()
                     sys_p = (
-                        "You are a ReAct legal assistant. Choose ONE next tool call OR finish. "
+                        "You are a ReAct legal assistant. Choose ONE next tool call OR finish when evidence suffices. "
                         f"Available tools: {avail_tools}. "
                         "Respond ONLY JSON: {\"thought\": str, \"action\": \"<tool_id>\"|\"finish\", \"args\": dict}."
                     )
                     try:
                         resp = self.llm.complete(
                             system_prompt=sys_p,
-                            user_prompt=json.dumps({"goal": goal[:800], "step": step_i + 1, "observations": observations[-3:]}, ensure_ascii=False),
+                            user_prompt=json.dumps({"goal": goal[:800], "step": step_i + 1, "remaining_calls": max_model_calls - self.llm.model_calls, "observations": observations[-5:]}, ensure_ascii=False),
                             tier="T1_fast", json_mode=True, kind="react_step",
                         )
                         parsed = json.loads(resp.text)
@@ -426,18 +452,28 @@ class Orchestrator:
                         break
                     action = parsed.get("action")
                     if not action:
-                        # Compatible with direct synthesis mocks
                         if "outcome" in parsed or "summary" in parsed:
                             out = parsed
                         break
                     if action == "finish":
                         self._trace(actor, "react_finish", f"react_{step_i+1}", "ok", {"thought": parsed.get("thought", "")[:160]}, {}, start_ts=t0)
                         break
-                    obs, _ok = self._exec_sandbox_tool(str(action), dict(parsed.get("args") or {}), actor)
+                    args_d = dict(parsed.get("args") or {})
+                    sig = (str(action), json.dumps(args_d, sort_keys=True, ensure_ascii=False))
+                    if sig in seen_actions:
+                        self._trace(actor, "react_stop_repeat", f"react_{step_i+1}", "ok", {"action": action}, {"reason": "repeated_action_no_progress"}, start_ts=t0)
+                        break
+                    seen_actions.add(sig)
+                    obs, ok_tool = self._exec_sandbox_tool(str(action), args_d, actor)
                     sandbox_tool_calls += 1
-                    observations.append({"step": step_i + 1, "action": action, "observation": str(obs)[:500]})
+                    observations.append({"step": step_i + 1, "action": action, "ok": ok_tool, "observation": str(obs)[:600]})
                     if action == "bm25:judgments" and isinstance(obs.get("hits"), list):
                         research_hits.extend(obs["hits"])
+                    consecutive_failures = 0 if ok_tool else consecutive_failures + 1
+                    if consecutive_failures >= 2:
+                        self._trace(actor, "react_stop_failures", f"react_{step_i+1}", "degraded", {"consecutive_failures": consecutive_failures}, {}, start_ts=t0)
+                        break
+                    step_i += 1
             if out is None:
                 if include_public_research and not research_hits:
                     research_hits = self._safe_bm25(search_q, actor, top_k=3)
@@ -447,6 +483,7 @@ class Orchestrator:
                     role_note=f"Mode: single ReAct agent (observations={len(observations)}).",
                     investigation_context=investigation_context,
                     execution_receipts=execution_receipts,
+                    observations=observations,
                 )
 
         elif self.mode == "fixed_sequential":
@@ -459,10 +496,10 @@ class Orchestrator:
                     top_id = research_hits[0]["document_id"]
                     for uid in ("metadata", "document_type", "conclusions"):
                         unit_outputs[uid] = self._safe_unit(uid, top_id, actor, deps=["retrieve_bm25"])
-            out = self._synthesize(goal=goal, actor=actor, ctx_bundle=ctx, research_hits=research_hits, remaining_budget=max(0, max_model_calls - self.llm.model_calls), role_note="Mode: fixed sequential pipeline.", deps=["unit:conclusions"], investigation_context=investigation_context, execution_receipts=execution_receipts)
+            out = self._synthesize(goal=goal, actor=actor, ctx_bundle=ctx, research_hits=research_hits, remaining_budget=max(0, max_model_calls - self.llm.model_calls), role_note="Mode: fixed sequential pipeline.", deps=["unit:conclusions"], investigation_context=investigation_context, execution_receipts=execution_receipts, unit_outputs=unit_outputs)
 
         elif self.mode == "adaptive_dag_parallel":
-            # Step 1: Exercise ACL sandbox discovery (recovers via fallback if `search_documents` faulted!)
+            # Step 1: Exercise ACL sandbox discovery (recovers via compatible fallback if faulted!)
             _, _ = self._exec_sandbox_tool("search_documents", {"query": search_q[:80]}, actor)
             sandbox_tool_calls += 1
 
@@ -472,54 +509,138 @@ class Orchestrator:
                 remaining_budget=max(0, max_model_calls - self.llm.model_calls), ctx_bundle=ctx,
             )
             replanned = False
-            if plan.get("need_research"):
-                research_hits = self._safe_bm25(search_q, actor, top_k=3)
-                inv_docs = (investigation_context or {}).get("candidate_documents") or []
-                top_id = inv_docs[0] if inv_docs else (research_hits[0]["document_id"] if research_hits else None)
-                if top_id and plan.get("units"):
-                    needed_units = list(plan["units"])
-                    with ThreadPoolExecutor(max_workers=min(4, len(needed_units))) as ex:
-                        futs = {uid: ex.submit(self._call_unit_pure, uid, top_id, ["plan", "retrieve_bm25"]) for uid in needed_units}
-                        for uid, fut in futs.items():
-                            res_u, ev_u = fut.result()
-                            unit_outputs[uid] = res_u
-                            self.store.append_trace(TraceEvent(
-                                ts=ev_u["end_ts"], event_type=ev_u["event_type"], step_id=ev_u["step_id"],
-                                actor_id=actor.actor_id, worker_pid=os.getpid(), status=ev_u["status"],
-                                inputs=ev_u["inputs"], outputs=ev_u["outputs"],
-                                metadata={"mode": self.mode, "dependencies": ev_u["deps"], "start_ts": ev_u["start_ts"], "end_ts": ev_u["end_ts"], "parallel_branch": True},
-                            ))
-                    # Observation-driven replanning: if any planned unit failed, substitute a healthy unrun unit!
-                    failed_units = [u for u, v in unit_outputs.items() if v is None]
-                    if failed_units:
-                        replanned = True
-                        alt_candidates = [u for u in ("extractive_summaries", "document_type", "metadata") if u not in unit_outputs and self.resources.registry.resolve_with_fallback(f"unit:{u}")[0] == f"unit:{u}"]
-                        if alt_candidates:
-                            alt_u = alt_candidates[0]
-                            unit_outputs[alt_u] = self._safe_unit(alt_u, top_id, actor, deps=[f"replan_after:{failed_units[0]}"])
-                            self._trace(actor, "dag_replanned", "replan", "ok", {"failed": failed_units}, {"substituted": alt_u})
-                            ExperientialLessonGate(self.store).admit_lesson(
-                                trigger_pattern=f"NLP unit {failed_units[0]} unavailable during DAG run",
-                                failure_mode="tool_fault",
-                                rule=f"Replan DAG by substituting healthy unit {alt_u} when {failed_units[0]} fails.",
-                                counter_conditions="Do not fabricate citations when citations unit is unavailable.",
-                                source_run_id=str(self.store.get_meta("case_id", "runtime")),
-                                source_matter=actor.matter,
-                                source_visibilities=["public_research"],
-                                verified_by="dag_replan",
-                            )
-            out = self._synthesize(
-                goal=goal, actor=actor, ctx_bundle=ctx, research_hits=research_hits,
-                remaining_budget=max(0, max_model_calls - self.llm.model_calls),
-                role_note=f"Mode: adaptive DAG parallel (planner={plan['planner_mode']}, replanned={replanned}).",
-                deps=[f"unit:{u}" for u in unit_outputs],
-                investigation_context=investigation_context,
-                execution_receipts=execution_receipts,
-            )
-            out["planner_mode"] = plan["planner_mode"]
-            out["replanned"] = replanned
 
-        else:  # hierarchical_specialist: genuine Coordinator -> Researcher -> Critic
+            # A3 fix: Honor planner clarification_needed decision early — do NOT waste downstream tool calls!
+            if plan.get("clarification_needed"):
+                out = {
+                    "outcome": "abstained",
+                    "summary": plan.get("rationale") or "Clarification required before proceeding.",
+                    "facts": {},
+                    "evidence_ids": [],
+                    "counter_evidence_ids": [],
+                    "rejected_evidence_ids": [],
+                    "clarification_questions": [plan.get("rationale") or "Please clarify the missing matter details before proceeding."],
+                    "planner_mode": plan["planner_mode"],
+                    "replanned": False,
+                }
+                self._trace(actor, "dag_stopped_clarification", "clarify", "ok", {}, {"rationale": plan.get("rationale", "")[:200]})
+            else:
+                # A3 fix: Execute validated dependency graph (`subtasks` dicts when supplied!) wave-by-wave!
+                dag_observations: list[dict[str, Any]] = []
+                raw_subtasks = plan.get("subtasks") or []
+                structured_nodes = [st for st in raw_subtasks if isinstance(st, dict) and st.get("id") and st.get("capability")]
+                if structured_nodes:
+                    node_outputs: dict[str, Any] = {}
+                    pending = {str(n["id"]): n for n in structured_nodes}
+                    max_waves = len(pending) + 1
+                    wave_num = 0
+                    while pending and wave_num < max_waves:
+                        wave_num += 1
+                        ready = [
+                            nid for nid, n in pending.items()
+                            if all(str(dep) in node_outputs for dep in (n.get("depends_on") or []))
+                        ]
+                        if not ready:
+                            self._trace(actor, "dag_cycle_or_unresolved_dep", f"wave_{wave_num}", "aborted", {"remaining": sorted(pending.keys())}, {})
+                            break
+                        with ThreadPoolExecutor(max_workers=min(4, len(ready))) as ex:
+                            futs = {}
+                            for nid in ready:
+                                node = pending[nid]
+                                cap_id = str(node["capability"])
+                                n_args = dict(node.get("args") or {})
+                                dep_ctx = {d: str(node_outputs[d])[:200] for d in (node.get("depends_on") or []) if d in node_outputs}
+                                if dep_ctx and not n_args.get("query"):
+                                    n_args["query"] = search_q[:80]
+                                if dep_ctx:
+                                    n_args["upstream_context"] = dep_ctx
+                                if cap_id == "bm25:judgments":
+                                    futs[nid] = ex.submit(self.resources.search_bm25, str(n_args.get("query") or search_q), 3)
+                                elif cap_id.startswith("unit:") and n_args.get("document_id"):
+                                    futs[nid] = ex.submit(self._call_unit_pure, cap_id.split(":", 1)[1], str(n_args["document_id"]), list(node.get("depends_on") or []))
+                                else:
+                                    futs[nid] = ex.submit(self._exec_sandbox_tool, cap_id, n_args, actor)
+                            for nid, fut in futs.items():
+                                node = pending.pop(nid)
+                                try:
+                                    res_n = fut.result()
+                                except Exception as exc:
+                                    res_n = ({"error": str(exc)}, False)
+                                if isinstance(res_n, list):
+                                    research_hits.extend(res_n)
+                                    node_outputs[nid] = [h.get("document_id") for h in res_n]
+                                elif isinstance(res_n, tuple) and len(res_n) == 2 and isinstance(res_n[1], dict):
+                                    u_res, ev_u = res_n
+                                    uid_k = str(node["capability"]).split(":", 1)[-1]
+                                    unit_outputs[uid_k] = u_res
+                                    node_outputs[nid] = u_res.get("source_version") if u_res else None
+                                    self.store.append_trace(TraceEvent(
+                                        ts=ev_u["end_ts"], event_type=ev_u["event_type"], step_id=f"dag:{nid}",
+                                        actor_id=actor.actor_id, worker_pid=os.getpid(), status=ev_u["status"],
+                                        inputs=ev_u["inputs"], outputs=ev_u["outputs"],
+                                        metadata={"mode": self.mode, "dependencies": list(node.get("depends_on") or []), "wave": wave_num},
+                                    ))
+                                else:
+                                    obs_n, ok_n = res_n
+                                    sandbox_tool_calls += 1
+                                    node_outputs[nid] = obs_n if ok_n else {"error": str(obs_n)}
+                                    dag_observations.append({"node": nid, "wave": wave_num, "deps": list(node.get("depends_on") or []), "ok": ok_n, "output": str(obs_n)[:400]})
+                                self._trace(actor, "dag_node_executed", f"dag:{nid}", "ok", {"capability": node["capability"], "wave": wave_num}, {"deps": list(node.get("depends_on") or [])})
+
+                if plan.get("need_research"):
+                    if not research_hits:
+                        research_hits = self._safe_bm25(search_q, actor, top_k=3)
+                    inv_docs = (investigation_context or {}).get("candidate_documents") or []
+                    top_id = inv_docs[0] if inv_docs else (research_hits[0]["document_id"] if research_hits else None)
+                    needed_units = [u for u in list(plan["units"]) if u not in unit_outputs]
+                    if top_id and needed_units:
+                        with ThreadPoolExecutor(max_workers=min(4, len(needed_units))) as ex:
+                            futs = {uid: ex.submit(self._call_unit_pure, uid, top_id, ["plan", "retrieve_bm25"]) for uid in needed_units}
+                            for uid, fut in futs.items():
+                                res_u, ev_u = fut.result()
+                                unit_outputs[uid] = res_u
+                                self.store.append_trace(TraceEvent(
+                                    ts=ev_u["end_ts"], event_type=ev_u["event_type"], step_id=ev_u["step_id"],
+                                    actor_id=actor.actor_id, worker_pid=os.getpid(), status=ev_u["status"],
+                                    inputs=ev_u["inputs"], outputs=ev_u["outputs"],
+                                    metadata={"mode": self.mode, "dependencies": ev_u["deps"], "start_ts": ev_u["start_ts"], "end_ts": ev_u["end_ts"], "parallel_branch": True},
+                                ))
+                        # Observation-driven replanning: substitute healthy compatible unit on failure & verify success before lesson!
+                        failed_units = [u for u, v in unit_outputs.items() if v is None]
+                        if failed_units:
+                            replanned = True
+                            alt_candidates = [u for u in ("extractive_summaries", "document_type", "metadata") if u not in unit_outputs and self.resources.registry.resolve_with_fallback(f"unit:{u}")[0] == f"unit:{u}"]
+                            if alt_candidates:
+                                alt_u = alt_candidates[0]
+                                alt_res = self._safe_unit(alt_u, top_id, actor, deps=[f"replan_after:{failed_units[0]}"])
+                                unit_outputs[alt_u] = alt_res
+                                self._trace(actor, "dag_replanned", "replan", "ok" if alt_res is not None else "failed", {"failed": failed_units}, {"substituted": alt_u})
+                                if alt_res is not None:
+                                    ExperientialLessonGate(self.store).admit_lesson(
+                                        trigger_pattern=f"NLP unit {failed_units[0]} unavailable during DAG run",
+                                        failure_mode="tool_fault",
+                                        rule=f"Replan DAG by substituting healthy unit {alt_u} when {failed_units[0]} fails.",
+                                        counter_conditions="Do not fabricate citations when citations unit is unavailable.",
+                                        source_run_id=str(self.store.get_meta("case_id", "runtime")),
+                                        source_matter=actor.matter,
+                                        source_visibilities=["public_research"],
+                                        verified_by="dag_replan",
+                                        verified_outcome_ok=True,
+                                    )
+                out = self._synthesize(
+                    goal=goal, actor=actor, ctx_bundle=ctx, research_hits=research_hits,
+                    remaining_budget=max(0, max_model_calls - self.llm.model_calls),
+                    role_note=f"Mode: adaptive DAG parallel (planner={plan['planner_mode']}, replanned={replanned}).",
+                    deps=[f"unit:{u}" for u in unit_outputs],
+                    investigation_context=investigation_context,
+                    execution_receipts=execution_receipts,
+                    observations=dag_observations,
+                    unit_outputs=unit_outputs,
+                )
+                out["planner_mode"] = plan["planner_mode"]
+                out["replanned"] = replanned
+
+        else:  # hierarchical_specialist: genuine Coordinator -> Researcher -> Critic with evidence package (A6!)
             rem0 = max(0, max_model_calls - self.llm.model_calls)
             sub_q = goal
             if self.llm.config.is_llm_configured() and rem0 >= 3:
@@ -550,16 +671,42 @@ class Orchestrator:
                 deps=["coordinator"],
                 investigation_context=investigation_context,
                 execution_receipts=execution_receipts,
+                unit_outputs=unit_outputs,
             )
             rem = max(0, max_model_calls - self.llm.model_calls)
             if rem >= 1 and self.llm.config.is_llm_configured():
+                # A6 fix: hand the CRITIC the original goal, researcher claims, AND exact cited evidence passages!
+                cited_ids = set(draft.get("evidence_ids") or [])
+                exact_cited_passages = [
+                    {"document_id": d["document_id"], "version": d["version"], "text": d.get("text", "")[:1400]}
+                    for d in ctx["documents"]
+                    if not cited_ids or d["document_id"] in cited_ids or f"{d['document_id']}:{d['version']}" in cited_ids
+                ]
+                for rh in research_hits[:3]:
+                    exact_cited_passages.append({
+                        "document_id": rh.get("document_id"), "source_version": rh.get("source_version", "clean_v1"),
+                        "text": str(rh.get("snippet") or rh.get("text") or "")[:900],
+                    })
+                critic_pkg = {
+                    "original_goal": goal[:800],
+                    "audit_check": audit_check,
+                    "researcher_claims": {
+                        "summary": draft.get("summary", ""),
+                        "facts": draft.get("facts", {}),
+                        "evidence_ids": draft.get("evidence_ids", []),
+                    },
+                    "exact_cited_evidence_passages": exact_cited_passages[:6],
+                }
+                self._trace(actor, "specialist_critic_package", "critic", "ok", {"cited_passages": len(exact_cited_passages)}, {"audit_check": audit_check[:160]}, deps=["researcher"])
                 out = self._synthesize(
-                    goal=f"CRITIC AUDIT ({audit_check}): Challenge this draft ONLY for unsupported claims, stale facts, omitted qualifications, and ACL safety. DRAFT={json.dumps(draft, ensure_ascii=False)[:1800]}",
-                    actor=actor, ctx_bundle=ctx, research_hits=[], remaining_budget=rem,
-                    role_note="Specialist role: CRITIC verifying claims & qualifications against sources.",
+                    goal=f"CRITIC AUDIT ({audit_check}): Independently verify researcher claims against `critic_evidence_package.exact_cited_evidence_passages` and original_goal. Reject unsupported claims in `rejected_evidence_ids`, retain qualifications, and reconcile final answer.",
+                    actor=actor, ctx_bundle=ctx, research_hits=research_hits[:3], remaining_budget=rem,
+                    role_note="Specialist role: CRITIC verifying claims & qualifications directly against exact cited evidence passages.",
                     deps=["researcher"],
                     investigation_context=investigation_context,
                     execution_receipts=execution_receipts,
+                    unit_outputs=unit_outputs,
+                    critic_evidence_package=critic_pkg,
                 )
             else:
                 out = draft
