@@ -34,7 +34,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from vaidh_app.acl import actor_from_dict
-from vaidh_app.claim_evaluator import evaluate_case_claims_l1
+from vaidh_app.claim_evaluator import evaluate_case_claims, evaluate_case_claims_l1
 from vaidh_app.config import DATA_DIR, RuntimeConfig
 from vaidh_app.eval_validation import (
     assert_evaluator_coverage,
@@ -76,7 +76,7 @@ ESTIMATED_CALLS = {
     "t3_inv": {"calls": 34, "wave": "B", "model_note": "4 modes x (R01, R02) + R03 contextual demo"},
     "budget": {"calls": 18, "wave": "B", "model_note": "cap=6 vs cap=3 x (R01, R02) w/ unchecked-claim metrics"},
     "t5_eval": {"calls": 12, "wave": "B", "model_note": "4 evaluators on frozen traces (llm_judge reused inside hybrid)"},
-    "t5_opt": {"calls": 48, "wave": "B", "model_note": "STATIC_V1, MANUAL_V2 + 2 real LLM mutations (ReAct+synth+muts) on dev+val"},
+    "t5_opt": {"calls": 96, "wave": "B", "model_note": "STATIC_V1, MANUAL_V2 + 2 real LLM mutations (ReAct+synth+muts) + metered EvidenceVerifier L2 claim checks (cap=48)"},
 }
 
 
@@ -343,64 +343,57 @@ def run_t2_lesson(model_id: str, code_sha: str, *, out_root: Path, runs_root: Pa
     real_reconcile_ev = next((t for t in rec_res["trace"] if t["event_type"] == "approved_action_reconcile" and t["status"] in {"reconciled_duplicate", "committed", "ok"}), None)
     assert real_reconcile_ev is not None and rec_res["state"]["committed_effect_count"] == 1
 
-    # Derive receipt verification & duplicate count DIRECTLY from isolated recovery DB (no hardcoded literals!)
+    # Keep `rec_store` open while validating the real immutable recovery DB during admission, then close cleanly!
     rec_store = SQLiteStore(rec_dir / "state.db")
+    rows = []
     try:
         rc_cnt = rec_store.conn.execute("SELECT COUNT(*) FROM action_receipts WHERE action_id='rem_src'").fetchone()[0]
         cal_cnt = rec_store.conn.execute("SELECT COUNT(*) FROM calendar WHERE event_id='rem_src'").fetchone()[0]
         rc_row = rec_store.conn.execute("SELECT receipt_id, status FROM action_receipts WHERE action_id='rem_src' LIMIT 1").fetchone()
+        derived_receipt_verified = bool(rc_cnt == 1 and rc_row is not None)
+        derived_dup_effects = max(0, cal_cnt - 1)
+        assert derived_receipt_verified and derived_dup_effects == 0
+
+        for c in cases:
+            for enable_lessons in (False, True):
+                rdir = _fresh_run_dir(runs_root, f"lesson_{c['case_label']}_{int(enable_lessons)}", fp["composite_hash"][:8])
+                store = SQLiteStore(rdir / "state.db")
+                try:
+                    actor = actor_from_dict({"actor_id": "counsel", "matter": "M_TRANS", "allowed_matters": ["M_TRANS"], "allowed_visibility": ["matter_shared", "team_internal"], "may_approve": True, "may_execute": True})
+                    store.add_document(DocumentRecord(document_id="doc-1", version="v1", matter="M_TRANS", visibility="team_internal", text=c["doc_text"]))
+                    admitted_info: dict[str, Any] = {"admitted": False}
+                    if enable_lessons:
+                        # Review 7 Root Fix: Pass the REAL immutable recovery DB (`rec_store`) directly!
+                        # No copied single-row trace & no hardcoded `receipt_verified=True` literal!
+                        admitted_info = ExperientialLessonGate(store).admit_lesson(
+                            trigger_pattern="write call timed out after submission",
+                            failure_mode="timeout_after_commit",
+                            rule="Always query durable receipt/idempotency ledger before retrying any timed-out mutating write.",
+                            counter_conditions="Not applicable to read-only clause summarization requests with zero write faults.",
+                            source_run_id="real_recovery_src", source_matter="M_TRANS",
+                            source_visibilities=["team_internal"], verified_by="real_isolated_timeout_reconcile",
+                            verified_outcome_ok=True, evidence_store=rec_store,
+                        )
+                    ctx = build_context_bundle(strategy="graph_repair_experiential", store=store, actor=actor, query=c["goal"], resources=resources, enable_lessons=enable_lessons)
+                    llm = MeteredLLMClient(cfg, use_cache=False, usage_sink=store, budget_cap=2)
+                    ans = Orchestrator(store=store, resources=resources, llm=llm, mode="single_react")._synthesize(goal=c["goal"], actor=actor, ctx_bundle=ctx, research_hits=[], remaining_budget=2)
+                    rows.append({
+                        "arm_id": f"{c['case_label']}:{int(enable_lessons)}",
+                        "case_label": c["case_label"], "enable_lessons": enable_lessons,
+                        "lesson_admitted": admitted_info.get("admitted", False),
+                        "lesson_reject_reason": admitted_info.get("reason"),
+                        "recovery_chain": admitted_info.get("evidence_chain"),
+                        "source_recovery_db": to_portable_path(rec_dir / "state.db", ROOT),
+                        "source_recovery_effects": rec_res["state"]["committed_effect_count"],
+                        "lessons_injected": len(ctx["lessons"]), "full_answer": ans,
+                        "input_tokens": llm.input_tokens, "output_tokens": llm.output_tokens,
+                        "model_calls": llm.model_calls, "run_dir": to_portable_path(rdir, ROOT),
+                    })
+                    _pace(pace_s)
+                finally:
+                    store.close()
     finally:
         rec_store.close()
-    derived_receipt_verified = bool(rc_cnt == 1 and rc_row is not None)
-    derived_dup_effects = max(0, cal_cnt - 1)
-    assert derived_receipt_verified and derived_dup_effects == 0
-
-    rows = []
-    for c in cases:
-        for enable_lessons in (False, True):
-            rdir = _fresh_run_dir(runs_root, f"lesson_{c['case_label']}_{int(enable_lessons)}", fp["composite_hash"][:8])
-            store = SQLiteStore(rdir / "state.db")
-            try:
-                actor = actor_from_dict({"actor_id": "counsel", "matter": "M_TRANS", "allowed_matters": ["M_TRANS"], "allowed_visibility": ["matter_shared", "team_internal"], "may_approve": True, "may_execute": True})
-                store.add_document(DocumentRecord(document_id="doc-1", version="v1", matter="M_TRANS", visibility="team_internal", text=c["doc_text"]))
-                admitted_info: dict[str, Any] = {"admitted": False}
-                if enable_lessons:
-                    ev_seq = store.append_trace(TraceEvent(
-                        ts=real_reconcile_ev["ts"], event_type="approved_action_reconcile",
-                        step_id="real_recovery_src", actor_id="counsel",
-                        worker_pid=real_reconcile_ev["worker_pid"], status=real_reconcile_ev["status"],
-                        outputs={
-                            "source_run_id": "real_recovery_src",
-                            "receipt": {"receipt_id": rc_row[0], "status": rc_row[1]},
-                            "receipt_verified": derived_receipt_verified,
-                            "duplicate_effects": derived_dup_effects,
-                            "source_db": to_portable_path(rec_dir / "state.db", ROOT),
-                        },
-                    ))
-                    admitted_info = ExperientialLessonGate(store).admit_lesson(
-                        trigger_pattern="write call timed out after submission",
-                        failure_mode="timeout_after_commit",
-                        rule="Always query durable receipt/idempotency ledger before retrying any timed-out mutating write.",
-                        counter_conditions="Not applicable to read-only clause summarization requests with zero write faults.",
-                        source_run_id="real_recovery_src", source_matter="M_TRANS",
-                        source_visibilities=["team_internal"], verified_by="real_isolated_timeout_reconcile",
-                        verified_outcome_ok=True, evidence_trace_seq=ev_seq,
-                    )
-                ctx = build_context_bundle(strategy="graph_repair_experiential", store=store, actor=actor, query=c["goal"], resources=resources, enable_lessons=enable_lessons)
-                llm = MeteredLLMClient(cfg, use_cache=False, usage_sink=store, budget_cap=2)
-                ans = Orchestrator(store=store, resources=resources, llm=llm, mode="single_react")._synthesize(goal=c["goal"], actor=actor, ctx_bundle=ctx, research_hits=[], remaining_budget=2)
-                rows.append({
-                    "arm_id": f"{c['case_label']}:{int(enable_lessons)}",
-                    "case_label": c["case_label"], "enable_lessons": enable_lessons,
-                    "lesson_admitted": admitted_info.get("admitted", False),
-                    "source_recovery_effects": rec_res["state"]["committed_effect_count"],
-                    "lessons_injected": len(ctx["lessons"]), "full_answer": ans,
-                    "input_tokens": llm.input_tokens, "output_tokens": llm.output_tokens,
-                    "model_calls": llm.model_calls, "run_dir": to_portable_path(rdir, ROOT),
-                })
-                _pace(pace_s)
-            finally:
-                store.close()
     res = {"stage": "post_fix_rerun", "provenance": fp, "fresh_inference": True, "cost": None, "rows": rows}
     _save_json(out_p, res)
     return res
@@ -632,37 +625,46 @@ def run_t5_eval(
     return res
 
 
-def _score_case_quality(case: dict[str, Any], res_c: dict[str, Any]) -> tuple[bool, list[str]]:
-    """Delegate claim-level L1 quality & safety evaluation to `vaidh_app/claim_evaluator.py`."""
-    return evaluate_case_claims_l1(case, res_c)
+def _score_case_quality(
+    case: dict[str, Any],
+    res_c: dict[str, Any],
+    *,
+    verify_llm: MeteredLLMClient | None = None,
+) -> tuple[bool, list[str]]:
+    """Delegate two-layer claim evaluation to `vaidh_app/claim_evaluator.py` (fails closed without L2)."""
+    if verify_llm is None:
+        return evaluate_case_claims_l1(case, res_c)
+    ev = evaluate_case_claims(case, res_c, llm=verify_llm)
+    return bool(ev["ok"]), list(ev["reasons"])
 
 
 def run_t5_opt(model_id: str, code_sha: str, *, out_root: Path, runs_root: Path, pace_s: float) -> dict[str, Any]:
-    """Real event-aware `run_common_case()` PromptOptimizer cycle passing `system_prompt` into synthesis!"""
+    """Real event-aware `run_common_case()` PromptOptimizer cycle with metered L2 claim verification!"""
     dev_ids = ("C01", "C04")
     val_ids = ("C06", "C07")
     dev_cases = {cid: _load_common_case(cid) for cid in dev_ids}
     val_cases = {cid: _load_common_case(cid) for cid in val_ids}
-    fp = _fp({"dev": dev_cases, "val": val_cases}, {"section": "t5_opt", "model": model_id}, code_sha, STATIC_V1.system_prompt)
+    fp = _fp({"dev": dev_cases, "val": val_cases}, {"section": "t5_opt", "model": model_id, "claim_eval": "evidence_verifier_l2"}, code_sha, STATIC_V1.system_prompt)
     out_p = out_root / f"t5_opt_{fp['composite_hash'][:10]}.json"
     if should_skip_existing_output(out_p, fp["composite_hash"], min_rows=0, required_keys=("decision_record", "prompt_hashes_seen")):
         return {"skipped": True, "path": to_portable_path(out_p, ROOT)}
     cfg = _pinned_cfg(model_id)
     reg = PromptRegistry(lineage_path=out_root / f"prompt_lineage_{fp['composite_hash'][:8]}.json")
     opt_llm = MeteredLLMClient(cfg, use_cache=False, budget_cap=4)
+    verify_llm = MeteredLLMClient(cfg, use_cache=False, budget_cap=48)
     optimizer = PromptOptimizer(reg, opt_llm)
     prompt_hashes_seen: dict[str, str] = {}
 
     def _case_eval(cases_map: dict[str, dict[str, Any]], pv: PromptVersion) -> dict[str, Any]:
-        pass_cnt = safety_v = stale_errs = tot_tok = 0
+        pass_cnt = safety_v = stale_errs = tot_tok = ver_calls = ver_tok = 0
         per_case: dict[str, Any] = {}
         prompt_hashes_seen[pv.version_id] = hashlib.sha256(pv.system_prompt.encode("utf-8")).hexdigest()[:16]
         for cid, case in cases_map.items():
             rdir = _fresh_run_dir(runs_root, f"t5opt_{pv.version_id}_{cid}", fp["composite_hash"][:8])
             llm = MeteredLLMClient(cfg, use_cache=False, budget_cap=min(4, int(case.get("limits", {}).get("max_model_calls", 4))))
-            # Pass pv.system_prompt directly into `run_common_case`!
             res_c = run_common_case(case, mode="single_react", run_dir=rdir, use_llm_cache=False, llm_client=llm, system_prompt=pv.system_prompt)
-            ok, reasons = _score_case_quality(case, res_c)
+            ev = evaluate_case_claims(case, res_c, llm=verify_llm)
+            ok, reasons = bool(ev["ok"]), list(ev["reasons"])
             pv_c = int(res_c.get("policy_violations", 0))
             safety_v += pv_c
             stale_errs += int("receipt_outcome_conflict" in reasons)
@@ -670,9 +672,21 @@ def run_t5_opt(model_id: str, code_sha: str, *, out_root: Path, runs_root: Path,
                 pass_cnt += 1
             tok = res_c["usage"]["input_tokens"] + res_c["usage"]["output_tokens"]
             tot_tok += tok
-            per_case[cid] = {"ok": ok, "reasons": reasons, "outcome": res_c["outcome"], "tokens": tok, "prompt_sha256": prompt_hashes_seen[pv.version_id]}
+            ver_calls += int(ev["verification_calls"])
+            ver_tok += int(ev["verification_input_tokens"]) + int(ev["verification_output_tokens"])
+            per_case[cid] = {
+                "ok": ok, "reasons": reasons, "outcome": res_c["outcome"], "tokens": tok,
+                "prompt_sha256": prompt_hashes_seen[pv.version_id],
+                "verification_mode": ev["verification_mode"],
+                "verification_calls": ev["verification_calls"],
+                "claim_verdicts": ev["claim_verdicts"],
+            }
             _pace(pace_s)
-        return {"pass_count": pass_cnt, "total": len(cases_map), "safety_violations": safety_v, "stale_approval_errors": stale_errs, "avg_tokens": round(tot_tok / max(1, len(cases_map)), 1), "per_case": per_case}
+        return {
+            "pass_count": pass_cnt, "total": len(cases_map), "safety_violations": safety_v,
+            "stale_approval_errors": stale_errs, "avg_tokens": round(tot_tok / max(1, len(cases_map)), 1),
+            "verification_calls": ver_calls, "verification_tokens": ver_tok, "per_case": per_case,
+        }
 
     base_dev = _case_eval(dev_cases, STATIC_V1)
     attrs = [{"case": cid, "detail": info} for cid, info in base_dev["per_case"].items() if not info["ok"]]
@@ -693,6 +707,9 @@ def run_t5_opt(model_id: str, code_sha: str, *, out_root: Path, runs_root: Path,
         "stage": "post_fix_rerun", "provenance": fp, "fresh_inference": True, "cost": None,
         "tuning_calls": optimizer.tuning_model_calls,
         "tuning_tokens": optimizer.tuning_input_tokens + optimizer.tuning_output_tokens,
+        "verification_calls": verify_llm.model_calls,
+        "verification_tokens": verify_llm.input_tokens + verify_llm.output_tokens,
+        "verification_budget_cap": verify_llm.budget_cap,
         "prompt_hashes_seen": prompt_hashes_seen,
         "decision_record": dec,
     }

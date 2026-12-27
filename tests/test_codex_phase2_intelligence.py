@@ -141,9 +141,15 @@ def test_failed_fallback_does_not_admit_lesson(tmp_path: Path):
         assert rej["admitted"] is False
         assert store.conn.execute("SELECT COUNT(*) FROM experiential_lessons").fetchone()[0] == 0
 
-        # M5: Scrubbing applies to counter_conditions & failure_mode too!
+        # M5: Scrubbing applies to counter_conditions & failure_mode too! (Requires genuine causal recovery chain + ledger proof)
         from vaidh_app.schemas import TraceEvent
-        ev_seq = store.append_trace(TraceEvent(ts="", event_type="recovery_verified", step_id="r2", actor_id="lead", status="ok", outputs={"receipt_verified": True, "receipt_id": "rcpt:r2", "duplicate_effects": 0}))
+        store.append_trace(TraceEvent(ts="", event_type="approved_action_attempt", step_id="act_r2", actor_id="lead", worker_pid=101, status="timeout_after_commit", outputs={"source_run_id": "r2", "action_id": "act_r2"}))
+        store.append_trace(TraceEvent(ts="", event_type="event_real_worker_restart", step_id="ev_1", actor_id="lead", worker_pid=202, status="ok", outputs={"source_run_id": "r2"}))
+        ev_seq = store.append_trace(TraceEvent(ts="", event_type="recovery_verified", step_id="act_r2", actor_id="lead", worker_pid=303, status="ok", outputs={"source_run_id": "r2", "action_id": "act_r2", "receipt_verified": True, "receipt_id": "rcpt:r2", "duplicate_effects": 0}))
+        store.conn.execute("INSERT OR REPLACE INTO action_receipts VALUES ('rcpt:r2','act_r2','act_r2','ph','svh','ap','lead','{}','committed','2026-12-27T00:00:00Z',303)")
+        store.conn.execute("INSERT OR REPLACE INTO idempotency_ledger VALUES ('act_r2','act_r2','ph','svh','rcpt:r2','2026-12-27T00:00:00Z')")
+        store.conn.execute("INSERT OR REPLACE INTO calendar VALUES ('act_r2','M1','O1','H','lead','2030-01-01',NULL,NULL,'team_internal','test','{}')")
+        store.conn.commit()
         ok = gate.admit_lesson(
             trigger_pattern="dispute on INV-2026-017",
             failure_mode="timeout INR 480,000",

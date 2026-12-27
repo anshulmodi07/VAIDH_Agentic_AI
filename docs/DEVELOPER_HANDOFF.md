@@ -2,10 +2,33 @@
 
 Persistent handoff record between **Antigravity** (sole implementation agent on `main`) and **Codex** (independent reviewer).
 
-- **Prior Checkpoints:** `b9940a6` (`v1.0-final-freeze`, **untouched**) · `5076eeb` (original `COMMON_36` results, **untouched**) · `295bc7b` · `6624811` · `1032c06` · `c0816c1` · `edd8b95` · `4e638c2` · `498f2f6`
-- **Current Checkpoint for Review:** See `git rev-parse HEAD` immediately after this handoff commit (**Review 6 Root-Design Fixes** addressing ALL 4 architectural blockers from `docs/REVIEW_HANDOFF.md` @ `498f2f6` — NO narrow regex band-aids!).
+- **Prior Checkpoints:** `b9940a6` (`v1.0-final-freeze`, **untouched**) · `5076eeb` (original `COMMON_36` results, **untouched**) · `295bc7b` · `6624811` · `1032c06` · `c0816c1` · `edd8b95` · `4e638c2` · `498f2f6` · `995725d`
+- **Current Checkpoint for Review:** See `git rev-parse HEAD` immediately after this handoff commit (**Review 7 Root-Design Fixes** resolving the final 2 blockers `t2_lesson` & `t5_opt` from `docs/REVIEW_HANDOFF.md` @ `995725d`).
 - **Live LLM Calls Spent in This Pass:** **`0`**
 - **Dataset / Protected Scoring Material Read or Modified:** **None**
+
+---
+
+## 0C. Review 7 Root-Design Fixes (`docs/REVIEW_HANDOFF.md` @ `995725d`)
+
+| # | Blocker / Root Defect | Exact Fix & Files | Before (`995725d` exact probe) | After (`HEAD` exact probe) |
+| --- | --- | --- | --- | --- |
+| **1. `t2_lesson` — Genuine causal recovery-chain verification** | Single proof-shaped `approved_action_reconcile` row admitted without any failed attempt, restart, repeat delivery, or SQLite ledger receipt/effect verification | **`vaidh_app/memory.py`** (`ExperientialLessonGate.admit_lesson(..., evidence_store=...)`): requires (1) whole-run contradiction scan, (2) ordered causal sequence for the **same `action_id`**: failed/timed-out attempt (`seq_fail`) → actual restart with **distinct PID** (`seq_fail < seq_restart < seq_reconcile`) → reconciliation (`seq_reconcile`), and (3) durable SQLite ledger cross-check (`action_receipts` count `== 1` matching `receipt_id`, `idempotency_ledger` count `== 1`, committed sandbox effect count across `calendar`/`tasks`/`outbox` `== 1`). Fallback lessons additionally require non-empty `skipped` list alongside `recovered_via_fallback is True` & `compatible_fallback is True`. **`scripts/run_phase4_matrix.py`** (`run_t2_lesson`) now passes the real immutable `rec_store` (`rec_dir/state.db`) directly instead of copying a synthetic 1-row trace. | `PROBE_T2_LESSON: {"admitted": true, ...}` (0 failure, 0 restart, 0 ledger rows) | `{"admitted": false, "reason": "invalid_recovery_chain:missing_action_id_in_reconcile_trace"}`; all 8 broken-chain variants rejected; real `run_common_case()` timeout→restart→repeat DB admitted with verified `evidence_chain` (`seq_fail < seq_restart < seq_reconcile`, distinct PIDs, `receipt_count=1`, `effect_count=1`) |
+| **2. `t5_opt` — Two-layer semantic claim grounding** | Polarity/antonym keyword heuristic missed negations (`"did not deny"`, `"not dismissed"`) and accepted unsupported free-text assertions (`"rehearing granted"`) | **`vaidh_app/claim_evaluator.py`**: removed `_POLARITY_OPPOSITES` heuristic entirely. `evaluate_case_claims_l1()` now validates safety, exact active `doc_id:version`, actor ACL, normalized prefix+suffix currency/numeric & ISO-date grounding, and **fails closed** (`semantic_verification_required:<key>`) on any free-text material claim. New **`evaluate_case_claims()`** reuses **`EvidenceVerifier.verify_claim()` + `Layer2Assessment`** (`vaidh_app/verifier.py`) with strict 3-way verdicts (`supported` \| `contradicted` \| `insufficient_evidence`), conservatively rejecting `contradicted`, `partially_supports`, `overstated=True`, non-empty `missing_qualifications`, malformed L2 JSON, ACL denial (0 L2 calls spent!), and budget exhaustion. **`scripts/run_phase4_matrix.py`** (`run_t5_opt`) uses a dedicated metered `verify_llm` (`budget_cap=48`), records `verification_calls`, `verification_tokens`, `verification_mode`, and per-claim verdicts, and updates `ESTIMATED_CALLS["t5_opt"] = 96` (conservative upper bound incl. L2 verification). | `denied`, `dismissed`, `rehearing granted` all returned `(True, [])` | L1-only returns `(False, ['semantic_verification_required:...'])` on all 3; mocked L2 tests verify `contradicted` / `insufficient_evidence` / `supported` routing, ACL early-stop, malformed-JSON fail-closed, and call/token metering |
+
+### Review 7 Verification Evidence
+- **Before-fix exact probes on untouched `995725d`:**
+  - `PROBE_T2_LESSON`: `{"admitted": true, ...}`
+  - `PROBE_T5_OPT_DENIED` / `DISMISSED` / `REHEARING`: `(True, [])` on all three
+- **Full offline regression suite on `HEAD`:** `python -m pytest tests/ -q` → **`143 passed in 42.16s`** (incl. **23/23** new tests in `tests/test_codex_review7_root_fixes.py`). Note: upgraded 5 older synthetic positive lesson fixtures (`test_codex_phase2_intelligence.py`, `test_codex_review5_blockers.py`, `test_codex_review6_root_fixes.py`, `test_modules.py`, `test_security_and_failure_modes.py`) to real causal chains + ledger rows (and added `"skipped"` on the fallback control); updated the 2 L1-only free-text expectations in `test_codex_review6_root_fixes.py` to verify L1-only fails closed while pure numeric claims pass L1. Zero assertions weakened!
+- **Mocked Phase 4 rehearsal (`0` live API calls):** `python scripts/run_phase4_matrix.py --mock-rehearsal` → **`mock_rehearsal_ok: true`**, `7/7` assertions `true`, `distinct_sys_prompt_hashes_seen: 16`.
+
+### Honest Limitations (Explicitly Disclosed)
+- **Mocked L2 semantic tests are NOT live accuracy evidence:** Offline tests validate control flow, strict schema enforcement, fail-closed rejection, ACL gating, and call/token metering only. Live semantic accuracy of `EvidenceVerifier` on negation/paraphrasing/qualifiers will only be established during authorized live runs.
+- **Anchor snippet length in `evaluate_case_claims`:** Currently passes `quote=d["text"][:400]` into `EvidenceVerifier` (context window extends `pad=900`, covering chars `0–1300`). Longer documents (>1,300 chars) should use claim-centered snippet selection in a future refinement if `t5_opt` ever evaluates long judgments.
+- **Previously cleared 7 sections (`t4_wf`, `t1_orch`, `t2_mem`, `t2_models`, `ablation`, `t3_inv`, `budget`) and `t5_eval` implementation readiness remain preserved.**
+- **Paused awaiting Codex independent verification at `HEAD`:** `t2_lesson` and `t5_opt`.
+- **External human dependencies (NOT fabricated):** `labels/templates/*.csv` (incl. `task5_trace_labels.csv` for `t5_eval`), `final_heldout/final_heldout_01.json` & `02.json`, handwritten PDF, demo video.
 
 ---
 

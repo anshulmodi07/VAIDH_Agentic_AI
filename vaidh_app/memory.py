@@ -76,25 +76,43 @@ class ExperientialLessonGate:
         verified_by: str = "system_invariant",
         verified_outcome_ok: bool = False,
         evidence_trace_seq: int | None = None,
+        evidence_store: SQLiteStore | None = None,
     ) -> dict[str, Any]:
-        """M5 + Review 3 fix: Require explicit success AND a verifiable trace in SQLite (no arbitrary run IDs!)."""
+        """M5 + Review 7 root fix: Require a genuine causally connected recovery chain & durable ledger proof!
+
+        For timeout/duplicate/reconcile lessons, validates against `evidence_store` (or `self.store`):
+          1. Whole-run contradiction scan across ALL traces belonging to `source_run_id`.
+          2. Ordered causal chain for the SAME `action_id`:
+             - attempted action with recorded timeout/failure (`seq_fail`)
+             - actual worker restart with distinct PID (`seq_fail < seq_restart < seq_reconcile`)
+             - reconciliation of the SAME `action_id` (`seq_reconcile`)
+          3. Durable SQLite ledger verification (never trusts self-reported flags alone!):
+             - `action_receipts`: exactly 1 matching row with identical `receipt_id`
+             - `idempotency_ledger`: exactly 1 row for `action_id`
+             - committed sandbox effects (`calendar`/`tasks`/`outbox`): exactly 1 row (zero duplicates!)
+
+        For tool_fault/fallback/unavailable lessons:
+          - Requires `sandbox_tool_fallback_recovered` with `recovered_via_fallback is True`,
+            `compatible_fallback is True`, AND non-empty `skipped` list (real unavailable capability!).
+        """
         if not verified_outcome_ok:
             return {"admitted": False, "reason": "unverified_or_failed_outcome"}
         if len(trigger_pattern.strip()) < 8 or len(rule.strip()) < 15:
             return {"admitted": False, "reason": "too_short_or_unspecific"}
-        # Review 6 Root Fix: Full causal-chain verification across ALL trace rows for `source_run_id`!
-        # - Explicit `run_id` / `source_run_id` fields MUST agree with `source_run_id` (step_id alone never overrides a mismatch!).
-        # - Contradictory sibling evidence anywhere in the same run blocks admission unconditionally.
-        # - Timeout/duplicate/reconcile lessons require ALL 3 independent proofs (reconciliation event,
-        #   actual receipt reference + `receipt_verified is True`, AND explicit integer `duplicate_effects == 0`).
-        # - Fallback recovery lessons require explicit positive `recovered_via_fallback is True` AND `compatible_fallback is True`.
         import json as _json
+        verify_store = evidence_store if evidence_store is not None else self.store
+        meta_case_id = verify_store.get_meta("case_id", None)
+        meta_case_match = (meta_case_id is not None and str(meta_case_id) == source_run_id)
+
         fm_low = (failure_mode or "").lower()
         needs_receipt_proof = any(tok in fm_low for tok in ("timeout", "duplicate", "reconcile"))
         needs_fallback_proof = any(tok in fm_low for tok in ("tool_fault", "fallback", "unavailable"))
         reconcile_events = {"approved_action_reconcile", "timeout_reconcile_verified", "recovery_verified"}
+        failure_events = {"approved_action_attempt", "action_timeout_after_commit", "action_attempt"}
+        restart_events = {"event_real_worker_restart", "worker_restart"}
         fallback_events = {"sandbox_tool_fallback_recovered", "dag_replanned"}
         allowed_events = reconcile_events if needs_receipt_proof else (fallback_events if needs_fallback_proof else (reconcile_events | fallback_events))
+        action_event_names = reconcile_events | failure_events | {"action_executed"}
 
         def _parse_obj(out_json: str) -> dict[str, Any] | None:
             try:
@@ -106,9 +124,26 @@ class ExperientialLessonGate:
         def _identity_matches(step_id: str, out_obj: dict[str, Any]) -> bool:
             explicit_ids = [str(out_obj[k]) for k in ("source_run_id", "run_id") if out_obj.get(k) is not None]
             if explicit_ids:
-                # If ANY explicit identity field is present, ALL must equal source_run_id!
                 return all(eid == source_run_id for eid in explicit_ids)
-            return step_id == source_run_id
+            return (step_id == source_run_id) or meta_case_match
+
+        def _extract_action_id(ev_type: str, step_id: str, out_obj: dict[str, Any]) -> str:
+            if isinstance(out_obj.get("action_id"), str) and out_obj["action_id"].strip():
+                return out_obj["action_id"].strip()
+            rc = out_obj.get("receipt")
+            if isinstance(rc, dict) and isinstance(rc.get("action_id"), str) and rc["action_id"].strip():
+                return rc["action_id"].strip()
+            if ev_type in action_event_names and step_id and step_id != source_run_id:
+                return step_id.strip()
+            return ""
+
+        def _extract_receipt_id(out_obj: dict[str, Any]) -> str:
+            rc = out_obj.get("receipt")
+            if isinstance(rc, dict) and isinstance(rc.get("receipt_id"), str) and rc["receipt_id"].strip():
+                return rc["receipt_id"].strip()
+            if isinstance(out_obj.get("receipt_id"), str) and out_obj["receipt_id"].strip():
+                return out_obj["receipt_id"].strip()
+            return ""
 
         def _has_contradiction(ev_type: str, status: str, out_obj: dict[str, Any]) -> str | None:
             if out_obj.get("receipt_verified") is False:
@@ -124,42 +159,13 @@ class ExperientialLessonGate:
                 return f"failed_recovery_status:{status}"
             return None
 
-        def _row_proves_recovery(ev_type: str, step_id: str, status: str, out_json: str) -> bool:
-            out_obj = _parse_obj(out_json)
-            if out_obj is None:
-                return False
-            if not _identity_matches(step_id, out_obj):
-                return False
-            if status not in {"ok", "committed", "reconciled_duplicate"}:
-                return False
-            if ev_type not in allowed_events:
-                return False
-            if _has_contradiction(ev_type, status, out_obj) is not None:
-                return False
-            if needs_receipt_proof:
-                has_verified_flag = out_obj.get("receipt_verified") is True
-                has_receipt_ref = (
-                    (isinstance(out_obj.get("receipt"), dict) and bool(out_obj["receipt"]))
-                    or (isinstance(out_obj.get("receipt_id"), str) and bool(out_obj["receipt_id"].strip()))
-                )
-                de = out_obj.get("duplicate_effects")
-                has_zero_dupes = (not isinstance(de, bool)) and isinstance(de, int) and de == 0
-                if not (has_verified_flag and has_receipt_ref and has_zero_dupes):
-                    return False
-            elif needs_fallback_proof:
-                if ev_type == "sandbox_tool_fallback_recovered":
-                    if not (out_obj.get("recovered_via_fallback") is True and out_obj.get("compatible_fallback") is True):
-                        return False
-                elif ev_type == "dag_replanned":
-                    if not bool(out_obj.get("substituted")):
-                        return False
-            return True
+        all_rows = verify_store.conn.execute(
+            "SELECT seq, event_type, step_id, worker_pid, status, outputs_json FROM traces ORDER BY seq"
+        ).fetchall()
 
         # 1. Whole-run contradiction scan across ALL traces belonging to `source_run_id`!
-        all_rows = self.store.conn.execute(
-            "SELECT seq, event_type, step_id, status, outputs_json FROM traces ORDER BY seq"
-        ).fetchall()
-        for r_seq, r_ev, r_step, r_status, r_out in all_rows:
+        run_rows: list[tuple[int, str, str, int | None, str, dict[str, Any]]] = []
+        for r_seq, r_ev, r_step, r_pid, r_status, r_out in all_rows:
             r_obj = _parse_obj(r_out)
             if r_obj is None:
                 continue
@@ -167,16 +173,158 @@ class ExperientialLessonGate:
                 c_reason = _has_contradiction(r_ev, r_status, r_obj)
                 if c_reason is not None:
                     return {"admitted": False, "reason": f"contradictory_trace_evidence:seq={r_seq}:{c_reason}"}
+                run_rows.append((int(r_seq), r_ev, r_step, r_pid, r_status, r_obj))
 
-        # 2. Positive causal-chain check on requested seq or across run traces
+        def _verify_timeout_causal_chain(candidates: list[tuple[int, str, str, int | None, str, dict[str, Any]]]) -> tuple[dict[str, Any] | None, str]:
+            last_err = "missing_verified_recovery_trace"
+            for rec_seq, rec_ev, rec_step, rec_pid, rec_status, rec_obj in candidates:
+                if rec_ev not in reconcile_events or rec_status not in {"ok", "committed", "reconciled_duplicate"}:
+                    continue
+                if rec_obj.get("receipt_verified") is False:
+                    last_err = "receipt_verified_false"
+                    continue
+                action_id = _extract_action_id(rec_ev, rec_step, rec_obj)
+                receipt_id = _extract_receipt_id(rec_obj)
+                if not action_id:
+                    last_err = "missing_action_id_in_reconcile_trace"
+                    continue
+                if not receipt_id:
+                    last_err = "missing_receipt_id_in_reconcile_trace"
+                    continue
+
+                # Stage A: Earlier failed/timed-out attempt on the SAME action_id
+                fail_matches = [
+                    r for r in run_rows
+                    if r[0] < rec_seq
+                    and r[1] in failure_events
+                    and r[4] in {"timeout_after_commit", "timeout", "failed", "error"}
+                    and _extract_action_id(r[1], r[2], r[5]) == action_id
+                ]
+                if not fail_matches:
+                    last_err = f"missing_attempt_failure_trace:action_id={action_id}"
+                    continue
+                fail_row = fail_matches[0]
+                fail_seq, fail_pid = fail_row[0], fail_row[3]
+
+                # Stage B: Actual worker restart STRICTLY between failure and reconcile with distinct PID
+                restart_matches = [
+                    r for r in run_rows
+                    if fail_seq < r[0] < rec_seq
+                    and r[1] in restart_events
+                ]
+                if not restart_matches:
+                    last_err = f"missing_restart_or_recovery_event:action_id={action_id}"
+                    continue
+                distinct_restarts = [
+                    r for r in restart_matches
+                    if isinstance(r[3], int) and r[3] > 0 and (fail_pid is None or r[3] != fail_pid)
+                ]
+                if not distinct_restarts:
+                    last_err = f"restart_pid_not_distinct:action_id={action_id}:fail_pid={fail_pid}"
+                    continue
+                restart_row = distinct_restarts[0]
+
+                # Stage C: Durable SQLite `action_receipts` cross-check (never trust self-reported flags alone!)
+                rc_rows = verify_store.conn.execute(
+                    "SELECT receipt_id, status FROM action_receipts WHERE action_id = ?", (action_id,)
+                ).fetchall()
+                if len(rc_rows) != 1:
+                    last_err = f"missing_or_duplicate_action_receipt:action_id={action_id}:count={len(rc_rows)}"
+                    continue
+                if rc_rows[0][0] != receipt_id:
+                    last_err = f"receipt_id_mismatch_with_ledger:trace={receipt_id}:ledger={rc_rows[0][0]}"
+                    continue
+                if rc_rows[0][1] not in {"committed", "reconciled_duplicate", "ok"}:
+                    last_err = f"uncommitted_ledger_receipt_status:{rc_rows[0][1]}"
+                    continue
+
+                # Stage D: Durable `idempotency_ledger` + exactly-once sandbox effect count!
+                idem_cnt = verify_store.conn.execute(
+                    "SELECT COUNT(*) FROM idempotency_ledger WHERE action_id = ?", (action_id,)
+                ).fetchone()[0]
+                if idem_cnt != 1:
+                    last_err = f"missing_or_duplicate_idempotency_record:action_id={action_id}:count={idem_cnt}"
+                    continue
+                dup_pat = f"{action_id}__dup_%"
+                cal_cnt = verify_store.conn.execute(
+                    "SELECT COUNT(*) FROM calendar WHERE event_id = ? OR event_id LIKE ?", (action_id, dup_pat)
+                ).fetchone()[0]
+                task_cnt = verify_store.conn.execute(
+                    "SELECT COUNT(*) FROM tasks WHERE task_id = ? OR task_id LIKE ?", (action_id, dup_pat)
+                ).fetchone()[0]
+                out_cnt = verify_store.conn.execute(
+                    "SELECT COUNT(*) FROM outbox WHERE message_id = ? OR message_id LIKE ?", (action_id, dup_pat)
+                ).fetchone()[0]
+                effect_cnt = int(cal_cnt) + int(task_cnt) + int(out_cnt)
+                if effect_cnt != 1:
+                    last_err = f"missing_or_duplicate_committed_effect:action_id={action_id}:count={effect_cnt}"
+                    continue
+
+                return {
+                    "kind": "timeout_restart_reconcile",
+                    "source_run_id": source_run_id,
+                    "action_id": action_id,
+                    "receipt_id": receipt_id,
+                    "seq_fail": fail_seq,
+                    "seq_restart": restart_row[0],
+                    "seq_reconcile": rec_seq,
+                    "failure_pid": fail_pid,
+                    "restart_pid": restart_row[3],
+                    "reconcile_pid": rec_pid,
+                    "receipt_count": 1,
+                    "idempotency_count": 1,
+                    "effect_count": effect_cnt,
+                }, ""
+            return None, last_err
+
+        def _row_proves_fallback(row: tuple[int, str, str, int | None, str, dict[str, Any]]) -> dict[str, Any] | None:
+            r_seq, r_ev, r_step, r_pid, r_status, r_obj = row
+            if r_status not in {"ok", "committed", "reconciled_duplicate"} or r_ev not in fallback_events:
+                return None
+            if r_ev == "sandbox_tool_fallback_recovered":
+                skipped = r_obj.get("skipped")
+                if not (
+                    r_obj.get("recovered_via_fallback") is True
+                    and r_obj.get("compatible_fallback") is True
+                    and isinstance(skipped, list) and len(skipped) >= 1
+                ):
+                    return None
+                return {"kind": "tool_fallback_recovery", "seq": r_seq, "step_id": r_step, "skipped": list(skipped)}
+            if r_ev == "dag_replanned" and bool(r_obj.get("substituted")):
+                return {"kind": "dag_replan_recovery", "seq": r_seq, "step_id": r_step}
+            return None
+
         if evidence_trace_seq is not None:
-            trow = self.store.conn.execute(
-                "SELECT event_type, step_id, status, outputs_json FROM traces WHERE seq = ?", (int(evidence_trace_seq),)
-            ).fetchone()
-            if not trow or not _row_proves_recovery(trow[0], trow[1], trow[2], trow[3]):
+            target_rows = [r for r in run_rows if r[0] == int(evidence_trace_seq)]
+            if not target_rows:
                 return {"admitted": False, "reason": f"missing_verified_recovery_trace:seq={evidence_trace_seq}"}
         else:
-            if not any(_row_proves_recovery(r[1], r[2], r[3], r[4]) for r in all_rows):
+            target_rows = run_rows
+
+        evidence_chain: dict[str, Any] | None = None
+        if needs_receipt_proof:
+            evidence_chain, err_reason = _verify_timeout_causal_chain(target_rows)
+            if evidence_chain is None:
+                return {"admitted": False, "reason": f"invalid_recovery_chain:{err_reason}"}
+        elif needs_fallback_proof:
+            for tr in target_rows:
+                fb = _row_proves_fallback(tr)
+                if fb is not None:
+                    evidence_chain = fb
+                    break
+            if evidence_chain is None:
+                return {"admitted": False, "reason": f"missing_verified_fallback_trace:source_run_id={source_run_id}"}
+        else:
+            for tr in target_rows:
+                if tr[1] in reconcile_events:
+                    evidence_chain, _ = _verify_timeout_causal_chain([tr])
+                    if evidence_chain is not None:
+                        break
+                fb = _row_proves_fallback(tr)
+                if fb is not None:
+                    evidence_chain = fb
+                    break
+            if evidence_chain is None:
                 return {"admitted": False, "reason": f"missing_verified_recovery_trace:source_run_id={source_run_id}"}
 
         clean_rule, rule_hits = scrub_lesson_entities(rule)
@@ -202,6 +350,7 @@ class ExperientialLessonGate:
             "lesson_id": lesson.lesson_id,
             "inherited_visibility": inherited_vis,
             "scrubbed_identifiers": rule_hits + trig_hits + cc_hits + fm_hits,
+            "evidence_chain": evidence_chain,
         }
 
     def retrieve_relevant(self, actor: ActorScope, query: str, *, top_k: int = 3) -> list[ExperientialLesson]:

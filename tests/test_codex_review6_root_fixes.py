@@ -145,7 +145,7 @@ def test_lesson_rejects_contradictory_sibling_trace_and_accepts_valid_controls(t
     try:
         seq_fb = store2.append_trace(TraceEvent(
             ts="", event_type="sandbox_tool_fallback_recovered", step_id="search_documents", actor_id="lead", status="ok",
-            outputs={"source_run_id": "run_FB", "compatible_fallback": True, "recovered_via_fallback": True},
+            outputs={"source_run_id": "run_FB", "compatible_fallback": True, "recovered_via_fallback": True, "skipped": ["search_documents"]},
         ))
         res_fb = ExperientialLessonGate(store2).admit_lesson(
             trigger_pattern="capability search_documents unavailable", failure_mode="tool_fault",
@@ -165,10 +165,13 @@ def test_lesson_rejects_contradictory_sibling_trace_and_accepts_valid_controls(t
     ({"claim": "allowed"}, ["doc:v1"], False),
     ({"deadline": "2030-12-31"}, ["doc:v1"], False),
     ({"amount": 10}, ["doc:invented"], False),
-    ({"amount": "10", "motion": "denied"}, ["doc:v1"], True),
-    ({"amount": 10, "motion": "denied"}, ["doc:v1"], True),
+    ({"amount": "10", "motion": "denied"}, ["doc:v1"], False),
+    ({"amount": 10, "motion": "denied"}, ["doc:v1"], False),
+    ({"amount": "10"}, ["doc:v1"], True),
+    ({"amount": 10}, ["doc:v1"], True),
 ])
 def test_optimizer_claim_level_scoring_rejects_string_numeric_and_semantic_contradictions(facts: dict, ev_ids: list[str], expect_ok: bool):
+    """L1-only catches numeric/date/version failures and fails closed on unverified free-text claims."""
     case = {"initial_state": {"documents": [{"id": "doc", "version": "v1", "text": "Amount 10. Motion denied. Claim dismissed. Deadline 2030-05-01."}]}}
     ok, reasons = p4._score_case_quality(case, {"outcome": "success", "policy_violations": 0, "facts": facts, "evidence_ids": ev_ids})
     assert ok is expect_ok, f"facts={facts} ev={ev_ids} expected={expect_ok} got=({ok}, {reasons})"

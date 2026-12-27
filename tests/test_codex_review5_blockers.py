@@ -106,11 +106,23 @@ def test_lesson_rejects_substring_run_id_and_contradictory_receipt_proof(tmp_pat
         )
         assert r_bad["admitted"] is False
 
-        # Positive control: exact run identity + consistent receipt proof + 0 duplicates!
-        seq_ok = store.append_trace(TraceEvent(
-            ts="", event_type="approved_action_reconcile", step_id="run_GOOD", actor_id="lead", status="reconciled_duplicate",
-            outputs={"source_run_id": "run_GOOD", "receipt_verified": True, "receipt_id": "rcpt:good", "duplicate_effects": 0},
+        # Positive control: exact run identity + full causal recovery chain + durable ledger proof!
+        store.append_trace(TraceEvent(
+            ts="", event_type="approved_action_attempt", step_id="act_good", actor_id="lead", worker_pid=101, status="timeout_after_commit",
+            outputs={"source_run_id": "run_GOOD", "action_id": "act_good"},
         ))
+        store.append_trace(TraceEvent(
+            ts="", event_type="event_real_worker_restart", step_id="ev_1", actor_id="lead", worker_pid=202, status="ok",
+            outputs={"source_run_id": "run_GOOD"},
+        ))
+        seq_ok = store.append_trace(TraceEvent(
+            ts="", event_type="approved_action_reconcile", step_id="act_good", actor_id="lead", worker_pid=303, status="reconciled_duplicate",
+            outputs={"source_run_id": "run_GOOD", "action_id": "act_good", "receipt_verified": True, "receipt_id": "rcpt:good", "duplicate_effects": 0},
+        ))
+        store.conn.execute("INSERT OR REPLACE INTO action_receipts VALUES ('rcpt:good','act_good','act_good','ph','svh','ap','lead','{}','committed','2026-12-27T00:00:00Z',303)")
+        store.conn.execute("INSERT OR REPLACE INTO idempotency_ledger VALUES ('act_good','act_good','ph','svh','rcpt:good','2026-12-27T00:00:00Z')")
+        store.conn.execute("INSERT OR REPLACE INTO calendar VALUES ('act_good','M1','O1','H','lead','2030-01-01',NULL,NULL,'team_internal','test','{}')")
+        store.conn.commit()
         r_ok = gate.admit_lesson(
             trigger_pattern="write call timed out after submission", failure_mode="timeout_after_commit",
             rule="Check durable receipt ledger before retrying timed-out write.", counter_conditions="Read-only calls.",

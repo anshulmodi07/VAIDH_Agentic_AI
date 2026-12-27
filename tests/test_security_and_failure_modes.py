@@ -236,7 +236,13 @@ def test_lesson_utility_auto_retires_after_repeated_failures(tmp_path: Path):
     try:
         gate = ExperientialLessonGate(store)
         from vaidh_app.schemas import TraceEvent
-        ev_seq = store.append_trace(TraceEvent(ts="", event_type="recovery_verified", step_id="dev-1", actor_id="nisha", status="ok", outputs={"receipt_verified": True, "receipt_id": "rcpt:dev1", "duplicate_effects": 0}))
+        store.append_trace(TraceEvent(ts="", event_type="approved_action_attempt", step_id="act_d1", actor_id="nisha", worker_pid=101, status="timeout_after_commit", outputs={"source_run_id": "dev-1", "action_id": "act_d1"}))
+        store.append_trace(TraceEvent(ts="", event_type="event_real_worker_restart", step_id="ev_1", actor_id="nisha", worker_pid=202, status="ok", outputs={"source_run_id": "dev-1"}))
+        ev_seq = store.append_trace(TraceEvent(ts="", event_type="recovery_verified", step_id="act_d1", actor_id="nisha", worker_pid=303, status="ok", outputs={"source_run_id": "dev-1", "action_id": "act_d1", "receipt_verified": True, "receipt_id": "rcpt:dev1", "duplicate_effects": 0}))
+        store.conn.execute("INSERT OR REPLACE INTO action_receipts VALUES ('rcpt:dev1','act_d1','act_d1','ph','svh','ap','nisha','{}','committed','2026-12-27T00:00:00Z',303)")
+        store.conn.execute("INSERT OR REPLACE INTO idempotency_ledger VALUES ('act_d1','act_d1','ph','svh','rcpt:dev1','2026-12-27T00:00:00Z')")
+        store.conn.execute("INSERT OR REPLACE INTO calendar VALUES ('act_d1','A','O1','H','nisha','2030-01-01',NULL,NULL,'team_internal','test','{}')")
+        store.conn.commit()
         ad = gate.admit_lesson(
             trigger_pattern="repeated timeout reconciliation check",
             failure_mode="duplicate_write",

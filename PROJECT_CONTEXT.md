@@ -1,8 +1,15 @@
 # PROJECT_CONTEXT.md — Living Project State
 
 **Project:** IIT Kanpur Exploration Lab — VAIDH Agentic AI Developer Assignment
-**Status:** **Review 6 Root-Design Correction Pass COMPLETE (`docs/REVIEW_HANDOFF.md` @ `498f2f6`) — ALL 4 remaining blockers resolved at their architectural root (`vaidh_app/execution_intent.py`, `vaidh_app/claim_evaluator.py`, `vaidh_app/eval_validation.py`, whole-run causal-chain gate in `vaidh_app/memory.py`). `120 passed in 19.26s`, `mock_rehearsal_ok: true` (`7/7` assertions, `0` live LLM calls). Affected sections (`t1_orch`, `t2_lesson`, `t5_opt`, `t5_eval`) paused for Codex verification; 6 sections (`t4_wf`, `t2_mem`, `ablation`, `t2_models`, `t3_inv`, `budget`) already cleared at `498f2f6`.** Historical baseline `v1.0-final-freeze` (`b9940a6`, `36/36` `COMMON_36` runs, strict `common/check.py` `t1=3/12`) preserved **completely untouched**.
-**Last Updated:** 2026-12-27 14:37 IST
+**Status:** **Review 7 Root-Design Correction Pass COMPLETE (`docs/REVIEW_HANDOFF.md` @ `995725d`) — resolved the final 2 blockers (`t2_lesson` genuine causal recovery-chain + SQLite ledger verification; `t5_opt` two-layer semantic claim grounding reusing `EvidenceVerifier` + `Layer2Assessment` with metered `verify_llm`). `143 passed in 42.16s`, `mock_rehearsal_ok: true` (`7/7` assertions, `0` live LLM calls). `t2_lesson` & `t5_opt` paused for Codex verification; 7 sections (`t4_wf`, `t1_orch`, `t2_mem`, `t2_models`, `ablation`, `t3_inv`, `budget`) cleared and `t5_eval` implementation-ready awaiting human labels.** Historical baseline `v1.0-final-freeze` (`b9940a6`, `36/36` `COMMON_36` runs, strict `common/check.py` `t1=3/12`) preserved **completely untouched**.
+**Last Updated:** 2026-12-27 19:26 IST
+
+- **Review 7 Root-Design Fixes (`docs/REVIEW_HANDOFF.md` @ `995725d` → `docs/DEVELOPER_HANDOFF.md`):**
+  - **Before-fix exact probes (`995725d`):** single-row `approved_action_reconcile` returned `admitted=true`; negated/unsupported facts (`motion:"denied"`, `claim:"dismissed"`, `status:"rehearing granted"`) all returned `(True, [])`.
+  - **Fixed:** `vaidh_app/memory.py` (`admit_lesson(..., evidence_store=...)` checks whole-run contradictions, ordered `fail -> distinct-PID restart -> reconcile` for same `action_id`, durable `action_receipts` + `idempotency_ledger` + exactly-once effect across `calendar`/`tasks`/`outbox`, and non-empty `skipped` for fallback); `scripts/run_phase4_matrix.py` (`run_t2_lesson` passes real immutable `rec_store`); `vaidh_app/claim_evaluator.py` (removed polarity heuristic; L1-only fails closed on free-text; `evaluate_case_claims()` reuses `EvidenceVerifier.verify_claim()` with strict 3-way verdicts `supported`/`contradicted`/`insufficient_evidence` + ACL early-stop + metered calls); `run_t5_opt` adds `verify_llm` (`budget_cap=48`, `ESTIMATED_CALLS["t5_opt"]=96`).
+  - **After-fix verification:** `143 passed in 42.16s` (incl. `23/23` in `tests/test_codex_review7_root_fixes.py`); `mock_rehearsal_ok: true` (`7/7` assertions, `distinct_sys_prompt_hashes_seen: 16`, `0` live LLM calls).
+
+- **Review 6 Root-Design Fixes (`docs/REVIEW_HANDOFF.md` @ `498f2f6` → `docs/DEVELOPER_HANDOFF.md`):** Codex independently verified `995725d`, cleared `t1_orch` (7 sections `GO` total), and confirmed `t5_eval` implementation-ready awaiting human labels.
 
 - **Review 6 Root-Design Fixes (`docs/REVIEW_HANDOFF.md` @ `498f2f6` → `docs/DEVELOPER_HANDOFF.md`):**
   - **Before-fix (`498f2f6`):** `tests/test_codex_review6_root_fixes.py` → **`17 failed, 9 passed in 11.39s`**.
