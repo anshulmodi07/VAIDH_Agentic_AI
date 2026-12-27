@@ -1,8 +1,12 @@
 # PROJECT_CONTEXT.md — Living Project State
 
 **Project:** IIT Kanpur Exploration Lab — VAIDH Agentic AI Developer Assignment
-**Status:** **Phase 3 (Generalized 3-Section Legal Portal) COMPLETE (`40/40` pytest passing) — proceeding into Phase 4 (Quota Check, Freeze, Official `COMMON_36` & Affected Reruns) + Phase 5 (Unrelated Custom Matter Demo).**
-**Last Updated:** 2026-12-27 11:05 IST
+**Status:** **Phases 1, 2, 3 & 5 COMPLETE (`40/40` pytest + live Phase 5 custom IP-indemnity demo verified!) — FREEZING `v1.0-final-freeze` and executing official `COMMON_36` (`Phase 4`).**
+**Last Updated:** 2026-12-27 11:08 IST
+
+- **Phase 5 Custom Legal Matter Demo (`results/phase5_custom_matter_demo.json`, `Vanguard AI vs. Vertex Cloud` IP Indemnity — zero Matter A/B overlap!):**
+  - `v1_extracted=4`, `contradictions_found=1` (semantic, no `supersedes`), `v2_invalidated_nodes=3`, `v2_proposals=1`, `exec1=committed`, `exec2=reconciled_duplicate`, `distinct_pid=true`, `ext_priv_cit=403`, `ext_sees_lead_chat=0`, `version_diff_present=true`, live `dag_plan` + `synth` = `2` calls (`1,863` in / `1,309` out, `5.475s`). *(Minor test-script note: initial run passed `document_id="x"` hitting `422` length validation before script was fixed to `"denied-doc"`.)*
+- **Live Groq Quota Verified (`2026-12-27 11:05 IST`):** `openai/gpt-oss-20b` **`98/100`** (`reset=28m48s`), `openai/gpt-oss-120b` **`95/100`** (`reset=1h12m0s`), `qwen/qwen3.8-27b` reserve untouched.
 
 - **Phase 3 Portal Upgrades (committed):**
   - `vaidh_app/web/portal_helpers.py` (NEW) & `vaidh_app/web/app.py` (v0.3.0): strict 3-bucket separation (`ws_*` custom matters / `ui_session_*` demo / read-only Lab); `ws_matters` + `ws_participants` SQLite CRUD (`/api/matters/create`, `/api/matters/list`, `/api/matters/participants`); base64 **PDF/TXT/MD upload** (`/api/workspace/upload`, 5 MB cap, `pypdf`, non-escalation guard); auto fact extraction + semantic contradiction detection wired into both `add_document` and `upload`; version history & unified diff (`/api/document/history`); filterable read-only Lab run browser (`/api/lab/runs`) and CSV/JSON viewer (`/api/lab/datasets`, `/api/lab/dataset/{name}` with path-traversal block); human-readable `effect_preview` on every proposal.

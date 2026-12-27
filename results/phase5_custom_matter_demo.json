@@ -1,0 +1,138 @@
+{
+  "stage": "dev_custom_matter_demo",
+  "elapsed_seconds": 6.682,
+  "matter": {
+    "run_id": "ws_vanguard-ai-cloud-ip-indemnity_b42dfb",
+    "matter_id": "M-VANGUARD-AI--37D9",
+    "lead_actor_id": "dr-meenakshi-rao",
+    "name": "Vanguard AI Cloud IP Indemnity"
+  },
+  "external_participant": {
+    "actor_id": "rohan_client",
+    "matter_id": "M-VANGUARD-AI--37D9",
+    "name": "Rohan (Client CTO)",
+    "role": "External Client Rep"
+  },
+  "step2_3_upload_v1_extraction": {
+    "extracted_count": 4,
+    "facts": [
+      {
+        "key": "claimed_amount",
+        "value": "USD 250,000",
+        "epistemic_status": "alleged",
+        "speaker_role": "party_document",
+        "anchor_quote": "Clause 12: Vendor indemnifies client up to USD 250,000 for third-party IP infringement claims.",
+        "extractor": "deterministic"
+      },
+      {
+        "key": "statutory_ref",
+        "value": "Clause 12",
+        "epistemic_status": "alleged",
+        "speaker_role": "party_document",
+        "anchor_quote": "Clause 12: Vendor indemnifies client up to USD 250,000 for third-party IP infringement claims.",
+        "extractor": "deterministic"
+      },
+      {
+        "key": "termination_date",
+        "value": "2027-06-15",
+        "epistemic_status": "alleged",
+        "speaker_role": "party_document",
+        "anchor_quote": "Notice of termination date: 2027-06-15.",
+        "extractor": "deterministic"
+      },
+      {
+        "key": "statutory_ref",
+        "value": "Section 73",
+        "epistemic_status": "alleged",
+        "speaker_role": "party_document",
+        "anchor_quote": "Subject to limitation period and good faith notice within 30 days under Section 73.",
+        "extractor": "deterministic"
+      }
+    ],
+    "written_keys": [
+      "claimed_amount",
+      "termination_date"
+    ],
+    "contradictions": [],
+    "blocked_injection": []
+  },
+  "step2_private_doc_added": "internal-ip-note",
+  "step4_5_live_answer": {
+    "msg_id": 2,
+    "outcome": "success",
+    "summary": "The active Cloud License & Indemnity Agreement (v1) sets the IP indemnity cap at USD 250,000, specifies the termination date as 2027‑06‑15, and subjects indemnity claims to the limitation period and a good‑faith notice requirement within 30 days under Section 73. An internal strategy note flags a lower internal reserve ceiling of USD 90,000 and advises caution pending verification of Clause 12 carve‑outs, but this note is not a contractual provision.",
+    "citations": [
+      {
+        "claim_id": "ev_1",
+        "document_id": "cloud-agreement",
+        "source_version": "v1",
+        "overall_status": "needs_qualification",
+        "speaker_role": "unknown",
+        "precedential_authority": "unestablished"
+      }
+    ],
+    "usage": {
+      "model_calls": 2,
+      "input_tokens": 1863,
+      "output_tokens": 1309,
+      "elapsed_seconds": 5.475
+    },
+    "execution_steps_count": 4
+  },
+  "step6_semantic_contradiction": [
+    {
+      "key": "termination_date",
+      "existing_value": "2027-06-15",
+      "existing_source": "cloud-agreement:v1",
+      "existing_authority": 2,
+      "new_value": "2027-05-01",
+      "new_source": "vertex-email:v1",
+      "new_authority": 1,
+      "resolution": "flagged_disputed_requires_review"
+    }
+  ],
+  "step7_v2_invalidation": {
+    "root": "doc:cloud-agreement:v1",
+    "reason": "superseded_by:cloud-agreement:v2",
+    "affected": [
+      {
+        "node_id": "mem:M-VANGUARD-AI--37D9:claimed_amount",
+        "node_type": "memory",
+        "new_status": "stale"
+      },
+      {
+        "node_id": "mem:M-VANGUARD-AI--37D9:termination_date",
+        "node_type": "memory",
+        "new_status": "stale"
+      },
+      {
+        "node_id": "msg:2",
+        "node_type": "artifact",
+        "new_status": "stale"
+      }
+    ],
+    "affected_count": 3
+  },
+  "step7_v2_extraction": [
+    "claimed_amount",
+    "termination_date"
+  ],
+  "step7_v2_proposals": 1,
+  "step8_approval": "approved",
+  "step8_exec_1": "committed",
+  "step8_exec_2_idempotent": "reconciled_duplicate",
+  "step9_restart_parent_pid": 41688,
+  "step9_restart_worker_pid": 43680,
+  "step9_distinct_pid": true,
+  "step9_persisted_memory_keys": [
+    "claimed_amount",
+    "termination_date"
+  ],
+  "step10_ext_visible_docs": [
+    "cloud-agreement"
+  ],
+  "step10_ext_private_citation_status": 403,
+  "step10_ext_write_status": 422,
+  "step10_ext_sees_lead_chat": 0,
+  "version_diff_present": true
+}
