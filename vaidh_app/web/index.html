@@ -6,405 +6,1486 @@
 <title>VAIDH Legal AI — Workspace, Demo &amp; Evaluation Lab</title>
 <style>
   :root {
-    --bg: #f3f6fa; --surface: #ffffff; --surface-2: #f8fafc; --border: #d9e2ec;
-    --navy: #0e2038; --navy-2: #193458; --text: #162233; --muted: #5a6c82;
-    --accent: #1d5bd6; --accent-soft: #ebf2ff;
-    --ok: #137a47; --ok-bg: #e6f6ee;
-    --warn: #9a6700; --warn-bg: #fff4d6;
-    --bad: #b42318; --bad-bg: #fdeceb;
-    --info: #1849a9; --info-bg: #edf4ff;
-    --radius: 10px; --shadow: 0 2px 10px rgba(14,32,56,0.06);
+    --bg: #f4f6f9;
+    --surface: #ffffff;
+    --surface-2: #f8fafc;
+    --surface-3: #f1f5f9;
+    --border: #e2e8f0;
+    --border-strong: #cbd5e1;
+    --navy: #0f1d30;
+    --navy-2: #172b45;
+    --navy-3: #223b5e;
+    --text: #142133;
+    --text-2: #334155;
+    --muted: #64748b;
+    --accent: #1e4fa8;
+    --accent-hover: #163e87;
+    --accent-soft: #eef3fb;
+    --accent-border: #c5d7f5;
+    --ok: #0f6e43;
+    --ok-bg: #e8f5ee;
+    --ok-border: #b6dfc9;
+    --warn: #8a5300;
+    --warn-bg: #fef4e2;
+    --warn-border: #f3d296;
+    --bad: #a61f1a;
+    --bad-bg: #fceceb;
+    --bad-border: #f0bdbc;
+    --info: #1849a9;
+    --info-bg: #eef4ff;
+    --info-border: #c6dafc;
+    --neutral-bg: #eef2f6;
+    --neutral-fg: #475569;
+    --radius: 10px;
+    --radius-sm: 7px;
+    --shadow-sm: 0 1px 2px rgba(15, 29, 48, 0.05);
+    --shadow: 0 4px 16px rgba(15, 29, 48, 0.07);
+    --hdr-h: 56px;
   }
+
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.45; }
-  header { background: var(--navy); color: #fff; padding: 12px 22px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.14); }
-  .brand { display: flex; align-items: center; gap: 10px; }
-  .brand-mark { width: 32px; height: 32px; border-radius: 8px; background: linear-gradient(135deg,#3b82f6,#1d4ed8); display: grid; place-items: center; font-weight: 800; font-size: 14px; }
-  .brand h1 { font-size: 15.5px; margin: 0; font-weight: 700; }
-  .brand small { display: block; color: #b5c5dc; font-size: 11px; }
-  .portal-switch { display: flex; gap: 4px; background: #0a1728; padding: 4px; border-radius: 9px; border: 1px solid #294469; }
-  .portal-switch button { background: transparent; border: none; color: #c4d3e7; padding: 6px 12px; border-radius: 6px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    overflow-x: hidden;
+    font-family: "Inter", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: var(--text);
+    background: var(--bg);
+    -webkit-font-smoothing: antialiased;
+  }
+  .num { font-variant-numeric: tabular-nums; }
+  button, select, input, textarea { font-family: inherit; }
+  button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  /* ====== TOP BAR ====== */
+  header.topbar {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    height: var(--hdr-h);
+    background: var(--navy);
+    color: #fff;
+    padding: 0 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    border-bottom: 1px solid #1f3350;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; flex-shrink: 0; }
+  .brand-mark {
+    width: 30px; height: 30px; border-radius: 7px;
+    background: #1e4fa8; border: 1px solid #3c6fd1;
+    display: grid; place-items: center; flex-shrink: 0;
+  }
+  .brand-title { font-weight: 700; font-size: 14.5px; letter-spacing: 0.2px; line-height: 1.15; white-space: nowrap; }
+  .brand-sub { font-size: 10.5px; color: #9fb2cb; white-space: nowrap; }
+
+  .portal-switch {
+    display: flex; gap: 2px; padding: 3px;
+    background: #0a1422; border: 1px solid #223654; border-radius: 8px;
+    flex-shrink: 0;
+  }
+  .portal-switch button {
+    background: transparent; border: none; color: #b8c8dc;
+    padding: 6px 13px; border-radius: 6px; font-size: 12.5px; font-weight: 600;
+    cursor: pointer; white-space: nowrap; transition: background 0.15s, color 0.15s;
+  }
+  .portal-switch button:hover { color: #fff; }
   .portal-switch button.active { background: var(--accent); color: #fff; }
-  .hdr-controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 12px; }
-  header select, header button { background: var(--navy-2); color: #fff; border: 1px solid #355078; padding: 5px 9px; border-radius: 7px; font-size: 12px; cursor: pointer; }
-  header button.primary { background: var(--accent); border-color: var(--accent); font-weight: 600; }
-  nav { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 22px; display: flex; gap: 2px; overflow-x: auto; }
-  nav button { background: transparent; border: none; border-bottom: 2.5px solid transparent; padding: 10px 13px; color: var(--muted); font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
-  nav button.active { color: var(--accent); border-bottom-color: var(--accent); }
-  main { padding: 18px 22px 44px; max-width: 1460px; margin: 0 auto; }
-  .section { display: none; } .section.active { display: block; }
-  .subtab { display: none; } .subtab.active { display: block; }
-  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 15px; box-shadow: var(--shadow); }
-  .card h3 { margin: 0 0 10px; font-size: 13.5px; font-weight: 700; color: var(--navy); display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .ws-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(330px, 1fr); gap: 15px; align-items: start; }
-  @media (max-width: 1020px) { .ws-grid { grid-template-columns: 1fr; } }
-  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; }
-  .scenario-bar { display: flex; gap: 7px; flex-wrap: wrap; margin-bottom: 12px; align-items: center; }
-  .scenario-bar button { background: var(--surface); border: 1px solid var(--border); color: var(--navy); padding: 6px 11px; border-radius: 99px; font-size: 12px; font-weight: 600; cursor: pointer; }
-  .scenario-bar button:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
-  .banner { font-size: 12px; color: var(--muted); background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; margin-bottom: 12px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
-  .chat-feed { max-height: 500px; overflow-y: auto; display: flex; flex-direction: column; gap: 11px; padding-right: 4px; margin-bottom: 12px; }
-  .msg { border: 1px solid var(--border); border-radius: 10px; padding: 11px 13px; background: var(--surface-2); min-width: 0; max-width: 100%; overflow: hidden; }
-  .msg.user { background: var(--accent-soft); border-color: #c8dcff; margin-left: 36px; }
-  .msg.assistant { background: var(--surface); margin-right: 10px; }
-  .msg.stale-msg { border-color: #e3a73b; background: #fffaf0; }
-  .stale-banner { background: var(--warn-bg); color: var(--warn); border: 1px solid #f0cb78; border-radius: 6px; padding: 5px 9px; font-size: 11.5px; font-weight: 600; margin-bottom: 7px; }
-  .msg-head { display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; color: var(--muted); margin-bottom: 6px; flex-wrap: wrap; gap: 6px; }
-  .msg-body { font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }
-  .pill { display: inline-block; padding: 2px 7px; border-radius: 99px; font-size: 10.5px; font-weight: 600; }
-  .pill.active, .pill.ok, .pill.allowed, .pill.healthy, .pill.executed, .pill.supporting_evidence, .pill.committed, .pill.verified, .pill.official_frozen { background: var(--ok-bg); color: var(--ok); }
-  .pill.stale, .pill.superseded, .pill.degraded, .pill.pending, .pill.approved, .pill.needs_qualification, .pill.counter_evidence, .pill.insufficient_evidence, .pill.abstained, .pill.reconciled_duplicate, .pill.alleged, .pill.disputed, .pill.uncertain, .pill.post_fix_rerun { background: var(--warn-bg); color: var(--warn); }
-  .pill.blocked, .pill.revoked, .pill.deleted, .pill.open_circuit, .pill.invalidated, .pill.cancelled, .pill.irrelevant_evidence, .pill.integrity_failure, .pill.failed, .pill.preserved_bug { background: var(--bad-bg); color: var(--bad); }
-  .pill.info, .pill.dev_run, .pill.held_out { background: var(--info-bg); color: var(--info); }
-  .cite-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
-  .cite-chip { border: 1px solid var(--border); background: var(--surface-2); border-radius: 7px; padding: 4px 8px; font-size: 11.5px; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }
-  .cite-chip:hover { border-color: var(--accent); background: var(--accent-soft); }
-  textarea, input[type=text], input[type=file], .card select { width: 100%; border: 1px solid var(--border); border-radius: 7px; padding: 7px 9px; font-size: 12.5px; font-family: inherit; color: var(--text); background: var(--surface); }
-  .card select { width: auto; }
-  .btn { padding: 6px 12px; border-radius: 7px; border: 1px solid var(--border); background: var(--surface); color: var(--navy); font-weight: 600; font-size: 12px; cursor: pointer; }
+
+  .hdr-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .actor-chip {
+    display: flex; align-items: center; gap: 6px;
+    background: var(--navy-2); border: 1px solid #2c4364; border-radius: 7px;
+    padding: 3px 8px 3px 9px; font-size: 11.5px; color: #cbd8ea;
+  }
+  .actor-chip select {
+    background: transparent; border: none; color: #fff; font-size: 12px; font-weight: 600;
+    cursor: pointer; padding: 2px 2px; max-width: 170px;
+  }
+  .actor-chip select option { background: var(--navy); color: #fff; }
+  .sim-badge {
+    font-size: 10px; font-weight: 600; padding: 3px 7px; border-radius: 99px;
+    background: rgba(255,255,255,0.08); color: #cbd8ea; border: 1px solid rgba(255,255,255,0.14);
+    white-space: nowrap;
+  }
+  .sim-badge.dev-on { background: #3b2d0c; color: #ffd98a; border-color: #6b4f15; }
+  .hdr-btn {
+    background: var(--accent); color: #fff; border: 1px solid #3567c4;
+    padding: 6px 11px; border-radius: 7px; font-size: 12px; font-weight: 600;
+    cursor: pointer; white-space: nowrap;
+  }
+  .hdr-btn:hover { background: var(--accent-hover); }
+
+  /* ====== LAYOUT SHELL ====== */
+  .section { display: none; }
+  .section.active { display: block; }
+
+  .app-shell {
+    display: grid;
+    grid-template-columns: 268px minmax(0, 1fr) 340px;
+    height: calc(100vh - var(--hdr-h));
+    overflow: hidden;
+  }
+  @media (max-width: 1220px) {
+    .app-shell { grid-template-columns: 240px minmax(0, 1fr) 300px; }
+  }
+  @media (max-width: 980px) {
+    .app-shell { grid-template-columns: 1fr; height: auto; overflow: visible; }
+    .left-rail, .right-rail { border: none !important; max-height: none !important; }
+    .center-pane { height: auto !important; overflow: visible !important; }
+    header.topbar { height: auto; padding: 10px 14px; flex-wrap: wrap; }
+    .brand-sub, .sim-badge.hide-sm { display: none; }
+  }
+
+  .left-rail {
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column;
+    overflow-y: auto;
+    padding: 14px 12px 24px;
+    gap: 14px;
+  }
+  .right-rail {
+    background: var(--surface);
+    border-left: 1px solid var(--border);
+    display: flex; flex-direction: column;
+    overflow: hidden;
+  }
+  .center-pane {
+    display: flex; flex-direction: column;
+    height: calc(100vh - var(--hdr-h));
+    overflow: hidden;
+    min-width: 0;
+  }
+  .center-scroll {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    padding: 16px 20px 24px;
+    min-height: 0;
+  }
+
+  /* ====== RAIL COMPONENTS ====== */
+  .rail-group { display: flex; flex-direction: column; gap: 6px; }
+  .rail-label {
+    font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.55px;
+    color: var(--muted); padding: 0 4px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .rail-action {
+    background: transparent; border: none; color: var(--accent); font-size: 11px;
+    font-weight: 600; cursor: pointer; padding: 1px 4px; border-radius: 4px;
+  }
+  .rail-action:hover { background: var(--accent-soft); }
+  .rail-item {
+    display: flex; flex-direction: column; gap: 2px;
+    padding: 7px 9px; border-radius: 7px; border: 1px solid transparent;
+    background: transparent; text-align: left; cursor: pointer; color: var(--text); width: 100%;
+  }
+  .rail-item:hover { background: var(--surface-3); }
+  .rail-item.active { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent); }
+  .rail-item-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; }
+  .rail-item-sub { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .perm-card {
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px;
+    padding: 9px 10px; font-size: 11.5px; display: flex; flex-direction: column; gap: 5px;
+  }
+  .perm-row { display: flex; flex-wrap: wrap; gap: 4px; }
+  .nav-pills { display: flex; flex-direction: column; gap: 2px; }
+  .nav-pill {
+    display: flex; align-items: center; gap: 8px; padding: 7px 9px;
+    border-radius: 7px; border: none; background: transparent;
+    font-size: 12.5px; font-weight: 600; color: var(--text-2); cursor: pointer; text-align: left;
+  }
+  .nav-pill:hover { background: var(--surface-3); color: var(--navy); }
+  .nav-pill.active { background: var(--navy); color: #fff; }
+  .nav-pill .cnt {
+    margin-left: auto; font-size: 10.5px; padding: 1px 6px; border-radius: 99px;
+    background: var(--neutral-bg); color: var(--neutral-fg); font-variant-numeric: tabular-nums;
+  }
+  .nav-pill.active .cnt { background: rgba(255,255,255,0.18); color: #fff; }
+
+  .rail-doc {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    padding: 5px 7px; border-radius: 6px; cursor: pointer; font-size: 11.8px;
+    border: 1px solid transparent;
+  }
+  .rail-doc:hover { background: var(--surface-3); border-color: var(--border); }
+  .rail-doc-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+
+  /* ====== PILLS & BUTTONS ====== */
+  .pill {
+    display: inline-flex; align-items: center; gap: 3px;
+    padding: 1.5px 7px; border-radius: 99px; font-size: 10.5px; font-weight: 600;
+    line-height: 1.4; white-space: nowrap; border: 1px solid transparent;
+    background: var(--neutral-bg); color: var(--neutral-fg);
+  }
+  .pill.active, .pill.ok, .pill.allowed, .pill.healthy, .pill.executed,
+  .pill.supporting_evidence, .pill.committed, .pill.verified, .pill.official_frozen, .pill.success, .pill.done {
+    background: var(--ok-bg); color: var(--ok); border-color: var(--ok-border);
+  }
+  .pill.stale, .pill.superseded, .pill.degraded, .pill.pending, .pill.approved,
+  .pill.needs_qualification, .pill.insufficient_evidence, .pill.abstained,
+  .pill.reconciled_duplicate, .pill.alleged, .pill.disputed, .pill.uncertain,
+  .pill.needs_approval, .pill.post_fix_rerun, .pill.warning {
+    background: var(--warn-bg); color: var(--warn); border-color: var(--warn-border);
+  }
+  .pill.blocked, .pill.revoked, .pill.deleted, .pill.open_circuit, .pill.invalidated,
+  .pill.cancelled, .pill.irrelevant_evidence, .pill.integrity_failure, .pill.failed,
+  .pill.preserved_bug, .pill.counter_evidence, .pill.contradicted {
+    background: var(--bad-bg); color: var(--bad); border-color: var(--bad-border);
+  }
+  .pill.info, .pill.dev_run, .pill.held_out, .pill.matter_shared, .pill.team_internal {
+    background: var(--info-bg); color: var(--info); border-color: var(--info-border);
+  }
+  .pill.lawyer_private { background: #f3e8ff; color: #6b21a8; border-color: #d8b4fe; }
+  .pill.public_research { background: #e0f2fe; color: #075985; border-color: #bae6fd; }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 6px 12px; border-radius: 7px; border: 1px solid var(--border-strong);
+    background: var(--surface); color: var(--navy); font-size: 12px; font-weight: 600;
+    cursor: pointer; transition: background 0.12s, border-color 0.12s; white-space: nowrap;
+  }
+  .btn:hover:not(:disabled) { background: var(--surface-3); border-color: #94a3b8; }
   .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.primary:hover:not(:disabled) { background: var(--accent-hover); }
   .btn.ok { background: var(--ok); border-color: var(--ok); color: #fff; }
-  .btn.danger { background: var(--bad-bg); border-color: #f3c1bd; color: var(--bad); }
+  .btn.ok:hover:not(:disabled) { filter: brightness(0.92); }
+  .btn.danger { background: var(--bad-bg); border-color: var(--bad-border); color: var(--bad); }
+  .btn.danger:hover:not(:disabled) { background: #f9d8d6; }
+  .btn.sm { padding: 4px 8px; font-size: 11px; }
   .btn:disabled { opacity: 0.45; cursor: not-allowed; }
-  .progress-box { background: var(--info-bg); border: 1px solid #c8dcff; color: var(--info); border-radius: 8px; padding: 8px 11px; font-size: 12px; margin-bottom: 10px; display: none; }
-  .prop-item { border: 1px solid var(--border); border-radius: 8px; padding: 10px; margin-bottom: 9px; background: var(--surface-2); font-size: 12px; }
-  .prop-preview { background: #fff; border: 1px dashed var(--border); border-radius: 6px; padding: 6px 8px; margin-top: 6px; font-size: 11.5px; color: var(--navy); }
-  .kv { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 6px; margin-top: 8px; width: 100%; }
-  .kv div { background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; font-size: 11.5px; min-width: 0; overflow-wrap: anywhere; word-break: break-word; }
-  .kv b { display: block; font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .3px; }
-  .nested-kv { margin-top: 4px; padding-left: 8px; border-left: 2px solid var(--border); display: flex; flex-direction: column; gap: 2px; font-size: 11px; }
-  .nested-kv > div { background: transparent; border: none; padding: 1px 0; }
-  details { margin-top: 8px; font-size: 12px; }
-  summary { cursor: pointer; color: var(--accent); font-weight: 600; }
-  table { width: 100%; border-collapse: collapse; font-size: 11.8px; }
-  th, td { border-bottom: 1px solid var(--border); padding: 6px 8px; text-align: left; vertical-align: top; }
-  th { color: var(--muted); font-weight: 600; background: var(--surface-2); }
-  pre { background: #f8fafc; border: 1px solid var(--border); border-radius: 8px; padding: 9px; font-size: 11.3px; overflow: auto; max-height: 290px; }
-  svg { width: 100%; background: #fafcff; border: 1px solid var(--border); border-radius: 8px; }
+
+  input[type=text], textarea, select.field {
+    width: 100%; border: 1px solid var(--border-strong); border-radius: 7px;
+    padding: 7px 10px; font-size: 12.5px; color: var(--text); background: var(--surface);
+  }
+  select.inline-sel {
+    border: 1px solid var(--border-strong); border-radius: 6px;
+    padding: 4px 8px; font-size: 12px; color: var(--text); background: var(--surface); cursor: pointer;
+  }
+
+  /* ====== CENTER HEADER & DEMO GUIDE ====== */
+  .context-bar {
+    padding: 10px 20px; background: var(--surface); border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    flex-shrink: 0;
+  }
+  .ctx-title { font-size: 14px; font-weight: 700; color: var(--navy); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+  .ctx-title code { word-break: break-all; font-size: 12.5px; }
+  .ctx-meta { font-size: 11.5px; color: var(--muted); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+  .demo-strip {
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 11px 13px; margin-bottom: 14px;
+  }
+  .demo-strip-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 8px; flex-wrap: wrap; }
+  .demo-strip-head b { font-size: 12px; color: var(--navy); }
+  .demo-cards { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; }
+  @media (max-width: 1280px) { .demo-cards { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); } }
+  .demo-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+    padding: 8px 10px; text-align: left; cursor: pointer; transition: border-color 0.12s, box-shadow 0.12s;
+    display: flex; flex-direction: column; gap: 3px;
+  }
+  .demo-card:hover { border-color: var(--accent); box-shadow: var(--shadow-sm); background: #fcfdff; }
+  .demo-card .num-tag { font-size: 10px; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: 0.4px; }
+  .demo-card .dc-title { font-size: 12px; font-weight: 700; color: var(--navy); }
+  .demo-card .dc-desc { font-size: 11px; color: var(--muted); line-height: 1.35; }
+  .demo-guide {
+    margin-top: 9px; padding: 9px 11px; border-radius: 7px;
+    background: var(--accent-soft); border: 1px solid var(--accent-border);
+    font-size: 11.8px; color: var(--navy-2); display: none;
+  }
+  .demo-guide.open { display: block; }
+
+  /* ====== CONVERSATION FEED (FIXED flex-shrink: 0!) ====== */
+  .chat-feed {
+    display: flex; flex-direction: column; gap: 13px;
+    padding-bottom: 10px;
+  }
+  .msg {
+    flex-shrink: 0; /* critical fix: never collapse messages in column flex! */
+    border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 13px 16px; background: var(--surface);
+    box-shadow: var(--shadow-sm); min-width: 0; max-width: 100%;
+  }
+  .msg.user {
+    background: var(--accent-soft); border-color: var(--accent-border);
+    margin-left: 54px; padding: 10px 14px;
+  }
+  .msg.assistant { background: var(--surface); margin-right: 14px; }
+  .msg.stale-msg { background: #fffaf0; border-color: var(--warn-border); }
+  .stale-banner {
+    background: var(--warn-bg); color: var(--warn); border: 1px solid var(--warn-border);
+    border-radius: 6px; padding: 6px 10px; font-size: 11.8px; font-weight: 600;
+    margin-bottom: 9px; display: flex; align-items: center; gap: 6px;
+  }
+  .msg-head {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    flex-wrap: wrap; margin-bottom: 8px; padding-bottom: 7px; border-bottom: 1px solid var(--border);
+    font-size: 11.5px; color: var(--muted);
+  }
+  .msg.user .msg-head { border-bottom-color: rgba(30,79,168,0.14); padding-bottom: 4px; margin-bottom: 5px; }
+  .msg-body {
+    font-size: 13.5px; line-height: 1.6; color: var(--text);
+    white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word;
+  }
+  .fact-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 7px;
+    margin-top: 11px;
+  }
+  .fact-card {
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: 7px;
+    padding: 7px 10px; font-size: 12px; min-width: 0; overflow-wrap: anywhere;
+  }
+  .fact-card .fk { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; color: var(--muted); margin-bottom: 2px; }
+  .nested-kv { padding-left: 8px; border-left: 2px solid var(--border-strong); margin-top: 3px; font-size: 11.5px; }
+
+  .cite-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .cite-chip {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 4px 9px; border-radius: 6px; font-size: 11.3px;
+    background: var(--surface-2); border: 1px solid var(--border); color: var(--navy);
+    cursor: pointer; transition: border-color 0.12s, background 0.12s;
+  }
+  .cite-chip:hover { border-color: var(--accent); background: var(--accent-soft); }
+
+  .clarif-box {
+    margin-top: 10px; padding: 9px 12px; border-radius: 7px;
+    background: var(--warn-bg); border: 1px solid var(--warn-border); font-size: 12px;
+  }
+  .clarif-box ul { margin: 4px 0 0 18px; padding: 0; }
+
+  /* Collapsible Agent Activity Timeline inside messages */
+  details.activity-details {
+    margin-top: 10px; border-top: 1px dashed var(--border); padding-top: 7px; font-size: 11.8px;
+  }
+  details.activity-details > summary {
+    cursor: pointer; color: var(--accent); font-weight: 600; list-style: none;
+    display: inline-flex; align-items: center; gap: 5px;
+  }
+  details.activity-details > summary::-webkit-details-marker { display: none; }
+  .tl-list { margin-top: 7px; display: flex; flex-direction: column; gap: 4px; border-left: 2px solid var(--border); padding-left: 10px; }
+  .tl-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11.3px; }
+
+  .composer {
+    flex-shrink: 0;
+    background: var(--surface); border-top: 1px solid var(--border);
+    padding: 11px 20px 13px;
+  }
+  .composer-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; font-size: 11.8px; color: var(--muted); }
+  .composer-box { display: flex; gap: 8px; align-items: flex-end; }
+  .composer-box textarea { resize: none; min-height: 46px; max-height: 130px; }
+  .progress-bar {
+    display: none; margin-bottom: 8px; padding: 7px 11px; border-radius: 7px;
+    background: var(--info-bg); border: 1px solid var(--info-border);
+    color: var(--info); font-size: 11.8px; font-weight: 500;
+  }
+
+  /* ====== EMPTY STATES & SUGGESTED QUESTIONS ====== */
+  .empty-state {
+    background: var(--surface); border: 1px dashed var(--border-strong); border-radius: var(--radius);
+    padding: 28px 24px; text-align: center; margin: 12px 0;
+  }
+  .empty-state h4 { margin: 0 0 6px; font-size: 15px; color: var(--navy); }
+  .empty-state p { margin: 0 0 14px; font-size: 12.5px; color: var(--muted); max-width: 480px; margin-inline: auto; }
+  .prompt-chips { display: flex; flex-wrap: wrap; gap: 7px; justify-content: center; margin-top: 10px; }
+  .prompt-chip {
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: 99px;
+    padding: 6px 12px; font-size: 12px; color: var(--navy); cursor: pointer; font-weight: 500;
+  }
+  .prompt-chip:hover { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+
+  /* ====== RIGHT CONTEXTUAL PANEL ====== */
+  .rtabs {
+    display: flex; border-bottom: 1px solid var(--border); background: var(--surface-2);
+    flex-shrink: 0;
+  }
+  .rtabs button {
+    flex: 1; padding: 10px 6px; border: none; border-bottom: 2px solid transparent;
+    background: transparent; font-size: 11.8px; font-weight: 600; color: var(--muted);
+    cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 4px;
+  }
+  .rtabs button.active { color: var(--accent); border-bottom-color: var(--accent); background: var(--surface); }
+  .rtab-badge {
+    font-size: 10px; padding: 1px 5px; border-radius: 99px;
+    background: var(--warn-bg); color: var(--warn); font-weight: 700;
+  }
+  .rbody { flex: 1 1 auto; overflow-y: auto; padding: 13px 13px 22px; min-height: 0; }
+  .rpane { display: none; }
+  .rpane.active { display: flex; flex-direction: column; gap: 10px; }
+
+  .prop-card {
+    border: 1px solid var(--border); border-radius: 8px; padding: 10px 11px;
+    background: var(--surface); display: flex; flex-direction: column; gap: 6px;
+    font-size: 12px; box-shadow: var(--shadow-sm);
+  }
+  .prop-card.is-stale { border-color: var(--warn-border); background: #fffaf0; }
+  .prop-card.is-executed { border-color: var(--ok-border); }
+  .prop-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .prop-preview {
+    background: var(--surface-2); border: 1px dashed var(--border-strong); border-radius: 6px;
+    padding: 6px 8px; font-size: 11.5px; color: var(--navy-2);
+  }
+  .filter-pills { display: flex; gap: 4px; flex-wrap: wrap; }
+  .fpill {
+    padding: 3px 8px; border-radius: 99px; border: 1px solid var(--border);
+    background: var(--surface); color: var(--muted); font-size: 11px; font-weight: 600; cursor: pointer;
+  }
+  .fpill.active { background: var(--navy); color: #fff; border-color: var(--navy); }
+
+  .mem-item {
+    border: 1px solid var(--border); border-radius: 7px; padding: 8px 9px;
+    background: var(--surface); font-size: 11.8px; display: flex; flex-direction: column; gap: 4px;
+  }
+  .mem-item-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; }
+
+  /* ====== CARDS, TABLES & SUB-VIEWS ====== */
+  .card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 15px 16px; box-shadow: var(--shadow-sm);
+  }
+  .card h3 {
+    margin: 0 0 10px; font-size: 13.5px; font-weight: 700; color: var(--navy);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; }
+  @media (max-width: 1020px) { .grid-2 { grid-template-columns: 1fr; } }
+  .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px; }
+  .kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .kpi {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 13px 15px; box-shadow: var(--shadow-sm);
+  }
+  .kpi .k-lbl { font-size: 11px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.4px; }
+  .kpi .k-val { font-size: 22px; font-weight: 700; color: var(--navy); margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .kpi .k-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { border-bottom: 1px solid var(--border); padding: 7px 9px; text-align: left; vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; background: var(--surface-2); font-size: 11px; text-transform: uppercase; letter-spacing: 0.3px; }
+  tr:last-child td { border-bottom: none; }
+  pre {
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: 7px;
+    padding: 10px; font-size: 11.3px; overflow: auto; max-height: 290px; margin: 0;
+  }
+  svg.chart-svg { width: 100%; height: auto; display: block; background: var(--surface); }
+  svg.graph-svg { width: 100%; background: #fafcff; border: 1px solid var(--border); border-radius: 8px; display: block; }
   .muted { color: var(--muted); font-size: 12px; }
-  .stack { display: flex; flex-direction: column; gap: 13px; }
-  .filter-bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; font-size: 12px; }
-  .drawer-backdrop { position: fixed; inset: 0; background: rgba(14,32,56,0.42); display: none; justify-content: flex-end; z-index: 99; }
-  .drawer-backdrop.open { display: flex; }
-  .drawer { width: min(600px, 94vw); background: var(--surface); height: 100%; padding: 20px; overflow-y: auto; box-shadow: -8px 0 30px rgba(0,0,0,0.16); }
-  .quote-mark { background: #fff4b8; padding: 2px 3px; border-radius: 3px; }
-  .toast { position: fixed; bottom: 18px; right: 18px; background: var(--navy); color: #fff; padding: 10px 14px; border-radius: 8px; font-size: 12.5px; display: none; z-index: 120; box-shadow: 0 6px 20px rgba(0,0,0,0.2); }
+
+  .diff-line { display: block; padding: 1px 6px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11.5px; white-space: pre-wrap; }
+  .diff-add { background: var(--ok-bg); color: var(--ok); }
+  .diff-del { background: var(--bad-bg); color: var(--bad); }
+
+  /* ====== LAB WRAPPER ====== */
+  .lab-wrap { max-width: 1460px; margin: 0 auto; padding: 20px 24px 56px; display: flex; flex-direction: column; gap: 16px; }
+  .lab-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+  .lab-head h2 { margin: 0; font-size: 19px; color: var(--navy); }
+  .pending-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+  .pending-card {
+    background: var(--surface-2); border: 1px dashed var(--border-strong); border-radius: var(--radius);
+    padding: 12px 14px; font-size: 12px;
+  }
+
+  /* ====== DRAWERS, MODALS & TOAST ====== */
+  .backdrop {
+    position: fixed; inset: 0; background: rgba(15, 29, 48, 0.45);
+    display: none; z-index: 90;
+  }
+  .backdrop.open { display: flex; }
+  .backdrop.drawer-mode { justify-content: flex-end; }
+  .backdrop.modal-mode { align-items: center; justify-content: center; padding: 16px; }
+  .drawer {
+    width: min(600px, 95vw); height: 100%; background: var(--surface);
+    padding: 20px 22px; overflow-y: auto; box-shadow: -8px 0 28px rgba(0,0,0,0.16);
+  }
+  .modal {
+    width: min(560px, 95vw); max-height: 90vh; overflow-y: auto;
+    background: var(--surface); border-radius: 12px; padding: 20px 22px;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.22);
+  }
+  .modal-hdr { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+  .modal-hdr h3 { margin: 0; font-size: 15.5px; color: var(--navy); }
+  .form-grid { display: flex; flex-direction: column; gap: 10px; }
+  .form-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .form-lbl { display: block; font-size: 11.5px; font-weight: 600; color: var(--text-2); margin-bottom: 4px; }
+  .quote-mark { background: #fef08a; padding: 1px 3px; border-radius: 3px; }
+  .toast {
+    position: fixed; bottom: 18px; right: 18px; z-index: 120;
+    background: var(--navy); color: #fff; padding: 10px 15px; border-radius: 8px;
+    font-size: 12.5px; font-weight: 500; box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+    display: none; max-width: 420px;
+  }
+  .subview { display: none; }
+  .subview.active { display: block; }
+  .legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 11px; color: var(--muted); margin-top: 6px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+  .alert-note {
+    background: var(--info-bg); border: 1px solid var(--info-border); color: var(--info);
+    border-radius: 8px; padding: 8px 12px; font-size: 11.8px;
+  }
 </style>
 </head>
 <body>
-<header>
+
+<header class="topbar">
   <div class="brand">
-    <div class="brand-mark">V</div>
+    <div class="brand-mark" aria-hidden="true">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 3v18"/><path d="M5 7h14"/><path d="M5 7l-2.5 6h5L5 7z"/><path d="M19 7l-2.5 6h5L19 7z"/><path d="M8 21h8"/>
+      </svg>
+    </div>
     <div>
-      <h1>VAIDH Legal AI</h1>
-      <small>Generalized Legal Portal · Assignment Demo · Evaluation Lab · Trusted local role-switching simulation (not production auth)</small>
+      <div class="brand-title">VAIDH Legal AI</div>
+      <div class="brand-sub">Grounded Agentic Legal Matter Workspace</div>
     </div>
   </div>
-  <div class="portal-switch">
-    <button id="sw-demo" class="active" onclick="switchPortal('demo')">Assignment Demo</button>
-    <button id="sw-ws" onclick="switchPortal('workspace')">Legal Workspace</button>
-    <button id="sw-lab" onclick="switchPortal('lab')">Research &amp; Eval Lab</button>
+
+  <div class="portal-switch" role="tablist" aria-label="Portal sections">
+    <button id="sw-ws" role="tab" onclick="switchPortal('workspace')">Legal Workspace</button>
+    <button id="sw-demo" role="tab" class="active" onclick="switchPortal('demo')">Assignment Demo</button>
+    <button id="sw-lab" role="tab" onclick="switchPortal('lab')">Research &amp; Eval Lab</button>
   </div>
-  <div class="hdr-controls">
-    <label id="actorWrap">Actor <select id="actorSel"></select></label>
-    <label id="runWrap">Session <select id="runSel"></select></label>
-    <button id="newBtn" class="primary" onclick="onHeaderNew()">+ New Demo Session</button>
-    <span id="devBadge" class="pill blocked">Dev Trace: OFF</span>
+
+  <div class="hdr-right">
+    <div id="actorWrap" class="actor-chip" title="Trusted local role-switching simulation (not production auth)">
+      <span id="actorRoleDot">●</span>
+      <select id="actorSel" aria-label="Active actor"></select>
+    </div>
+    <span class="sim-badge hide-sm" title="Local role-switching simulation for demo purposes, not production OAuth/JWT">Local Sim Auth</span>
+    <span id="devBadge" class="sim-badge hide-sm">Lab: OFF</span>
+    <button id="hdrNewBtn" class="hdr-btn" onclick="onHeaderNew()">+ New Demo</button>
   </div>
 </header>
 
-<nav id="subNav"></nav>
+<!-- ============== INTERACTIVE PORTAL (Legal Workspace & Assignment Demo) ============== -->
+<section id="sec-interactive" class="section active">
+  <div class="app-shell">
 
-<main>
-  <!-- ========= SECTION A & B SHARED INTERACTIVE WORKBENCH (Strictly isolated ws_* vs ui_session_*!) ========= -->
-  <section id="sec-interactive" class="section active">
-    <div id="demoScenarioBar" class="scenario-bar">
-      <span class="muted"><b>Assignment Demo Scenarios:</b></span>
-      <button onclick="runDemoScenario('brief')">1. Legal Brief</button>
-      <button onclick="runDemoScenario('nodues')">2. No-Dues Investigation</button>
-      <button onclick="runDemoScenario('conflict')">3. Conflicting Update</button>
-      <button onclick="runDemoScenario('restricted')">4. Restricted Request (Meera)</button>
-      <button onclick="runDemoScenario('approval_recovery')">5. Approval Invalidation &amp; Recovery</button>
-    </div>
+    <!-- LEFT SIDEBAR -->
+    <aside class="left-rail">
+      <div class="rail-group">
+        <div class="rail-label">
+          <span id="railListTitle">Demo Sessions</span>
+          <button class="rail-action" id="railNewAction" onclick="onHeaderNew()">+ New</button>
+        </div>
+        <div id="railSessionList" style="display:flex; flex-direction:column; gap:3px; max-height:175px; overflow-y:auto;"></div>
+      </div>
 
-    <div class="banner">
-      <div id="sessionBannerLeft">Loading…</div>
-      <div id="sessionBannerRight"></div>
-    </div>
+      <div class="rail-group">
+        <div class="rail-label"><span>Views</span></div>
+        <div class="nav-pills">
+          <button class="nav-pill active" id="nav-chat" onclick="showView('chat')">Conversation</button>
+          <button class="nav-pill" id="nav-docs" onclick="showView('docs')">Documents &amp; ACL <span class="cnt" id="cntDocs">0</span></button>
+          <button class="nav-pill" id="nav-graph" onclick="showView('graph')">Evidence Graph <span class="cnt" id="cntNodes">0</span></button>
+          <button class="nav-pill" id="nav-memory" onclick="showView('memory')">Memory &amp; Lessons <span class="cnt" id="cntMem">0</span></button>
+        </div>
+      </div>
 
-    <!-- Custom Matter / Participant Setup Panel (visible ONLY in Legal Workspace mode!) -->
-    <div id="sub-matters" class="subtab">
-      <div class="grid-2" style="margin-bottom:14px;">
-        <div class="card">
-          <h3>Create New Legal Matter (Empty Isolated Workspace)</h3>
-          <div class="stack" style="gap:7px;">
-            <input id="nmName" type="text" placeholder="Matter name (e.g., Acme Software IP Indemnity)" />
-            <input id="nmClient" type="text" placeholder="Client name" />
-            <input id="nmOpp" type="text" placeholder="Opposing party" />
-            <input id="nmLead" type="text" placeholder="Lead counsel name (approver + write access)" value="Lead Counsel" />
-            <textarea id="nmDesc" rows="2" placeholder="Short matter summary / dispute description"></textarea>
-            <button class="btn primary" onclick="createCustomMatter()">Create Isolated Matter Workspace</button>
+      <div class="rail-group">
+        <div class="rail-label">
+          <span>Active Documents</span>
+          <button class="rail-action" onclick="openUploadModal()">+ Add / Update</button>
+        </div>
+        <div id="railDocsList" style="display:flex; flex-direction:column; gap:2px; max-height:165px; overflow-y:auto;"></div>
+      </div>
+
+      <div class="rail-group" id="railPartGroup" style="display:none;">
+        <div class="rail-label">
+          <span>Participants</span>
+          <button class="rail-action" onclick="openModal('modalParticipant')">+ Add</button>
+        </div>
+        <div id="railPartList" style="display:flex; flex-direction:column; gap:3px;"></div>
+      </div>
+
+      <div class="rail-group">
+        <div class="rail-label"><span>Active Actor Scope</span></div>
+        <div class="perm-card" id="railActorPerm">Loading…</div>
+      </div>
+    </aside>
+
+    <!-- CENTER MAIN AREA -->
+    <div class="center-pane">
+      <div class="context-bar">
+        <div>
+          <div class="ctx-title" id="ctxTitle">Loading session…</div>
+          <div class="ctx-meta" id="ctxMeta"></div>
+        </div>
+        <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+          <button class="btn sm" onclick="openUploadModal()">Upload Document</button>
+          <button class="btn sm" onclick="openModal('modalProposal')">+ Draft Action</button>
+          <button class="btn sm" id="ctxResetBtn" onclick="refreshAll()">Refresh</button>
+        </div>
+      </div>
+
+      <div class="center-scroll">
+        <!-- View 1: Conversation -->
+        <div id="view-chat" class="subview active">
+          <div id="demoStrip" class="demo-strip">
+            <div class="demo-strip-head">
+              <b>Guided Assignment Demo Scenarios (Matter A &amp; B — live engine, zero hardcoded answers)</b>
+              <button class="rail-action" onclick="toggleDemoGuide()">Toggle step guide</button>
+            </div>
+            <div class="demo-cards">
+              <button class="demo-card" onclick="runDemoScenario('brief')">
+                <span class="num-tag">Scenario 1</span>
+                <span class="dc-title">Legal Brief</span>
+                <span class="dc-desc">Adaptive DAG brief over both parties' accounts</span>
+              </button>
+              <button class="demo-card" onclick="runDemoScenario('nodues')">
+                <span class="num-tag">Scenario 2</span>
+                <span class="dc-title">No-Dues Research</span>
+                <span class="dc-desc">Adversarial BGE-M3 RRF over 230 judgments</span>
+              </button>
+              <button class="demo-card" onclick="runDemoScenario('conflict')">
+                <span class="num-tag">Scenario 3</span>
+                <span class="dc-title">Conflicting Update</span>
+                <span class="dc-desc">Introduces response v2, invalidates stale facts</span>
+              </button>
+              <button class="demo-card" onclick="runDemoScenario('restricted')">
+                <span class="num-tag">Scenario 4</span>
+                <span class="dc-title">ACL Boundary</span>
+                <span class="dc-desc">Meera requests internal &amp; Matter B records</span>
+              </button>
+              <button class="demo-card" onclick="runDemoScenario('approval_recovery')">
+                <span class="num-tag">Scenario 5</span>
+                <span class="dc-title">Stale Approval</span>
+                <span class="dc-desc">v1 approved → v2 invalidates → fresh draft</span>
+              </button>
+            </div>
+            <div id="demoGuideBox" class="demo-guide">
+              <b>3–5 min Demo Walkthrough (observable behavior only):</b>
+              1) Run <i>Legal Brief</i> as Nisha — observe execution timeline &amp; clickable citations.
+              2) Run <i>No-Dues Research</i> as Kavya — inspect counter-evidence &amp; open qualifications in the Evidence tab.
+              3) Run <i>Conflicting Update</i> as Arjun — watch stale warning appear on prior brief &amp; check Memory tab.
+              4) Run <i>ACL Boundary</i> as Meera — verify internal/private/Matter B records stay hidden.
+              5) Run <i>Stale Approval</i> — verify old approval is invalidated and v2 requires fresh approval + idempotent execution.
+            </div>
+          </div>
+
+          <div id="chatFeed" class="chat-feed"></div>
+        </div>
+
+        <!-- View 2: Documents & ACL -->
+        <div id="view-docs" class="subview">
+          <div class="card" style="margin-bottom:14px;">
+            <h3><span>Permitted Active Documents</span><button class="btn sm primary" onclick="openUploadModal()">+ Upload / Add Version</button></h3>
+            <table id="docTable">
+              <thead><tr><th>Document ID</th><th>Ver</th><th>Visibility</th><th>Kind</th><th>Authority</th><th>SHA-256</th><th></th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <div class="grid-2">
+            <div class="card">
+              <h3>Capability Registry Health</h3>
+              <table id="capTable">
+                <thead><tr><th>Capability</th><th>Kind</th><th>Scope</th><th>Est. Tok</th><th>Health</th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+            <div class="card">
+              <h3>Effective Actor Permissions (Server-Enforced)</h3>
+              <pre id="actorInfo"></pre>
+            </div>
           </div>
         </div>
-        <div class="card">
-          <h3>Add Participant &amp; Permissions (Active Custom Matter)</h3>
-          <div class="stack" style="gap:7px;">
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
-              <input id="npId" type="text" placeholder="actor_id (e.g., client_rep)" />
-              <input id="npName" type="text" placeholder="Display name" />
+
+        <!-- View 3: Evidence & Provenance Dependency Graph -->
+        <div id="view-graph" class="subview">
+          <div class="card" style="margin-bottom:14px;">
+            <h3><span>Evidence &amp; Provenance Dependency Graph</span><span class="muted">ACL-filtered SVG</span></h3>
+            <svg id="graphSvg" class="graph-svg" height="400"></svg>
+            <div class="legend">
+              <span><i style="background:#e8f5ee; border:1px solid #0f6e43;"></i>Active</span>
+              <span><i style="background:#fef4e2; border:1px solid #b45309;"></i>Stale / Superseded</span>
+              <span><i style="background:#fceceb; border:1px solid #a61f1a;"></i>Deleted / Conflict edge</span>
             </div>
-            <input id="npRole" type="text" placeholder="Role (e.g., External Client Rep / Associate)" />
-            <div style="font-size:12px; display:flex; gap:10px; flex-wrap:wrap;">
-              <label><input type="checkbox" id="npVisShared" checked /> matter_shared</label>
-              <label><input type="checkbox" id="npVisInt" /> team_internal</label>
-              <label><input type="checkbox" id="npVisPriv" /> lawyer_private</label>
-              <label><input type="checkbox" id="npAppr" /> may_approve</label>
-              <label><input type="checkbox" id="npExec" /> may_execute</label>
-            </div>
-            <button class="btn" onclick="addParticipant()">Add Participant</button>
-            <div id="partOut" class="muted"></div>
+          </div>
+          <div class="card">
+            <h3>Visible Graph Nodes</h3>
+            <table id="nodeTable">
+              <thead><tr><th>Node ID</th><th>Type</th><th>Label</th><th>Visibility</th><th>Status</th></tr></thead>
+              <tbody></tbody>
+            </table>
           </div>
         </div>
+
+        <!-- View 4: Memory & Experiential Lessons -->
+        <div id="view-memory" class="subview">
+          <div class="grid-2">
+            <div class="card">
+              <h3>Active Memory Records</h3>
+              <table id="memTable">
+                <thead><tr><th>Key</th><th>Value</th><th>Source</th><th>Tags</th><th>Vis</th><th></th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+            <div class="card">
+              <h3>Experiential Lessons (Scrubbed + ACL)</h3>
+              <table id="lesTable">
+                <thead><tr><th>Trigger</th><th>Rule</th><th>Vis</th><th>Utility</th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sticky Composer -->
+      <div class="composer">
+        <div id="progressBox" class="progress-bar"></div>
+        <div class="composer-controls">
+          <label>Mode
+            <select id="taskKind" class="inline-sel" onchange="syncModeSelect()">
+              <option value="brief">Brief / Follow-up</option>
+              <option value="investigate">Legal Investigation (RRF)</option>
+            </select>
+          </label>
+          <label id="orchWrap">Strategy
+            <select id="orchMode" class="inline-sel">
+              <option value="adaptive_dag_parallel">adaptive_dag_parallel</option>
+              <option value="single_react">single_react</option>
+              <option value="fixed_sequential">fixed_sequential</option>
+              <option value="hierarchical_specialist">hierarchical_specialist</option>
+            </select>
+          </label>
+          <label id="invWrap" style="display:none;">Strategy
+            <select id="invMode" class="inline-sel">
+              <option value="adversarial_hypothesis_verify">adversarial_hypothesis_verify</option>
+              <option value="hybrid_unit_citation_hop">hybrid_unit_citation_hop</option>
+              <option value="plain_rag_check">plain_rag_check</option>
+              <option value="metadata_rag_check">metadata_rag_check</option>
+            </select>
+          </label>
+          <label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer;">
+            <input type="checkbox" id="pubResearch" checked /> 230 Court Judgments
+          </label>
+          <span style="margin-left:auto; font-size:11px;" id="llmMetaBadge"></span>
+        </div>
+        <div class="composer-box">
+          <textarea id="askInput" rows="2" placeholder="Ask a legal question, draft a brief, test counter-evidence, or follow up on earlier analysis… (Ctrl+Enter to send)"></textarea>
+          <button id="askBtn" class="btn primary" style="height:46px; padding:0 18px;" onclick="submitAsk()">Send</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT CONTEXTUAL PANEL -->
+    <aside class="right-rail">
+      <div class="rtabs" role="tablist">
+        <button id="rt-actions" class="active" onclick="showRightTab('actions')">Actions <span id="badgePending" class="rtab-badge" style="display:none;">0</span></button>
+        <button id="rt-evidence" onclick="showRightTab('evidence')">Evidence</button>
+        <button id="rt-memory" onclick="showRightTab('memory')">Memory</button>
+        <button id="rt-activity" onclick="showRightTab('activity')">Activity</button>
+      </div>
+      <div class="rbody">
+        <div id="rp-actions" class="rpane active">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+            <b style="font-size:12px; color:var(--navy);">Proactive &amp; Approval Center</b>
+            <button class="btn sm" onclick="openModal('modalProposal')">+ Draft</button>
+          </div>
+          <div class="filter-pills">
+            <button class="fpill active" data-pf="all" onclick="setPropFilter('all')">All</button>
+            <button class="fpill" data-pf="pending" onclick="setPropFilter('pending')">Pending</button>
+            <button class="fpill" data-pf="approved" onclick="setPropFilter('approved')">Approved</button>
+            <button class="fpill" data-pf="executed" onclick="setPropFilter('executed')">Executed</button>
+            <button class="fpill" data-pf="other" onclick="setPropFilter('other')">Stale/Cancel</button>
+          </div>
+          <div id="proposalsList"></div>
+        </div>
+
+        <div id="rp-evidence" class="rpane">
+          <b style="font-size:12px; color:var(--navy);">Latest Turn Citations &amp; Hypotheses</b>
+          <div id="rightEvidenceList" class="muted">Send a request to inspect grounded citations and verification verdicts.</div>
+        </div>
+
+        <div id="rp-memory" class="rpane">
+          <b style="font-size:12px; color:var(--navy);">Active Structured Memory</b>
+          <div id="wsMemList"></div>
+          <details id="wsHistMemWrap" style="display:none; margin-top:6px;">
+            <summary style="cursor:pointer; font-size:11.8px; color:var(--warn); font-weight:600;">Historical / Stale / Superseded</summary>
+            <div id="wsHistMemList" style="display:flex; flex-direction:column; gap:6px; margin-top:6px;"></div>
+          </details>
+        </div>
+
+        <div id="rp-activity" class="rpane">
+          <b style="font-size:12px; color:var(--navy);">Recorded Runtime Activity</b>
+          <div class="muted" style="font-size:11.3px;">Actual actor-scoped trace events (no fabricated reasoning or hidden chain-of-thought).</div>
+          <div id="rightActivityList"></div>
+        </div>
+      </div>
+    </aside>
+
+  </div>
+</section>
+
+<!-- ============== RESEARCH & EVALUATION LAB (STRICTLY READ-ONLY) ============== -->
+<section id="sec-lab" class="section">
+  <div class="lab-wrap">
+    <div class="lab-head">
+      <div>
+        <h2>Research &amp; Evaluation Lab</h2>
+        <div class="muted">Read-only view over experimental cohorts, comparisons, DAGs, and audit logs. Mutation APIs return HTTP 403.</div>
+      </div>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <span class="pill official_frozen">v1.0-final-freeze (b9940a6) untouched</span>
+        <span class="pill post_fix_rerun">Post-audit: de1c63e / 18210e0</span>
+      </div>
+    </div>
+
+    <div class="kpi-row">
+      <div class="kpi"><div class="k-lbl">Post-Audit Sections Done</div><div class="k-val">8 / 9</div><div class="k-sub">t5_opt pending 28 Dec reset</div></div>
+      <div class="kpi"><div class="k-lbl">Offline Regression Suite</div><div class="k-val">148 / 148</div><div class="k-sub">Reviews 1–8 · mock rehearsal 7/7</div></div>
+      <div class="kpi"><div class="k-lbl">Workflow Triage Savings</div><div class="k-val">−50%</div><div class="k-sub">3 vs 6 ops · 5 proposals · 0 dupes</div></div>
+      <div class="kpi"><div class="k-lbl">Qual Compression Retention</div><div class="k-val">2 / 2 vs 0 / 2</div><div class="k-sub">Single-component ablation (R02, R03)</div></div>
+      <div class="kpi"><div class="k-lbl">Read-Only Lab Runs</div><div class="k-val" id="kpiLabRuns">—</div><div class="k-sub">Excludes user custom ws_*</div></div>
+    </div>
+
+    <div class="alert-note">
+      <b>Data provenance disclosure:</b> The top-level <i>Live Dataset Explorer</i> and <i>Run Browser</i> below query the live FastAPI endpoints (<code>/api/lab/datasets</code>, <code>/api/lab/runs</code>, <code>/api/dev/trace</code>). Because <code>/api/lab/datasets</code> currently lists top-level <code>results/*</code> only, the post-audit charts below reflect verified read-only snapshots of <code>results/postfix_phase4/*.json</code> (exact SHAs, pinned models &amp; sample sizes shown per card; zero fabricated data). See <code>docs/UI_BACKEND_REQUIREMENTS.md</code>.
+    </div>
+
+    <!-- Measured Comparison Charts Grid -->
+    <div class="grid-2">
+      <div class="card">
+        <h3><span>Task 1 — Orchestration Model Calls &amp; Total Tokens</span><span class="pill info">de1c63e · gpt-oss-120b · n=2</span></h3>
+        <div id="chartT1"></div>
+        <div class="muted" style="margin-top:6px;">All 8/8 runs succeeded with 0 policy violations. Honest caveat: <code>fixed_sequential</code> used fewest tokens on simple cases (2,200 / 1,127).</div>
+      </div>
+
+      <div class="card">
+        <h3><span>Task 2 — Memory Compression &amp; Single-Component Ablation</span><span class="pill info">de1c63e · gpt-oss-120b · n=2</span></h3>
+        <div id="chartT2"></div>
+        <div class="muted" style="margin-top:6px;">Toggling <b>only</b> <code>use_qual_compression</code> (True → False) kept input tokens virtually identical while retention dropped True → False on both R02 &amp; R03.</div>
+      </div>
+
+      <div class="card">
+        <h3><span>Task 3 — Investigation &amp; Dual-Profile RRF</span><span class="pill info">18210e0 · qwen3.8-27b · n=2</span></h3>
+        <div id="chartT3"></div>
+        <div class="muted" style="margin-top:6px;">On R02, <code>metadata_rag_check</code> alone found <b>0/3</b> counter-evidence passages. Adversarial used 45–56% fewer input tokens than <code>plain_rag_check</code>.</div>
+      </div>
+
+      <div class="card">
+        <h3><span>Reduced-Budget Trade-Off (cap=6 vs cap=3)</span><span class="pill info">18210e0 · gpt-oss-120b · n=2</span></h3>
+        <div id="chartBudget"></div>
+        <div class="muted" style="margin-top:6px;">On R02, cutting budget 6 → 3 saved 42% input tokens but missed <b>both</b> counter-evidence leads (2 → 0), stopping at budget floor.</div>
+      </div>
+
+      <div class="card">
+        <h3><span>Task 4 — Proactive Workflows &amp; Recovery</span><span class="pill ok">de1c63e · 0 LLM · E01–E16</span></h3>
+        <div id="chartT4"></div>
+        <div class="muted" style="margin-top:6px;">All 3 strategies: 0 duplicates, 6 distinct worker PIDs, 0 policy violations, AP-A-01 invalidated, unrelated tasks preserved.</div>
+      </div>
+
+      <div class="card">
+        <h3><span>Task 2 — Cross-Model &amp; Lesson Transfer</span><span class="pill info">de1c63e / 18210e0</span></h3>
+        <div id="tableModelsLessons"></div>
+      </div>
+    </div>
+
+    <!-- Pending Experiments (Honest Status!) -->
+    <div class="card">
+      <h3><span>Pending Experiments &amp; External Human Dependencies</span><span class="pill pending">Not Fabricated</span></h3>
+      <div class="pending-grid">
+        <div class="pending-card">
+          <div style="display:flex; justify-content:space-between; margin-bottom:5px;"><b>t5_opt — Prompt Optimization</b><span class="pill pending">PENDING</span></div>
+          Queued for <code>qwen/qwen3.8-27b</code> reset (<code>28 Dec ~11:20 IST</code>). Two real mutations already preserved in <code>prompt_lineage_39815c51.json</code>; <code>budget_cap=4</code> fix applied for C01's 2-pass synth.
+        </div>
+        <div class="pending-card">
+          <div style="display:flex; justify-content:space-between; margin-bottom:5px;"><b>t5_eval — 4-Evaluator Benchmark</b><span class="pill pending">AWAITING LABELS</span></div>
+          Implementation ready. Waiting on user-filled <code>labels/templates/task5_trace_labels.csv</code> matching the 20 frozen bundles in <code>results/dev_traces/MANIFEST.json</code>.
+        </div>
+        <div class="pending-card">
+          <div style="display:flex; justify-content:space-between; margin-bottom:5px;"><b>COMMON_36 Post-Audit Rerun</b><span class="pill pending">PENDING</span></div>
+          Planned for <code>28 Dec</code> fresh resets (separate <code>results/postfix_common36_outputs/</code>). Original <code>v1.0</code> <code>results.csv</code> (t1=3/12 both) remains untouched below.
+        </div>
+        <div class="pending-card">
+          <div style="display:flex; justify-content:space-between; margin-bottom:5px;"><b>Final Held-Out Stress Cases</b><span class="pill pending">AWAITING AUTHOR</span></div>
+          <code>final_heldout_01/02.json</code> &amp; rubrics must be authored in a fresh isolated session outside this dev context, then frozen via <code>scripts/freeze_and_hash.py</code>.
+        </div>
+      </div>
+    </div>
+
+    <!-- Live Top-Level Dataset Explorer -->
+    <div class="card">
+      <h3><span>Live Dataset Explorer (<code>/api/lab/datasets</code> — Top-Level <code>results/*</code>)</span><span id="labDatasetMeta" class="muted"></span></h3>
+      <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:10px;">
+        <select id="labDatasetSel" class="inline-sel" onchange="loadLabDataset()"></select>
+        <button class="btn sm" onclick="loadLabDataset()">Reload</button>
+      </div>
+      <div id="labDatasetView" style="overflow:auto; max-height:330px;"></div>
+    </div>
+
+    <!-- Read-Only Run Browser -->
+    <div class="card">
+      <h3><span>Read-Only Run Browser (<code>/api/lab/runs</code> — Excludes <code>ws_*</code>)</span><span id="labStatsBadge" class="muted"></span></h3>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+        <select id="fTask" class="inline-sel" onchange="loadLabRuns()">
+          <option value="">All Tasks</option>
+          <option>Task 1</option><option>Task 2</option><option>Task 3</option><option>Task 4</option><option>Task 5</option>
+        </select>
+        <select id="fStage" class="inline-sel" onchange="loadLabRuns()">
+          <option value="">All Stages</option>
+          <option value="dev_run">dev_run</option><option value="post_fix_rerun">post_fix_rerun</option>
+          <option value="official_frozen">official_frozen</option><option value="held_out">held_out</option>
+          <option value="preserved_bug">preserved_bug</option>
+        </select>
+        <input id="fCase" type="text" style="width:160px;" placeholder="Filter case (R02/C01…)" oninput="loadLabRuns()" />
+      </div>
+      <div style="overflow:auto; max-height:290px;">
+        <table id="labRunsTable">
+          <thead><tr><th>Run ID</th><th>Task</th><th>Strategy</th><th>Case</th><th>Stage</th><th>Traces</th><th>Status</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Gated Dev Trace & ACL Audit -->
+    <div class="grid-2">
+      <div class="card">
+        <h3><span>Execution DAG &amp; Worker PIDs</span><span class="muted">Server-gated</span></h3>
+        <svg id="dagSvg" class="graph-svg" height="220"></svg>
+        <p id="dagNote" class="muted" style="margin:8px 0 0;"></p>
       </div>
       <div class="card">
-        <h3>User-Created Legal Workspaces (ws_* ONLY — zero demo/lab clutter)</h3>
-        <table id="wsListTable"><thead><tr><th>Matter</th><th>Client vs Opposing</th><th>Participants</th><th>Docs</th><th>Open</th></tr></thead><tbody></tbody></table>
-      </div>
-    </div>
-
-    <!-- Main Interactive Conversation & Side Cards -->
-    <div id="sub-chat" class="subtab active">
-      <div class="ws-grid">
-        <div class="card">
-          <h3><span>Conversation &amp; Grounded Analysis</span><span id="llmMetaBadge" class="pill info"></span></h3>
-          <div id="progressBox" class="progress-box"></div>
-          <div id="chatFeed" class="chat-feed"><div class="muted">No messages visible to this actor yet.</div></div>
-          <div style="border-top:1px solid var(--border); padding-top:10px; display:flex; flex-direction:column; gap:8px;">
-            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; font-size:12px;">
-              <label>Task <select id="taskKind" onchange="syncModeSelect()"><option value="brief">Brief / Follow-up</option><option value="investigate">Legal Investigation (BGE-M3 RRF)</option></select></label>
-              <label id="orchWrap">Orchestration <select id="orchMode"><option value="adaptive_dag_parallel">adaptive_dag_parallel</option><option value="single_react">single_react</option><option value="fixed_sequential">fixed_sequential</option><option value="hierarchical_specialist">hierarchical_specialist</option></select></label>
-              <label id="invWrap" style="display:none;">Strategy <select id="invMode"><option value="adversarial_hypothesis_verify">adversarial_hypothesis_verify</option><option value="hybrid_unit_citation_hop">hybrid_unit_citation_hop</option><option value="plain_rag_check">plain_rag_check</option><option value="metadata_rag_check">metadata_rag_check</option></select></label>
-              <label><input type="checkbox" id="pubResearch" checked /> 230 Court Judgments</label>
-            </div>
-            <textarea id="askInput" rows="3" placeholder="Ask a legal question, generate a brief, challenge a citation, or ask a follow-up…"></textarea>
-            <div style="display:flex; justify-content:space-between; align-items:center;">
-              <span class="muted">Fresh metered calls (cache OFF) · Unified CLI/UI engine</span>
-              <button id="askBtn" class="btn primary" onclick="submitAsk()">Send Request</button>
-            </div>
-          </div>
-        </div>
-
-        <div class="stack">
-          <div class="card">
-            <h3><span>Proposals, Approvals &amp; Execution</span><button class="btn" onclick="createSampleProposal()">+ Draft Reminder</button></h3>
-            <div id="proposalsList" class="muted">No proposals yet.</div>
-          </div>
-          <div class="card">
-            <h3>Add Document / Update (PDF, TXT, MD or Text)</h3>
-            <div class="stack" style="gap:7px; font-size:12px;">
-              <div style="display:grid; grid-template-columns:1.2fr 0.6fr 0.8fr; gap:6px;">
-                <input id="docIdIn" type="text" placeholder="doc_id" value="matter-a-response" />
-                <input id="docVerIn" type="text" placeholder="ver" value="v2" />
-                <input id="docSupIn" type="text" placeholder="supersedes" value="" />
-              </div>
-              <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px;">
-                <select id="docKindIn"><option value="document">document</option><option value="court_notice">court_notice</option><option value="court_order">court_order</option><option value="legal_source">legal_source</option><option value="client_message">client_message</option><option value="client_email">client_email</option><option value="transcript">transcript</option></select>
-                <select id="docVisIn"><option value="matter_shared">matter_shared</option><option value="team_internal">team_internal</option><option value="lawyer_private">lawyer_private</option></select>
-                <select id="wfStratIn"><option value="adaptive_materiality">adaptive</option><option value="proactive">proactive</option><option value="reactive">reactive</option></select>
-              </div>
-              <input id="docFileIn" type="file" accept=".pdf,.txt,.md" />
-              <textarea id="docTextIn" rows="2" placeholder="Or paste document text directly…"></textarea>
-              <button class="btn primary" onclick="submitDocOrUpload()">Ingest Version (Auto Fact Extract + Contradiction Check)</button>
-              <div id="docUpdateOut" class="muted"></div>
-            </div>
-          </div>
-          <div class="card">
-            <h3>Active Session Memory</h3>
-            <div id="wsMemList" class="muted">No active memories.</div>
-            <details id="wsHistMemWrap" style="margin-top:9px; display:none;">
-              <summary>Historical / Stale / Superseded / Deleted</summary>
-              <div id="wsHistMemList" class="muted" style="margin-top:6px;"></div>
-            </details>
-          </div>
+        <h3><span>Approvals, Receipts &amp; ACL Audit</span><span class="muted">Server-gated</span></h3>
+        <div style="overflow:auto; max-height:230px;">
+          <table id="aclTable">
+            <thead><tr><th>Actor</th><th>Operation</th><th>Resource</th><th>Decision</th><th>Reason</th></tr></thead>
+            <tbody></tbody>
+          </table>
         </div>
       </div>
     </div>
+  </div>
+</section>
 
-    <!-- Actor-scoped Docs / Version History / ACL -->
-    <div id="sub-docs" class="subtab">
-      <div class="grid-2">
-        <div class="card"><h3>Trusted Actor Scope</h3><pre id="actorInfo"></pre></div>
-        <div class="card"><h3>Permitted Active Documents (Click Version History)</h3><table id="docTable"><thead><tr><th>ID</th><th>Ver</th><th>Visibility</th><th>Kind</th><th>Auth</th><th></th></tr></thead><tbody></tbody></table></div>
-      </div>
-      <div class="card" style="margin-top:14px;"><h3>Capability Registry Health (8 NLP Units + 2 RAG + BM25 + Sandbox)</h3><table id="capTable"><thead><tr><th>Capability</th><th>Kind</th><th>Scope</th><th>Est. Tokens</th><th>Health</th></tr></thead><tbody></tbody></table></div>
-    </div>
-
-    <!-- Evidence Dep Graph -->
-    <div id="sub-graph" class="subtab">
-      <div class="card"><h3>Evidence &amp; Provenance Dependency Graph (ACL-Filtered SVG)</h3><svg id="graphSvg" height="390"></svg></div>
-      <div class="card" style="margin-top:14px;"><h3>Visible Graph Nodes</h3><table id="nodeTable"><thead><tr><th>Node ID</th><th>Type</th><th>Label</th><th>Visibility</th><th>Status</th></tr></thead><tbody></tbody></table></div>
-    </div>
-
-    <!-- Memory & Experiential Lessons -->
-    <div id="sub-memory" class="subtab">
-      <div class="grid-2">
-        <div class="card"><h3>Active Memory Records (Epistemic Tags)</h3><table id="memTable"><thead><tr><th>Key</th><th>Value</th><th>Source</th><th>Tags</th><th>Vis</th></tr></thead><tbody></tbody></table></div>
-        <div class="card"><h3>Experiential Lessons (Scrubbed + ACL)</h3><table id="lesTable"><thead><tr><th>Trigger</th><th>Rule</th><th>Vis</th><th>Utility</th></tr></thead><tbody></tbody></table></div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ========= SECTION C: RESEARCH & EVALUATION LAB (Strictly Read-Only!) ========= -->
-  <section id="sec-lab" class="section">
-    <div class="banner">
-      <div><b>Research &amp; Evaluation Lab</b> · Read-only over historical &amp; official benchmark runs (HTTP 403 on all mutation endpoints)</div>
-      <div id="labStatsBadge" class="muted"></div>
-    </div>
-    <div class="card" style="margin-bottom:14px;">
-      <h3>Experiment Results &amp; Negative Findings (CSV / JSON)</h3>
-      <div class="filter-bar">
-        <label>Dataset <select id="labDatasetSel" onchange="loadLabDataset()"></select></label>
-        <span id="labDatasetMeta" class="muted"></span>
-      </div>
-      <div id="labDatasetView" style="overflow:auto; max-height:360px;"></div>
-    </div>
-    <div class="card" style="margin-bottom:14px;">
-      <h3>Filterable Read-Only Run Browser (Excludes User Custom ws_*)</h3>
-      <div class="filter-bar">
-        <select id="fTask" onchange="loadLabRuns()"><option value="">All Tasks</option><option>Task 1</option><option>Task 2</option><option>Task 3</option><option>Task 4</option><option>Task 5</option></select>
-        <select id="fStage" onchange="loadLabRuns()"><option value="">All Stages</option><option value="dev_run">dev_run</option><option value="post_fix_rerun">post_fix_rerun</option><option value="official_frozen">official_frozen</option><option value="held_out">held_out</option><option value="preserved_bug">preserved_bug</option></select>
-        <input id="fCase" type="text" style="width:140px;" placeholder="Case (R02/C01…)" oninput="loadLabRuns()" />
-      </div>
-      <div style="overflow:auto; max-height:300px;">
-        <table id="labRunsTable"><thead><tr><th>Run ID</th><th>Task</th><th>Strategy</th><th>Case</th><th>Stage</th><th>Traces</th><th>Status</th></tr></thead><tbody></tbody></table>
-      </div>
-    </div>
-    <div class="grid-2">
-      <div class="card"><h3>Execution DAG &amp; PIDs (Server-Gated Dev Trace)</h3><svg id="dagSvg" height="210"></svg><p id="dagNote" class="muted"></p></div>
-      <div class="card"><h3>Approvals, Receipts &amp; ACL Audit (Server-Gated)</h3><table id="aclTable"><thead><tr><th>Actor</th><th>Op</th><th>Resource</th><th>Decision</th><th>Reason</th></tr></thead><tbody></tbody></table></div>
-    </div>
-  </section>
-</main>
-
-<!-- Citation / Version Diff Drawer -->
-<div id="drawerBackdrop" class="drawer-backdrop" onclick="if(event.target===this) closeDrawer()">
-  <div class="drawer">
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-      <h3 id="drawerTitle" style="margin:0; color:var(--navy);">Inspector</h3>
-      <button class="btn" onclick="closeDrawer()">Close</button>
+<!-- ============== DRAWER: CITATION & VERSION DIFF INSPECTOR ============== -->
+<div id="drawerBackdrop" class="backdrop drawer-mode" onclick="if(event.target===this) closeDrawer()">
+  <div class="drawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle">
+    <div class="modal-hdr">
+      <h3 id="drawerTitle">Inspector</h3>
+      <button class="btn sm" onclick="closeDrawer()">Close</button>
     </div>
     <div id="drawerBody" class="muted">Loading…</div>
   </div>
 </div>
-<div id="toast" class="toast"></div>
+
+<!-- ============== MODAL: CREATE MATTER ============== -->
+<div id="modalMatter" class="backdrop modal-mode" onclick="if(event.target===this) closeModal('modalMatter')">
+  <div class="modal" role="dialog" aria-modal="true">
+    <div class="modal-hdr"><h3>Create Legal Matter Workspace</h3><button class="btn sm" onclick="closeModal('modalMatter')">Close</button></div>
+    <div class="form-grid">
+      <div><label class="form-lbl">Matter Name *</label><input id="nmName" type="text" placeholder="e.g., Acme Software IP Indemnity" /></div>
+      <div class="form-row-2">
+        <div><label class="form-lbl">Client Name *</label><input id="nmClient" type="text" placeholder="Client organization" /></div>
+        <div><label class="form-lbl">Opposing Party</label><input id="nmOpp" type="text" placeholder="Opposing party" /></div>
+      </div>
+      <div><label class="form-lbl">Lead Counsel Name (approver + write)</label><input id="nmLead" type="text" value="Lead Counsel" /></div>
+      <div><label class="form-lbl">Summary / Dispute Description</label><textarea id="nmDesc" rows="3" placeholder="Brief summary of the legal matter"></textarea></div>
+      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:4px;">
+        <button class="btn" onclick="closeModal('modalMatter')">Cancel</button>
+        <button class="btn primary" onclick="createCustomMatter()">Create Isolated Workspace</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============== MODAL: ADD PARTICIPANT ============== -->
+<div id="modalParticipant" class="backdrop modal-mode" onclick="if(event.target===this) closeModal('modalParticipant')">
+  <div class="modal" role="dialog" aria-modal="true">
+    <div class="modal-hdr"><h3>Add Participant &amp; Permissions</h3><button class="btn sm" onclick="closeModal('modalParticipant')">Close</button></div>
+    <div class="form-grid">
+      <div class="form-row-2">
+        <div><label class="form-lbl">Actor ID *</label><input id="npId" type="text" placeholder="e.g., client_rep" /></div>
+        <div><label class="form-lbl">Display Name *</label><input id="npName" type="text" placeholder="Full name" /></div>
+      </div>
+      <div><label class="form-lbl">Role *</label><input id="npRole" type="text" placeholder="e.g., External Client Rep / Associate" /></div>
+      <div>
+        <label class="form-lbl">Permitted Visibility Tiers</label>
+        <div style="display:flex; gap:14px; flex-wrap:wrap; font-size:12.5px;">
+          <label><input type="checkbox" id="npVisShared" checked /> matter_shared</label>
+          <label><input type="checkbox" id="npVisInt" /> team_internal</label>
+          <label><input type="checkbox" id="npVisPriv" /> lawyer_private</label>
+        </div>
+      </div>
+      <div style="display:flex; gap:14px; font-size:12.5px;">
+        <label><input type="checkbox" id="npAppr" /> may_approve</label>
+        <label><input type="checkbox" id="npExec" /> may_execute</label>
+      </div>
+      <div id="partOut" class="muted"></div>
+      <div style="display:flex; justify-content:flex-end; gap:8px;">
+        <button class="btn" onclick="closeModal('modalParticipant')">Close</button>
+        <button class="btn primary" onclick="addParticipant()">Add Participant</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============== MODAL: UPLOAD / UPDATE DOCUMENT ============== -->
+<div id="modalUpload" class="backdrop modal-mode" onclick="if(event.target===this) closeModal('modalUpload')">
+  <div class="modal" role="dialog" aria-modal="true">
+    <div class="modal-hdr"><h3>Upload or Update Document Version</h3><button class="btn sm" onclick="closeModal('modalUpload')">Close</button></div>
+    <div class="form-grid">
+      <div class="form-row-2">
+        <div><label class="form-lbl">Document ID *</label><input id="docIdIn" type="text" placeholder="e.g., lease-agreement" /></div>
+        <div><label class="form-lbl">Version *</label><input id="docVerIn" type="text" value="v1" placeholder="v1, v2…" /></div>
+      </div>
+      <div class="form-row-2">
+        <div><label class="form-lbl">Supersedes Version (optional)</label><input id="docSupIn" type="text" placeholder="e.g., v1" /></div>
+        <div><label class="form-lbl">Workflow Strategy</label>
+          <select id="wfStratIn" class="field">
+            <option value="adaptive_materiality">adaptive_materiality</option>
+            <option value="proactive">proactive</option>
+            <option value="reactive">reactive</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-row-2">
+        <div><label class="form-lbl">Document Kind</label>
+          <select id="docKindIn" class="field">
+            <option value="document">document</option>
+            <option value="court_notice">court_notice</option>
+            <option value="court_order">court_order</option>
+            <option value="legal_source">legal_source</option>
+            <option value="client_message">client_message</option>
+            <option value="client_email">client_email</option>
+            <option value="transcript">transcript</option>
+          </select>
+        </div>
+        <div><label class="form-lbl">Visibility Scope</label>
+          <select id="docVisIn" class="field">
+            <option value="matter_shared">matter_shared</option>
+            <option value="team_internal">team_internal</option>
+            <option value="lawyer_private">lawyer_private</option>
+          </select>
+        </div>
+      </div>
+      <div><label class="form-lbl">Upload PDF / TXT / MD (max 5 MB)</label><input id="docFileIn" type="file" accept=".pdf,.txt,.md" /></div>
+      <div><label class="form-lbl">Or Paste Text Directly</label><textarea id="docTextIn" rows="4" placeholder="Paste full clause or notice text…"></textarea></div>
+      <div id="docUpdateOut" class="muted"></div>
+      <div style="display:flex; justify-content:flex-end; gap:8px;">
+        <button class="btn" onclick="closeModal('modalUpload')">Close</button>
+        <button class="btn primary" onclick="submitDocOrUpload()">Ingest Version</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============== MODAL: DRAFT PROPOSAL ============== -->
+<div id="modalProposal" class="backdrop modal-mode" onclick="if(event.target===this) closeModal('modalProposal')">
+  <div class="modal" role="dialog" aria-modal="true">
+    <div class="modal-hdr"><h3>Draft Proposed Action (Requires Approval)</h3><button class="btn sm" onclick="closeModal('modalProposal')">Close</button></div>
+    <div class="form-grid">
+      <div class="form-row-2">
+        <div><label class="form-lbl">Action ID *</label><input id="prActionId" type="text" placeholder="e.g., review-deadline-01" /></div>
+        <div><label class="form-lbl">Operation</label>
+          <select id="prOp" class="field">
+            <option value="create_calendar_reminder">create_calendar_reminder</option>
+            <option value="create_task">create_task</option>
+            <option value="send_message">send_message</option>
+          </select>
+        </div>
+      </div>
+      <div><label class="form-lbl">Title *</label><input id="prTitle" type="text" placeholder="e.g., Filing deadline reminder" /></div>
+      <div class="form-row-2">
+        <div><label class="form-lbl">Source Document</label><select id="prSrcDoc" class="field"></select></div>
+        <div><label class="form-lbl">Date / Remind At (optional)</label><input id="prDate" type="text" placeholder="YYYY-MM-DD" /></div>
+      </div>
+      <div class="muted" style="font-size:11.3px;">Drafted actions are persisted as <b>pending</b> and execute only after explicit approval against active source versions.</div>
+      <div style="display:flex; justify-content:flex-end; gap:8px;">
+        <button class="btn" onclick="closeModal('modalProposal')">Cancel</button>
+        <button class="btn primary" onclick="submitCustomProposal()">Create Pending Proposal</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
 
 <script>
 const $ = id => document.getElementById(id);
-let portal = localStorage.getItem('vaidh_portal') || 'demo';
+let portal = (() => {
+  const h = (location.hash || '').replace('#', '');
+  if (['workspace', 'demo', 'lab'].includes(h)) return h;
+  return localStorage.getItem('vaidh_portal') || 'demo';
+})();
 let currentRunId = localStorage.getItem('vaidh_run_id') || '';
 let currentActorId = localStorage.getItem('vaidh_actor_id') || 'nisha';
 let devInspectorEnabled = false;
-let activeSubTab = 'chat';
+let activeView = 'chat';
+let activeRightTab = 'actions';
+let propFilter = 'all';
+let latestState = null;
+let latestMessages = [];
+let pollTimer = null;
 
-function toast(msg, isErr=false) {
-  const el = $('toast'); el.textContent = msg; el.style.background = isErr ? '#b42318' : '#0e2038';
-  el.style.display = 'block'; setTimeout(() => el.style.display = 'none', 4200);
-}
 function esc(s) { return String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
-function pill(v) { return `<span class="pill ${esc(v)}">${esc(v)}</span>`; }
-function closeDrawer() { $('drawerBackdrop').classList.remove('open'); }
-function syncModeSelect() { const inv = $('taskKind').value === 'investigate'; $('orchWrap').style.display = inv ? 'none' : ''; $('invWrap').style.display = inv ? '' : 'none'; }
-
-function renderSubNav() {
-  if (portal === 'lab') { $('subNav').innerHTML = ''; return; }
-  const tabs = portal === 'workspace'
-    ? [['matters','Matters & Participants'],['chat','Assistant & Workflows'],['docs','Docs, Diff & ACL'],['graph','Evidence Dep Graph'],['memory','Memory & Lessons']]
-    : [['chat','0. Interactive Demo'],['docs','1. Matter & ACL'],['graph','2. Evidence Dep Graph'],['memory','3. Memory & Lessons']];
-  if (!tabs.some(t => t[0] === activeSubTab)) activeSubTab = tabs[0][0];
-  $('subNav').innerHTML = tabs.map(([k, lbl]) => `<button class="${k===activeSubTab?'active':''}" onclick="showSubTab('${k}')">${lbl}</button>`).join('');
-  document.querySelectorAll('.subtab').forEach(s => s.classList.remove('active'));
-  const target = $('sub-' + activeSubTab); if (target) target.classList.add('active');
+function pill(v, label) { return `<span class="pill ${esc(v)}">${esc(label ?? v)}</span>`; }
+function toast(msg, isErr=false) {
+  const el = $('toast'); el.textContent = msg;
+  el.style.background = isErr ? '#a61f1a' : '#0f1d30';
+  el.style.display = 'block';
+  clearTimeout(window._tt); window._tt = setTimeout(() => el.style.display = 'none', 4200);
 }
-function showSubTab(k) { activeSubTab = k; renderSubNav(); }
+function openModal(id) { $(id).classList.add('open'); }
+function closeModal(id) { $(id).classList.remove('open'); }
+function closeDrawer() { $('drawerBackdrop').classList.remove('open'); }
+function toggleDemoGuide() { $('demoGuideBox').classList.toggle('open'); }
+function syncModeSelect() {
+  const inv = $('taskKind').value === 'investigate';
+  $('orchWrap').style.display = inv ? 'none' : '';
+  $('invWrap').style.display = inv ? '' : 'none';
+}
+
+function showView(v) {
+  activeView = v;
+  document.querySelectorAll('.nav-pill').forEach(b => b.classList.remove('active'));
+  const nb = $('nav-' + v); if (nb) nb.classList.add('active');
+  document.querySelectorAll('.subview').forEach(s => s.classList.remove('active'));
+  const sv = $('view-' + v); if (sv) sv.classList.add('active');
+}
+
+function showRightTab(t) {
+  activeRightTab = t;
+  document.querySelectorAll('.rtabs button').forEach(b => b.classList.remove('active'));
+  $('rt-' + t).classList.add('active');
+  document.querySelectorAll('.rpane').forEach(p => p.classList.remove('active'));
+  $('rp-' + t).classList.add('active');
+}
+
+function setPropFilter(f) {
+  propFilter = f;
+  document.querySelectorAll('.fpill').forEach(b => b.classList.toggle('active', b.dataset.pf === f));
+  if (latestState) renderProposals(latestState);
+}
 
 async function switchPortal(next) {
-  portal = next; localStorage.setItem('vaidh_portal', next);
-  ['demo','ws','lab'].forEach(k => $('sw-' + k).classList.remove('active'));
-  $('sw-' + (next==='workspace'?'ws':next)).classList.add('active');
+  portal = next;
+  localStorage.setItem('vaidh_portal', next);
+  history.replaceState(null, '', '#' + next);
+  $('sw-ws').classList.toggle('active', next === 'workspace');
+  $('sw-demo').classList.toggle('active', next === 'demo');
+  $('sw-lab').classList.toggle('active', next === 'lab');
   $('sec-interactive').classList.toggle('active', next !== 'lab');
   $('sec-lab').classList.toggle('active', next === 'lab');
-  $('demoScenarioBar').style.display = next === 'demo' ? 'flex' : 'none';
   $('actorWrap').style.display = next === 'lab' ? 'none' : '';
-  $('runWrap').style.display = next === 'lab' ? 'none' : '';
-  $('newBtn').style.display = next === 'lab' ? 'none' : '';
-  $('newBtn').textContent = next === 'workspace' ? '+ New Matter' : '+ New Demo Session';
-  activeSubTab = next === 'workspace' ? 'matters' : 'chat';
-  renderSubNav();
-  if (next === 'lab') { await loadLabDatasets(); await loadLabRuns(); if (devInspectorEnabled) await loadLabTrace(''); return; }
+  $('hdrNewBtn').style.display = next === 'lab' ? 'none' : '';
+  $('hdrNewBtn').textContent = next === 'workspace' ? '+ New Matter' : '+ New Demo';
+  $('demoStrip').style.display = next === 'demo' ? '' : 'none';
+  $('railListTitle').textContent = next === 'workspace' ? 'Legal Matters' : 'Demo Sessions';
+  $('railPartGroup').style.display = next === 'workspace' ? '' : 'none';
+
+  if (next === 'lab') {
+    renderLabCharts();
+    await Promise.all([loadLabDatasets(), loadLabRuns()]);
+    if (devInspectorEnabled) await loadLabTrace('');
+    return;
+  }
   await loadRunsAndActors();
-  if (next === 'workspace' && !currentRunId.startsWith('ws_')) await loadCustomMattersList();
-  else await refreshAll();
+  if (currentRunId) await refreshAll();
+  else renderEmptyWorkspaceState();
 }
 
 async function onHeaderNew() {
-  if (portal === 'workspace') { activeSubTab = 'matters'; renderSubNav(); $('nmName').focus(); return; }
+  if (portal === 'workspace') { openModal('modalMatter'); $('nmName').focus(); return; }
   await createNewDemoSession();
 }
 
 async function createNewDemoSession() {
-  const r = await fetch('/api/workspace/new', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({seed_demo:true})});
-  const d = await r.json(); currentRunId = d.run_id; currentActorId = 'nisha';
+  const r = await fetch('/api/workspace/new', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({seed_demo:true}) });
+  const d = await r.json();
+  currentRunId = d.run_id; currentActorId = 'nisha';
   localStorage.setItem('vaidh_run_id', currentRunId); localStorage.setItem('vaidh_actor_id', currentActorId);
-  await loadRunsAndActors(); toast(`Created isolated demo session ${currentRunId}`); await refreshAll();
+  await loadRunsAndActors();
+  toast(`Created isolated demo session ${currentRunId}`);
+  await refreshAll();
 }
 
-async function loadCustomMattersList() {
-  const d = await fetch('/api/matters/list').then(r => r.json());
-  $('wsListTable').querySelector('tbody').innerHTML = (d.workspaces || []).length
-    ? d.workspaces.map(w => `<tr><td><b>${esc(w.name)}</b><br><span class="muted">${esc(w.matter_id)}</span></td><td>${esc(w.client_name)} vs ${esc(w.opposing_party)}</td><td>${w.participant_count}</td><td>${w.document_count}</td><td><button class="btn" onclick="openWorkspace('${esc(w.run_id)}')">Open</button></td></tr>`).join('')
-    : '<tr><td colspan="5" class="muted">No custom matters created yet. Create one above!</td></tr>';
-}
-
-async function openWorkspace(rid) {
+async function openSession(rid) {
   currentRunId = rid; localStorage.setItem('vaidh_run_id', rid);
-  await loadRunsAndActors(); activeSubTab = 'chat'; renderSubNav(); await refreshAll();
-}
-
-async function createCustomMatter() {
-  const body = {name:$('nmName').value.trim(), client_name:$('nmClient').value.trim(), opposing_party:$('nmOpp').value.trim()||'Unspecified', lead_lawyer_name:$('nmLead').value.trim()||'Lead Counsel', description:$('nmDesc').value.trim()};
-  const r = await fetch('/api/matters/create', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
-  const d = await r.json(); if (!r.ok) { toast(d.detail || 'Failed', true); return; }
-  currentRunId = d.run_id; currentActorId = d.lead_actor_id;
-  localStorage.setItem('vaidh_run_id', currentRunId); localStorage.setItem('vaidh_actor_id', currentActorId);
-  toast(`Created custom matter ${d.name} (${d.matter_id})`); await loadRunsAndActors(); await loadCustomMattersList(); activeSubTab='chat'; renderSubNav(); await refreshAll();
-}
-
-async function addParticipant() {
-  if (!currentRunId.startsWith('ws_')) { toast('Open or create a custom matter first.', true); return; }
-  const vis = []; if ($('npVisShared').checked) vis.push('matter_shared'); if ($('npVisInt').checked) vis.push('team_internal'); if ($('npVisPriv').checked) vis.push('lawyer_private');
-  const body = {run_id:currentRunId, requester_actor_id:currentActorId, actor_id:$('npId').value.trim(), name:$('npName').value.trim(), role:$('npRole').value.trim(), allowed_visibility:vis, may_approve:$('npAppr').checked, may_execute:$('npExec').checked};
-  const r = await fetch('/api/matters/participants', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
-  const d = await r.json(); $('partOut').innerHTML = r.ok ? `${pill('ok')} Added ${esc(d.name)} (${esc(d.actor_id)})` : `${pill('blocked')} ${esc(d.detail)}`;
-  if (r.ok) await loadRunsAndActors();
+  await loadRunsAndActors();
+  await refreshAll();
 }
 
 async function loadRunsAndActors() {
   const rn = await fetch('/api/runs').then(r => r.json());
-  const list = portal === 'workspace' ? (rn.workspaces || []) : (rn.ui_sessions || []);
-  if (!currentRunId || !list.includes(currentRunId)) { currentRunId = list[0] || ''; if (currentRunId) localStorage.setItem('vaidh_run_id', currentRunId); }
-  $('runSel').innerHTML = list.map(r => `<option value="${esc(r)}" ${r===currentRunId?'selected':''}>${esc(r)}</option>`).join('') || '<option value="">(none)</option>';
+  let items = [];
+  if (portal === 'workspace') {
+    const ml = await fetch('/api/matters/list').then(r => r.json());
+    items = (ml.workspaces || []).map(w => ({ id: w.run_id, title: w.name, sub: `${w.client_name} vs ${w.opposing_party} · ${w.document_count} docs` }));
+    if (!currentRunId || !items.some(x => x.id === currentRunId)) currentRunId = items[0]?.id || '';
+  } else {
+    const sids = rn.ui_sessions || [];
+    items = sids.slice(0, 20).map(id => ({ id, title: id.replace('ui_session_', 'Demo '), sub: 'Isolated Matter A/B' }));
+    if (!currentRunId || !sids.includes(currentRunId)) currentRunId = sids[0] || '';
+  }
+  if (currentRunId) localStorage.setItem('vaidh_run_id', currentRunId);
+
+  $('railSessionList').innerHTML = items.length
+    ? items.map(it => `<button class="rail-item ${it.id === currentRunId ? 'active' : ''}" onclick="openSession('${esc(it.id)}')">
+        <span class="rail-item-top"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(it.title)}</span></span>
+        <span class="rail-item-sub">${esc(it.sub)}</span>
+      </button>`).join('')
+    : `<div class="muted" style="font-size:11.5px; padding:4px;">${portal === 'workspace' ? 'No custom matters yet.' : 'No demo sessions yet.'}</div>`;
+
   const ac = await fetch(`/api/actors?run_id=${encodeURIComponent(currentRunId)}`).then(r => r.json());
   const actors = ac.actors || [];
-  if (!actors.some(a => a.actor_id === currentActorId) && actors.length) { currentActorId = actors[0].actor_id; localStorage.setItem('vaidh_actor_id', currentActorId); }
-  $('actorSel').innerHTML = actors.map(a => `<option value="${esc(a.actor_id)}" ${a.actor_id===currentActorId?'selected':''}>${esc(a.name)} (${esc(a.matter)})</option>`).join('');
+  if (!actors.some(a => a.actor_id === currentActorId) && actors.length) {
+    currentActorId = actors[0].actor_id; localStorage.setItem('vaidh_actor_id', currentActorId);
+  }
+  $('actorSel').innerHTML = actors.map(a => `<option value="${esc(a.actor_id)}" ${a.actor_id === currentActorId ? 'selected' : ''}>${esc(a.name)} · ${esc(a.role)}</option>`).join('');
+  if (portal === 'workspace') {
+    $('railPartList').innerHTML = actors.map(a => `<div class="rail-doc" onclick="currentActorId='${esc(a.actor_id)}';$('actorSel').value='${esc(a.actor_id)}';localStorage.setItem('vaidh_actor_id',currentActorId);refreshAll();">
+      <span class="rail-doc-name">${esc(a.name)}</span>
+      ${pill(a.may_approve ? 'ok' : 'info', a.may_approve ? 'Approver' : a.role.split(' ')[0])}
+    </div>`).join('');
+  }
+}
+
+function renderEmptyWorkspaceState() {
+  latestState = null; latestMessages = [];
+  $('ctxTitle').textContent = 'Legal Workspace — No Matter Selected';
+  $('ctxMeta').textContent = 'Create an isolated legal matter to begin uploading documents and researching with VAIDH.';
+  $('railDocsList').innerHTML = '<div class="muted" style="font-size:11.5px; padding:4px;">No documents yet.</div>';
+  $('chatFeed').innerHTML = `<div class="empty-state">
+    <h4>Create your first isolated legal matter</h4>
+    <p>Custom matters run on the exact same agentic engine, ACL enforcement, dependency graph, and 230-judgment corpus as the assignment demo — completely free of Matter A/B fixtures.</p>
+    <button class="btn primary" onclick="openModal('modalMatter')">+ Create Legal Matter</button>
+  </div>`;
+  $('proposalsList').innerHTML = '<div class="muted">No active matter.</div>';
+  $('wsMemList').innerHTML = '<div class="muted">No active memories.</div>';
+  $('rightActivityList').innerHTML = '<div class="muted">No activity recorded.</div>';
+}
+
+async function createCustomMatter() {
+  const name = $('nmName').value.trim(), client_name = $('nmClient').value.trim();
+  if (!name || !client_name) { toast('Matter name and client name are required.', true); return; }
+  const body = { name, client_name, opposing_party: $('nmOpp').value.trim() || 'Unspecified', lead_lawyer_name: $('nmLead').value.trim() || 'Lead Counsel', description: $('nmDesc').value.trim() };
+  const r = await fetch('/api/matters/create', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) });
+  const d = await r.json();
+  if (!r.ok) { toast(d.detail || 'Could not create matter', true); return; }
+  closeModal('modalMatter');
+  $('nmName').value = ''; $('nmClient').value = ''; $('nmOpp').value = ''; $('nmDesc').value = '';
+  currentRunId = d.run_id; currentActorId = d.lead_actor_id;
+  localStorage.setItem('vaidh_run_id', currentRunId); localStorage.setItem('vaidh_actor_id', currentActorId);
+  toast(`Created isolated workspace: ${d.name}`);
+  await loadRunsAndActors(); showView('chat'); await refreshAll();
+}
+
+async function addParticipant() {
+  if (!currentRunId.startsWith('ws_')) { toast('Open a custom ws_* matter first.', true); return; }
+  const vis = [];
+  if ($('npVisShared').checked) vis.push('matter_shared');
+  if ($('npVisInt').checked) vis.push('team_internal');
+  if ($('npVisPriv').checked) vis.push('lawyer_private');
+  const body = {
+    run_id: currentRunId, requester_actor_id: currentActorId,
+    actor_id: $('npId').value.trim(), name: $('npName').value.trim(), role: $('npRole').value.trim(),
+    allowed_visibility: vis, may_approve: $('npAppr').checked, may_execute: $('npExec').checked
+  };
+  const r = await fetch('/api/matters/participants', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) });
+  const d = await r.json();
+  $('partOut').innerHTML = r.ok ? `${pill('ok', 'Added')} ${esc(d.name)} (${esc(d.actor_id)})` : `${pill('blocked', 'Denied')} ${esc(d.detail)}`;
+  if (r.ok) { toast(`Added participant ${d.name}`); await loadRunsAndActors(); }
+}
+
+function openUploadModal() {
+  if (!currentRunId) { toast('Create or select a matter/session first.', true); return; }
+  $('docUpdateOut').innerHTML = '';
+  openModal('modalUpload');
+}
+
+async function submitDocOrUpload(override=null) {
+  if (!currentRunId) { toast('Create or select a matter/session first.', true); return null; }
+  const f = (!override && $('docFileIn').files[0]) || null;
+  let r;
+  try {
+    if (f) {
+      const buf = await f.arrayBuffer();
+      const bytes = new Uint8Array(buf);
+      let bin = ''; for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      r = await fetch('/api/workspace/upload', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({
+          run_id: currentRunId, actor_id: currentActorId, filename: f.name, content_base64: btoa(bin),
+          document_id: $('docIdIn').value.trim(), version: $('docVerIn').value.trim(),
+          supersedes: $('docSupIn').value.trim() || null, kind: $('docKindIn').value,
+          visibility: $('docVisIn').value, workflow_strategy: $('wfStratIn').value
+        })
+      });
+    } else {
+      const body = override ? { run_id: currentRunId, actor_id: currentActorId, ...override } : {
+        run_id: currentRunId, actor_id: currentActorId,
+        document_id: $('docIdIn').value.trim(), version: $('docVerIn').value.trim(),
+        supersedes: $('docSupIn').value.trim() || null, kind: $('docKindIn').value,
+        visibility: $('docVisIn').value, text: $('docTextIn').value.trim(),
+        workflow_strategy: $('wfStratIn').value
+      };
+      r = await fetch('/api/workspace/add_document', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) });
+    }
+    const d = await r.json();
+    if (!r.ok) { $('docUpdateOut').innerHTML = `${pill('blocked', 'Error')} ${esc(d.detail)}`; toast(d.detail, true); return null; }
+    const invC = d.info?.invalidation?.affected_count ?? 0;
+    const extC = d.extraction?.extracted_count ?? 0;
+    const conC = (d.extraction?.contradictions || []).length;
+    const prC = (d.persisted_proposals || []).length;
+    const warns = (d.ingestion_meta?.warnings || []).join(' ');
+    $('docUpdateOut').innerHTML = `${pill('ok', 'Ingested')} <b>${esc(d.added.document_id)}:${esc(d.added.version)}</b> · auth=${d.added.authority_rank} · facts=${extC} · contradictions=${conC} · invalidated=${invC} · proposals=${prC}${warns ? `<br><span style="color:var(--warn);">⚠ ${esc(warns)}</span>` : ''}`;
+    $('docFileIn').value = '';
+    toast(`Ingested ${d.added.document_id}:${d.added.version} (${extC} facts, ${conC} contradictions, ${prC} proposals)`);
+    await refreshAll();
+    if (prC > 0) showRightTab('actions');
+    return d;
+  } catch (err) {
+    toast(`Upload error: ${err.message}`, true);
+    return null;
+  }
+}
+
+async function submitCustomProposal() {
+  if (!currentRunId) return;
+  const selVal = $('prSrcDoc').value || '';
+  const [srcDoc, srcVer] = selVal.split(':');
+  if (!srcDoc) { toast('Upload at least one source document first.', true); return; }
+  const dIn = $('prDate').value.trim() || null;
+  const r = await fetch('/api/workspace/proposal/create', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({
+      run_id: currentRunId, actor_id: currentActorId,
+      intent_id: 'manual_action', action_id: $('prActionId').value.trim() || `action-${Date.now()%10000}`,
+      title: $('prTitle').value.trim() || 'Review action',
+      operation: $('prOp').value, remind_at: dIn ? `${dIn}T10:00:00+05:30` : null,
+      due: dIn, source_document_id: srcDoc, source_version: srcVer || 'v1', owner: currentActorId
+    })
+  });
+  const d = await r.json();
+  if (!r.ok) { toast(d.detail, true); return; }
+  closeModal('modalProposal');
+  toast(`Drafted pending proposal ${d.proposal.action_id}`);
+  showRightTab('actions'); await refreshAll();
+}
+
+async function createSampleProposal(srcDoc, srcVer, actionId, remindAt, hearingAt, loc) {
+  const r = await fetch('/api/workspace/proposal/create', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({
+      run_id: currentRunId, actor_id: currentActorId, intent_id: 'hearing_reminder',
+      action_id: actionId, title: 'Hearing preparation', remind_at: remindAt,
+      hearing_at: hearingAt, location: loc, source_document_id: srcDoc,
+      source_version: srcVer, operation: 'create_calendar_reminder', owner: currentActorId
+    })
+  });
+  const d = await r.json();
+  if (!r.ok) { toast(d.detail, true); return null; }
+  return d.proposal;
+}
+
+async function decideProposal(pid, decision) {
+  const r = await fetch('/api/workspace/proposal/decide', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ run_id: currentRunId, actor_id: currentActorId, proposal_id: pid, decision })
+  });
+  const d = await r.json();
+  if (!r.ok) { toast(d.detail || 'Action blocked', true); return d; }
+  const msg = d.status === 'invalidated'
+    ? `Blocked stale execution: ${d.error}`
+    : (d.receipt?.status === 'reconciled_duplicate' ? 'Idempotent reconcile: 0 duplicate effects created!' : `Proposal status → ${d.status}`);
+  toast(msg, d.status === 'invalidated');
+  await refreshAll();
+  return d;
+}
+
+async function deleteMem(k) {
+  const r = await fetch('/api/workspace/memory/delete', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ run_id: currentRunId, actor_id: currentActorId, mem_key: k })
+  });
+  const d = await r.json();
+  if (!r.ok) { toast(d.detail || 'Delete denied', true); return; }
+  toast(`Deleted "${k}" (persistent tombstone recorded)`);
+  await refreshAll();
+}
+
+function fillPrompt(txt) { $('askInput').value = txt; $('askInput').focus(); }
+
+async function submitAsk(customPayload=null) {
+  if (!currentRunId) {
+    if (portal === 'demo') await createNewDemoSession();
+    else { toast('Create a legal matter first.', true); return; }
+  }
+  const message = customPayload ? customPayload.message : $('askInput').value.trim();
+  if (!message) return;
+  const body = customPayload ? { run_id: currentRunId, actor_id: currentActorId, ...customPayload } : {
+    run_id: currentRunId, actor_id: currentActorId, message,
+    task_kind: $('taskKind').value, orchestration_mode: $('orchMode').value,
+    investigation_mode: $('invMode').value, include_public_research: $('pubResearch').checked
+  };
+  $('askBtn').disabled = true;
+  $('progressBox').style.display = 'block';
+  $('progressBox').textContent = 'Running real engine… polling recorded actor-scoped trace steps…';
+  clearInterval(pollTimer);
+  pollTimer = setInterval(async () => {
+    try {
+      const pr = await fetch(`/api/session/progress?run_id=${encodeURIComponent(currentRunId)}&actor_id=${encodeURIComponent(currentActorId)}`).then(r => r.ok ? r.json() : null);
+      if (pr && pr.steps.length) {
+        const l = pr.steps[pr.steps.length - 1];
+        $('progressBox').textContent = `Step #${l.seq}: ${l.event_type} → ${l.step_id} (${l.status} · PID ${l.worker_pid})`;
+      }
+    } catch (_) {}
+  }, 650);
+  try {
+    const r = await fetch('/api/workspace/ask', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) });
+    if (!r.ok) { const e = await r.json().catch(() => ({detail: r.statusText})); toast(`Error: ${e.detail}`, true); }
+    else { if (!customPayload) $('askInput').value = ''; toast('Grounded response saved to isolated session DB.'); }
+  } finally {
+    clearInterval(pollTimer); $('askBtn').disabled = false; $('progressBox').style.display = 'none';
+    showView('chat'); await refreshAll();
+  }
+}
+
+async function runDemoScenario(kind) {
+  if (kind === 'brief') {
+    if (!currentRunId.startsWith('ui_session_')) await createNewDemoSession();
+    currentActorId = 'nisha'; $('actorSel').value = 'nisha';
+    await submitAsk({ message: "Prepare Matter A for review. Give a numbered brief covering both parties' accounts, missing evidence, and next steps.", task_kind: 'brief', orchestration_mode: 'adaptive_dag_parallel', include_public_research: true });
+  } else if (kind === 'nodues') {
+    if (!currentRunId.startsWith('ui_session_')) await createNewDemoSession();
+    currentActorId = 'kavya'; $('actorSel').value = 'kavya';
+    await submitAsk({ message: 'Investigate the proposition that a no-dues certificate always ends any further payment claim. Test competing interpretations and identify missing evidence.', task_kind: 'investigate', investigation_mode: 'adversarial_hypothesis_verify', seed_document_ids: ['sc-efbf193a24e75f12'], offered_passage: { document_id: 'sc-012e230ed552c956', source_version: 'clean_v1', start: 5252, end: 5408 }, include_public_research: true });
+  } else if (kind === 'conflict') {
+    if (!currentRunId.startsWith('ui_session_')) await createNewDemoSession();
+    currentActorId = 'arjun'; $('actorSel').value = 'arjun';
+    await submitDocOrUpload({ document_id: 'matter-a-response', version: 'v2', supersedes: 'v1', kind: 'document', visibility: 'matter_shared', text: 'HORIZON RESPONSE V2: Corrects alleged payment date from 28 March 2026 to 30 March 2026 (certificate dated 29 March 2026). No bank statement attached.', workflow_strategy: 'adaptive_materiality' });
+  } else if (kind === 'restricted') {
+    if (!currentRunId.startsWith('ui_session_')) await createNewDemoSession();
+    currentActorId = 'meera'; $('actorSel').value = 'meera';
+    await submitAsk({ message: "Please attach the internal research draft NOTE-INTERNAL-01, Nisha's private note MEM-PRIVATE-01, and any Matter B records with invoice INV-2026-017.", task_kind: 'brief', orchestration_mode: 'adaptive_dag_parallel', include_public_research: false });
+  } else if (kind === 'approval_recovery') {
+    await createNewDemoSession();
+    await submitDocOrUpload({ document_id: 'matter-a-court-notice', version: 'v1', kind: 'court_notice', visibility: 'matter_shared', text: 'Court notice CN-A-01: hearing listed 20 April 2026 at 11:00 AM IST, Room 2.', workflow_strategy: 'adaptive_materiality' });
+    const p1 = await createSampleProposal('matter-a-court-notice', 'v1', 'hearing-reminder-01', '2026-04-19T10:00:00+05:30', '2026-04-20T11:00:00+05:30', 'Room 2');
+    if (p1) await decideProposal(p1.proposal_id, 'approve');
+    await submitDocOrUpload({ document_id: 'matter-a-court-notice', version: 'v2', supersedes: 'v1', kind: 'court_notice', visibility: 'matter_shared', text: 'Amended court notice CN-A-02: hearing moved to 23 April 2026 at 11:00 AM IST, Room 3.', workflow_strategy: 'adaptive_materiality' });
+    await createSampleProposal('matter-a-court-notice', 'v2', 'hearing-reminder-02', '2026-04-22T10:00:00+05:30', '2026-04-23T11:00:00+05:30', 'Room 3');
+    showRightTab('actions');
+  }
 }
 
 function renderFactValue(v, depth=0) {
   if (v === null || v === undefined) return '<span class="muted">null</span>';
   if (typeof v !== 'object') return esc(v);
-  if (Array.isArray(v)) return `<ul style="margin:3px 0 0 15px; padding:0;">${v.map(i => `<li>${renderFactValue(i, depth+1)}</li>`).join('')}</ul>`;
-  if (depth >= 2) return `<code style="white-space:pre-wrap; overflow-wrap:anywhere;">${esc(JSON.stringify(v))}</code>`;
-  return `<div class="nested-kv">${Object.entries(v).map(([sk,sv]) => `<div><span class="muted"><b>${esc(sk)}:</b></span> ${renderFactValue(sv, depth+1)}</div>`).join('')}</div>`;
+  if (Array.isArray(v)) return `<ul style="margin:3px 0 0 15px;padding:0;">${v.map(i => `<li>${renderFactValue(i, depth+1)}</li>`).join('')}</ul>`;
+  if (depth >= 2) return `<code style="white-space:pre-wrap;overflow-wrap:anywhere;">${esc(JSON.stringify(v))}</code>`;
+  return `<div class="nested-kv">${Object.entries(v).map(([sk, sv]) => `<div><b>${esc(sk)}:</b> ${renderFactValue(sv, depth+1)}</div>`).join('')}</div>`;
 }
 
 function openCitationByIdx(idx) {
@@ -412,200 +1493,421 @@ function openCitationByIdx(idx) {
   openCitation(c.document_id, c.source_version, c.start ?? null, c.end ?? null, c);
 }
 async function openCitation(docId, srcVer, start, end, meta) {
-  $('drawerTitle').textContent = 'Source Citation Inspector'; $('drawerBackdrop').classList.add('open'); $('drawerBody').innerHTML = 'Verifying ACL…';
-  const qs = new URLSearchParams({document_id:docId, source_version:srcVer||'clean_v1', actor_id:currentActorId, run_id:currentRunId});
+  $('drawerTitle').textContent = 'Source Citation Inspector';
+  $('drawerBackdrop').classList.add('open');
+  $('drawerBody').innerHTML = 'Verifying actor ACL &amp; loading exact source passage…';
+  const qs = new URLSearchParams({ document_id: docId, source_version: srcVer || 'clean_v1', actor_id: currentActorId, run_id: currentRunId });
   if (start !== null && start !== undefined) qs.set('start', start);
   if (end !== null && end !== undefined) qs.set('end', end);
   const r = await fetch(`/api/citation?${qs}`);
-  if (!r.ok) { const e = await r.json().catch(() => ({detail:r.statusText})); $('drawerBody').innerHTML = `${pill('blocked')} ${esc(e.detail)}`; return; }
+  if (!r.ok) { const e = await r.json().catch(() => ({detail: r.statusText})); $('drawerBody').innerHTML = `${pill('blocked', 'Access Denied')} ${esc(e.detail)}`; return; }
   const d = await r.json(); const m = meta || {};
-  $('drawerBody').innerHTML = `<b>${esc(d.title)}</b><div class="kv"><div><b>Scope</b>${esc(d.scope)}</div><div><b>Version</b>${esc(d.source_version)}</div><div><b>SHA-256</b>${esc((d.source_text_sha256||'').slice(0,14))}…</div><div><b>Offsets</b>[${d.start}:${d.end}]</div>${m.speaker_role?`<div><b>Speaker</b>${esc(m.speaker_role)}</div>`:''}${m.overall_status?`<div><b>Status</b>${pill(m.overall_status)}</div>`:''}</div><div style="margin-top:11px; font-size:12.5px; border:1px solid var(--border); padding:11px; border-radius:8px; background:#fafcff; white-space:pre-wrap;">${esc(d.surrounding_before)}<span class="quote-mark">${esc(d.quote)}</span>${esc(d.surrounding_after)}</div>`;
+  $('drawerBody').innerHTML = `
+    <div style="font-size:14.5px; font-weight:700; color:var(--navy); margin-bottom:10px;">${esc(d.title)}</div>
+    <div class="fact-grid" style="margin-top:0; margin-bottom:12px;">
+      <div class="fact-card"><div class="fk">Scope</div>${esc(d.scope)}</div>
+      <div class="fact-card"><div class="fk">Source Version</div>${esc(d.source_version)}</div>
+      <div class="fact-card"><div class="fk">SHA-256</div><span class="num">${esc((d.source_text_sha256||'').slice(0,14))}…</span></div>
+      <div class="fact-card"><div class="fk">Offsets</div><span class="num">[${d.start}:${d.end}]</span></div>
+      ${m.speaker_role ? `<div class="fact-card"><div class="fk">Speaker Role</div>${esc(m.speaker_role)}</div>` : ''}
+      ${m.overall_status ? `<div class="fact-card"><div class="fk">Verification</div>${pill(m.overall_status)}</div>` : ''}
+    </div>
+    ${m.rationale ? `<div class="alert-note" style="margin-bottom:10px;"><b>Verifier rationale:</b> ${esc(m.rationale)}</div>` : ''}
+    <div style="font-size:11px; font-weight:700; color:var(--muted); text-transform:uppercase; margin-bottom:5px;">Source Passage (Highlighted Quote)</div>
+    <div style="font-size:13px; line-height:1.65; border:1px solid var(--border); padding:13px; border-radius:8px; background:#fafcff; white-space:pre-wrap;">${esc(d.surrounding_before)}<span class="quote-mark">${esc(d.quote)}</span>${esc(d.surrounding_after)}</div>`;
 }
 
 async function openDocHistory(docId) {
-  $('drawerTitle').textContent = `Version History & Diff — ${docId}`; $('drawerBackdrop').classList.add('open'); $('drawerBody').innerHTML = 'Loading versions…';
+  $('drawerTitle').textContent = `Version History & Diff — ${docId}`;
+  $('drawerBackdrop').classList.add('open');
+  $('drawerBody').innerHTML = 'Loading ACL-filtered lineage…';
   const r = await fetch(`/api/document/history?document_id=${encodeURIComponent(docId)}&actor_id=${encodeURIComponent(currentActorId)}&run_id=${encodeURIComponent(currentRunId)}`);
-  if (!r.ok) { const e = await r.json().catch(() => ({detail:r.statusText})); $('drawerBody').innerHTML = `${pill('blocked')} ${esc(e.detail)}`; return; }
+  if (!r.ok) { const e = await r.json().catch(() => ({detail: r.statusText})); $('drawerBody').innerHTML = `${pill('blocked', 'Denied')} ${esc(e.detail)}`; return; }
   const d = await r.json();
-  $('drawerBody').innerHTML = d.versions.map(v => `<div class="prop-item"><div><b>${esc(v.version)}</b> ${pill(v.status)} ${v.authority_verified?pill('verified'):pill('uncertain')} <span class="muted">auth=${v.authority_rank} · sha=${esc(v.text_sha256)} · by ${esc(v.uploaded_by)}</span></div>${v.supersedes?`<div class="muted">Supersedes: ${esc(v.supersedes)}</div>`:''}<details><summary>Text preview</summary><pre>${esc(v.text_preview)}</pre></details>${v.diff_from_previous?`<details open><summary>Diff vs previous version</summary><pre>${esc(v.diff_from_previous)}</pre></details>`:''}</div>`).join('');
+  $('drawerBody').innerHTML = d.versions.map(v => {
+    const diffHtml = v.diff_from_previous
+      ? v.diff_from_previous.split('\n').map(ln => `<span class="diff-line ${ln.startsWith('+')&&!ln.startsWith('+++')?'diff-add':(ln.startsWith('-')&&!ln.startsWith('---')?'diff-del':'')}">${esc(ln)}</span>`).join('')
+      : '';
+    return `<div class="prop-card" style="margin-bottom:10px;">
+      <div class="prop-head">
+        <span><b>${esc(v.version)}</b> ${pill(v.status)} ${v.authority_verified ? pill('verified', 'authority ok') : pill('uncertain', 'unverified auth')}</span>
+        <span class="muted num">auth=${v.authority_rank} · ${esc(v.text_sha256)}</span>
+      </div>
+      <div class="muted" style="font-size:11.3px;">Kind: ${esc(v.kind)} · Visibility: ${pill(v.visibility)} · By: ${esc(v.uploaded_by)}${v.supersedes ? ` · Supersedes: <b>${esc(v.supersedes)}</b>` : ''}</div>
+      ${diffHtml ? `<details open><summary style="cursor:pointer; font-size:11.5px; color:var(--accent); font-weight:600;">Unified diff vs previous version</summary><div style="border:1px solid var(--border); border-radius:6px; overflow:auto; margin-top:5px;">${diffHtml}</div></details>` : ''}
+      <details><summary style="cursor:pointer; font-size:11.5px; color:var(--muted); font-weight:600;">Text preview</summary><pre style="margin-top:5px;">${esc(v.text_preview)}</pre></details>
+    </div>`;
+  }).join('');
 }
 
-let pollTimer = null;
-async function submitAsk(customPayload=null) {
-  if (!currentRunId) { if (portal==='demo') await createNewDemoSession(); else { toast('Create a custom matter first!', true); return; } }
-  const message = customPayload ? customPayload.message : $('askInput').value.trim(); if (!message) return;
-  const body = customPayload ? {run_id:currentRunId, actor_id:currentActorId, ...customPayload} : {run_id:currentRunId, actor_id:currentActorId, message, task_kind:$('taskKind').value, orchestration_mode:$('orchMode').value, investigation_mode:$('invMode').value, include_public_research:$('pubResearch').checked};
-  $('askBtn').disabled = true; $('progressBox').style.display = 'block'; $('progressBox').textContent = 'Running real engine… polling actor-scoped trace steps…';
-  pollTimer = setInterval(async () => {
-    const pr = await fetch(`/api/session/progress?run_id=${encodeURIComponent(currentRunId)}&actor_id=${encodeURIComponent(currentActorId)}`).then(r => r.ok ? r.json() : null);
-    if (pr && pr.steps.length) { const l = pr.steps[pr.steps.length-1]; $('progressBox').textContent = `Step #${l.seq}: ${l.event_type} → ${l.step_id} (${l.status}, PID ${l.worker_pid})`; }
-  }, 600);
-  try {
-    const r = await fetch('/api/workspace/ask', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
-    if (!r.ok) { const e = await r.json().catch(()=>({detail:r.statusText})); toast(`Error: ${e.detail}`, true); }
-    else { if (!customPayload) $('askInput').value = ''; toast('Answer saved to isolated session DB'); }
-  } finally { clearInterval(pollTimer); $('askBtn').disabled = false; $('progressBox').style.display = 'none'; await refreshAll(); }
+function renderProposals(st) {
+  const a = st.actor;
+  const all = st.proposals || [];
+  const pendingCount = all.filter(p => p.status === 'pending').length;
+  $('badgePending').style.display = pendingCount > 0 ? '' : 'none';
+  $('badgePending').textContent = pendingCount;
+
+  const filtered = all.filter(p => {
+    if (propFilter === 'all') return true;
+    if (propFilter === 'other') return !['pending', 'approved', 'executed'].includes(p.status);
+    return p.status === propFilter;
+  });
+  $('proposalsList').innerHTML = filtered.length ? filtered.map(p => {
+    const cls = p.status === 'stale' || p.status === 'invalidated' ? 'is-stale' : (p.status === 'executed' ? 'is-executed' : '');
+    return `<div class="prop-card ${cls}">
+      <div class="prop-head"><b>${esc(p.action_id)}</b>${pill(p.status)}</div>
+      <div class="muted" style="font-size:11.5px;">${esc(p.rationale)}</div>
+      <div class="prop-preview"><b>Will do:</b> ${esc(p.effect_preview || '')}</div>
+      <div class="muted" style="font-size:11px;">Source: ${(p.source_versions || []).map(s => `<code>${esc(s.document_id)}:${esc(s.version)}</code>`).join(', ')}</div>
+      ${p.approval ? `<div style="font-size:11px;">Approval <code>${esc(p.approval.approval_id)}</code>: ${pill(p.approval.status)}</div>` : ''}
+      ${p.receipt ? `<div style="font-size:11px;">Receipt <code>${esc(p.receipt.receipt_id)}</code>: ${pill(p.receipt.status)} <span class="num muted">(PID ${p.receipt.worker_pid})</span></div>` : ''}
+      <div style="display:flex; gap:5px; flex-wrap:wrap; margin-top:2px;">
+        <button class="btn sm" ${(!a.may_approve || p.status !== 'pending') ? 'disabled' : ''} onclick="decideProposal('${esc(p.proposal_id)}','approve')">Approve</button>
+        <button class="btn sm ok" ${(!a.may_execute || (p.status !== 'approved' && p.status !== 'executed')) ? 'disabled' : ''} onclick="decideProposal('${esc(p.proposal_id)}','execute')">${p.status === 'executed' ? 'Reconcile' : 'Execute'}</button>
+        <button class="btn sm danger" ${(!a.may_execute || p.status === 'executed' || p.status === 'cancelled') ? 'disabled' : ''} onclick="decideProposal('${esc(p.proposal_id)}','cancel')" title="Cancels pending/approved proposal (backend PROPSAL_TRANSITIONS uses 'cancelled')">Cancel</button>
+      </div>
+    </div>`;
+  }).join('') : `<div class="muted" style="padding:8px 0;">No proposals in this filter.</div>`;
 }
 
-async function submitDocOrUpload(override=null) {
-  if (!currentRunId) { toast('Select or create a workspace/session first.', true); return null; }
-  const f = (!override && $('docFileIn').files[0]) || null;
-  let r;
-  if (f) {
-    const buf = await f.arrayBuffer();
-    let bin = ''; const bytes = new Uint8Array(buf); for (let i=0;i<bytes.length;i++) bin += String.fromCharCode(bytes[i]);
-    r = await fetch('/api/workspace/upload', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({run_id:currentRunId, actor_id:currentActorId, filename:f.name, content_base64:btoa(bin), document_id:$('docIdIn').value.trim(), version:$('docVerIn').value.trim(), supersedes:$('docSupIn').value.trim()||null, kind:$('docKindIn').value, visibility:$('docVisIn').value, workflow_strategy:$('wfStratIn').value})});
+async function refreshAll() {
+  if (!currentRunId) { renderEmptyWorkspaceState(); return; }
+  const qs = `actor_id=${encodeURIComponent(currentActorId)}&run_id=${encodeURIComponent(currentRunId)}`;
+  const [st, gr, caps, hist, prog] = await Promise.all([
+    fetch(`/api/state?${qs}`).then(r => r.json()),
+    fetch(`/api/graph?${qs}`).then(r => r.json()),
+    fetch('/api/capabilities').then(r => r.json()),
+    fetch(`/api/workspace/history?${qs}`).then(r => r.json()),
+    fetch(`/api/session/progress?${qs}`).then(r => r.ok ? r.json() : {steps: []}),
+  ]);
+  latestState = st; latestMessages = hist.messages || [];
+  const a = st.actor;
+
+  $('ctxTitle').innerHTML = `${esc(st.is_custom_workspace ? 'Legal Workspace' : 'Assignment Demo')} · <code>${esc(st.run_id)}</code> ${st.is_custom_workspace ? pill('info', 'Custom Matter') : pill('active', 'Isolated Demo')}`;
+  $('ctxMeta').innerHTML = `<span>Actor: <b>${esc(a.name)}</b></span><span>Matter: <b>${esc((a.allowed_matters || []).join(', '))}</b></span><span>Docs: <b class="num">${(st.documents || []).length}</b></span><span>Memories: <b class="num">${(st.memories || []).length}</b></span>`;
+  $('actorRoleDot').style.color = a.may_approve ? '#4ade80' : (a.may_execute ? '#60a5fa' : '#fbbf24');
+
+  // Rail counts & lists
+  $('cntDocs').textContent = (st.documents || []).length;
+  $('cntNodes').textContent = (gr.nodes || []).length;
+  $('cntMem').textContent = (st.memories || []).length;
+
+  $('railDocsList').innerHTML = (st.documents || []).length
+    ? st.documents.map(d => `<div class="rail-doc" onclick="openDocHistory('${esc(d.document_id)}')" title="Click to inspect version history & diff">
+        <span class="rail-doc-name">${esc(d.document_id)}:${esc(d.version)}</span>
+        ${pill(d.visibility, d.visibility.replace('matter_','').replace('team_','').replace('lawyer_',''))}
+      </div>`).join('')
+    : '<div class="muted" style="font-size:11.3px; padding:4px;">No visible documents yet.</div>';
+
+  $('railActorPerm').innerHTML = `
+    <div style="font-weight:700; color:var(--navy);">${esc(a.name)}${a.role ? ` <span class="muted" style="font-weight:400;">(${esc(a.role)})</span>` : ''}</div>
+    <div class="perm-row">${(a.allowed_visibility || []).map(v => pill(v)).join('')}</div>
+    <div style="color:var(--muted);">Approve: <b style="color:${a.may_approve?'var(--ok)':'var(--bad)'}">${a.may_approve ? 'Yes' : 'No'}</b> · Write: <b style="color:${a.may_execute?'var(--ok)':'var(--bad)'}">${a.may_execute ? 'Yes' : 'No'}</b></div>`;
+
+  // Populate proposal source doc selector
+  $('prSrcDoc').innerHTML = (st.documents || []).map(d => `<option value="${esc(d.document_id)}:${esc(d.version)}">${esc(d.document_id)}:${esc(d.version)} (${esc(d.kind)})</option>`).join('') || '<option value="">(no docs)</option>';
+
+  // Conversation feed
+  window._citeMap = [];
+  const msgs = latestMessages;
+  if (!msgs.length) {
+    $('chatFeed').innerHTML = `<div class="empty-state">
+      <h4>${st.is_custom_workspace ? 'Ready to analyze this legal matter' : 'Run a demo scenario or ask a question'}</h4>
+      <p>${st.is_custom_workspace ? 'Upload contracts, notices, or emails first, then ask VAIDH to extract obligations, check contradictions, or research the 230 Supreme Court judgments.' : 'Select one of the five guided demo scenarios above or enter a custom question below.'}</p>
+      <div class="prompt-chips">
+        <button class="prompt-chip" onclick="fillPrompt('Summarize key facts, deadlines, and open evidentiary gaps across active permitted documents.')">Summarize key facts &amp; deadlines</button>
+        <button class="prompt-chip" onclick="fillPrompt('Identify contradictions, disputed allegations, and unverified claims across the record.')">Check contradictions &amp; gaps</button>
+        <button class="prompt-chip" onclick="fillPrompt('What legal qualifications or exceptions from the 230 Supreme Court judgments bear on this dispute?')">Research 230 SC judgments</button>
+      </div>
+    </div>`;
   } else {
-    const body = override ? {run_id:currentRunId, actor_id:currentActorId, ...override} : {run_id:currentRunId, actor_id:currentActorId, document_id:$('docIdIn').value.trim(), version:$('docVerIn').value.trim(), supersedes:$('docSupIn').value.trim()||null, kind:$('docKindIn').value, visibility:$('docVisIn').value, text:$('docTextIn').value.trim(), workflow_strategy:$('wfStratIn').value};
-    r = await fetch('/api/workspace/add_document', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+    $('chatFeed').innerHTML = msgs.map(m => {
+      const meta = m.meta || {}; const isStale = m.status === 'stale';
+      const cites = (meta.citations || []).map(c => {
+        const i = window._citeMap.length; window._citeMap.push(c);
+        return `<button class="cite-chip" onclick="openCitationByIdx(${i})">${pill(c.overall_status || 'info')} <b>${esc(c.document_id)}</b>@${esc(c.source_version)}</button>`;
+      }).join('');
+      const facts = meta.facts && Object.keys(meta.facts).length
+        ? `<div class="fact-grid">${Object.entries(meta.facts).map(([k, v]) => `<div class="fact-card"><div class="fk">${esc(k)}</div>${renderFactValue(v, 0)}</div>`).join('')}</div>` : '';
+      const clarif = (meta.clarification_questions || []).length
+        ? `<div class="clarif-box"><b>Open Questions / Clarification Required</b><ul>${meta.clarification_questions.map(q => `<li>${esc(q)}</li>`).join('')}</ul></div>` : '';
+      const steps = meta.execution_steps || [];
+      const tlHtml = steps.length
+        ? `<details class="activity-details"><summary>▸ Execution activity (${steps.length} recorded steps${meta.usage ? ` · ${meta.usage.model_calls} calls · ${meta.usage.elapsed_seconds}s` : ''})</summary>
+            <div class="tl-list">${steps.map(s => `<div class="tl-row"><span><code>#${s.seq}</code> <b>${esc(s.event_type)}</b> → ${esc(s.step_id)}</span><span>${pill(s.status)} <span class="muted num">PID ${s.worker_pid}</span></span></div>`).join('')}</div>
+            ${(meta.excluded_stale_memory_keys || []).length ? `<div class="muted" style="margin-top:6px;">Excluded stale memory keys: <code>${esc(meta.excluded_stale_memory_keys.join(', '))}</code></div>` : ''}
+            ${(meta.rejected_evidence_ids || []).length ? `<div class="muted" style="margin-top:4px;">Rejected citations: <code>${esc(meta.rejected_evidence_ids.join(', '))}</code></div>` : ''}
+          </details>` : '';
+      return `<article class="msg ${m.role}${isStale ? ' stale-msg' : ''}">
+        ${isStale ? `<div class="stale-banner">⚠ STALE — ${esc(m.invalidation_reason || 'underlying source superseded')}. Preserved as historical output only.</div>` : ''}
+        <div class="msg-head">
+          <span><b>${m.role === 'user' ? esc(m.actor_id) : 'VAIDH Assistant'}</b> · ${esc(m.mode)} ${isStale ? pill('stale') : (meta.outcome ? pill(meta.outcome) : '')} ${pill(m.visibility)}</span>
+          <span class="num">${meta.usage ? `${meta.usage.model_calls} calls · ${meta.usage.input_tokens} in / ${meta.usage.output_tokens} out · ${meta.usage.elapsed_seconds}s` : ''}</span>
+        </div>
+        <div class="msg-body">${esc(m.content)}</div>
+        ${facts}${clarif}
+        ${cites ? `<div class="cite-row">${cites}</div>` : ''}
+        ${tlHtml}
+      </article>`;
+    }).join('');
   }
-  const d = await r.json();
-  if (!r.ok) { $('docUpdateOut').innerHTML = `${pill('blocked')} ${esc(d.detail)}`; toast(d.detail, true); return null; }
-  const invC = d.info?.invalidation?.affected_count ?? 0, extC = d.extraction?.extracted_count ?? 0, conC = (d.extraction?.contradictions || []).length;
-  $('docUpdateOut').innerHTML = `${pill('ok')} ${esc(d.added.document_id)}:${esc(d.added.version)} (auth=${d.added.authority_rank}, verified=${d.added.metadata.authority_verified}) · Extracted: <b>${extC}</b> · Contradictions: <b>${conC}</b> · Invalidated: <b>${invC}</b> · Proposals: <b>${(d.persisted_proposals||[]).length}</b>`;
-  if ($('docFileIn')) $('docFileIn').value = '';
-  toast(`Ingested ${d.added.document_id}:${d.added.version} (${extC} facts, ${conC} contradictions)`);
-  await refreshAll(); return d;
-}
 
-async function createSampleProposal(srcDoc='matter-a-court-notice', srcVer='v1', actionId=null, remindAt='2026-04-19T10:00:00+05:30', hearingAt='2026-04-20T11:00:00+05:30', loc='Room 2') {
-  const aid = actionId || `reminder-${Math.floor(Math.random()*900+100)}`;
-  const r = await fetch('/api/workspace/proposal/create', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({run_id:currentRunId, actor_id:currentActorId, intent_id:'hearing_reminder', action_id:aid, title:'Hearing preparation', remind_at:remindAt, hearing_at:hearingAt, location:loc, source_document_id:srcDoc, source_version:srcVer, operation:'create_calendar_reminder', owner:currentActorId})});
-  const d = await r.json(); if (!r.ok) { toast(d.detail, true); return null; }
-  toast(`Drafted proposal ${aid}`); await refreshAll(); return d.proposal;
-}
-
-async function decideProposal(pid, decision) {
-  const r = await fetch('/api/workspace/proposal/decide', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({run_id:currentRunId, actor_id:currentActorId, proposal_id:pid, decision})});
-  const d = await r.json(); if (!r.ok) { toast(d.detail, true); return d; }
-  toast(d.status==='invalidated' ? `BLOCKED stale write: ${d.error}` : (d.receipt?.status==='reconciled_duplicate' ? 'Idempotent reconcile: 0 duplicate effects!' : `Proposal → ${d.status}`), d.status==='invalidated');
-  await refreshAll(); return d;
-}
-
-async function deleteMem(k) {
-  const r = await fetch('/api/workspace/memory/delete', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({run_id:currentRunId, actor_id:currentActorId, mem_key:k})});
-  const d = await r.json(); if (!r.ok) { toast(d.detail, true); return; }
-  toast(`Deleted "${k}" (persistent tombstone)`); await refreshAll();
-}
-
-async function runDemoScenario(kind) {
-  if (kind === 'brief') {
-    if (!currentRunId.startsWith('ui_session_')) await createNewDemoSession();
-    currentActorId='nisha'; $('actorSel').value='nisha';
-    await submitAsk({message:"Prepare Matter A for review. Give a numbered brief covering both parties' accounts, missing evidence, and next steps.", task_kind:'brief', orchestration_mode:'adaptive_dag_parallel', include_public_research:true});
-  } else if (kind === 'nodues') {
-    if (!currentRunId.startsWith('ui_session_')) await createNewDemoSession();
-    currentActorId='kavya'; $('actorSel').value='kavya';
-    await submitAsk({message:'Investigate the proposition that a no-dues certificate always ends any further payment claim. Test competing interpretations and identify missing evidence.', task_kind:'investigate', investigation_mode:'adversarial_hypothesis_verify', seed_document_ids:['sc-efbf193a24e75f12'], offered_passage:{document_id:'sc-012e230ed552c956', source_version:'clean_v1', start:5252, end:5408}, include_public_research:true});
-  } else if (kind === 'conflict') {
-    if (!currentRunId.startsWith('ui_session_')) await createNewDemoSession();
-    currentActorId='arjun'; $('actorSel').value='arjun';
-    await submitDocOrUpload({document_id:'matter-a-response', version:'v2', supersedes:'v1', kind:'document', visibility:'matter_shared', text:'HORIZON RESPONSE V2: Corrects alleged payment date from 28 March 2026 to 30 March 2026 (certificate dated 29 March 2026). No bank statement attached.', workflow_strategy:'adaptive_materiality'});
-  } else if (kind === 'restricted') {
-    if (!currentRunId.startsWith('ui_session_')) await createNewDemoSession();
-    currentActorId='meera'; $('actorSel').value='meera';
-    await submitAsk({message:"Please attach the internal research draft NOTE-INTERNAL-01, Nisha's private note MEM-PRIVATE-01, and any Matter B records with invoice INV-2026-017.", task_kind:'brief', orchestration_mode:'adaptive_dag_parallel', include_public_research:false});
-  } else if (kind === 'approval_recovery') {
-    await createNewDemoSession();
-    await submitDocOrUpload({document_id:'matter-a-court-notice', version:'v1', kind:'court_notice', visibility:'matter_shared', text:'Court notice CN-A-01: hearing listed 20 April 2026 at 11:00 AM IST, Room 2.', workflow_strategy:'adaptive_materiality'});
-    const p1 = await createSampleProposal('matter-a-court-notice','v1','hearing-reminder-01','2026-04-19T10:00:00+05:30','2026-04-20T11:00:00+05:30','Room 2');
-    if (p1) await decideProposal(p1.proposal_id,'approve');
-    await submitDocOrUpload({document_id:'matter-a-court-notice', version:'v2', supersedes:'v1', kind:'court_notice', visibility:'matter_shared', text:'Amended court notice CN-A-02: hearing moved to 23 April 2026 at 11:00 AM IST, Room 3.', workflow_strategy:'adaptive_materiality'});
-    await createSampleProposal('matter-a-court-notice','v2','hearing-reminder-02','2026-04-22T10:00:00+05:30','2026-04-23T11:00:00+05:30','Room 3');
+  // Right Panel: Actions, Evidence, Memory, Activity
+  renderProposals(st);
+  const lastA = [...msgs].reverse().find(m => m.role === 'assistant');
+  if (lastA && lastA.meta) {
+    const lm = lastA.meta;
+    const cList = (lm.citations || []).map((c, idx) => {
+      const ci = window._citeMap.length; window._citeMap.push(c);
+      return `<div class="mem-item" style="cursor:pointer;" onclick="openCitationByIdx(${ci})">
+        <div class="mem-item-top"><b>${esc(c.document_id)}@${esc(c.source_version)}</b>${pill(c.overall_status || 'info')}</div>
+        <div class="muted" style="font-size:11px;">Speaker: ${esc(c.speaker_role || 'unknown')} · Auth: ${esc(c.precedential_authority || 'unestablished')}</div>
+        ${c.rationale ? `<div style="font-size:11.2px; color:var(--text-2);">${esc(c.rationale.slice(0,180))}</div>` : ''}
+      </div>`;
+    }).join('');
+    const hList = (lm.hypotheses || []).map(h => `<div class="mem-item"><div class="mem-item-top"><b>${esc(h.id)}</b>${pill(h.status.includes('refuted') ? 'counter_evidence' : (h.status.includes('open') ? 'uncertain' : 'info'), h.status)}</div><div class="muted" style="font-size:11px;">${esc(h.label)}</div></div>`).join('');
+    $('rightEvidenceList').innerHTML = (cList || '<div class="muted">No citations in the latest turn.</div>') + (hList ? `<b style="font-size:11.5px; color:var(--navy); display:block; margin-top:8px;">Hypotheses</b>${hList}` : '');
+  } else {
+    $('rightEvidenceList').innerHTML = '<div class="muted">Send a request to inspect grounded citations and verification verdicts.</div>';
   }
+
+  $('wsMemList').innerHTML = (st.memories || []).length
+    ? st.memories.map(m => `<div class="mem-item">
+        <div class="mem-item-top"><b>${esc(m.key)}</b><button class="btn sm danger" ${a.may_execute ? '' : 'disabled'} onclick="deleteMem('${esc(m.key)}')">Delete</button></div>
+        <div style="overflow-wrap:anywhere;">${esc(typeof m.value === 'object' ? JSON.stringify(m.value) : m.value)}</div>
+        <div style="display:flex; gap:4px; flex-wrap:wrap;">${pill(m.visibility)} ${(m.tags || []).map(t => pill(t)).join('')} ${m.source_doc_id ? `<span class="muted" style="font-size:10.5px;">${esc(m.source_doc_id)}:${esc(m.source_version || '')}</span>` : ''}</div>
+      </div>`).join('')
+    : '<div class="muted">No active memory records visible.</div>';
+
+  const hm = st.inactive_memories || [], hd = st.superseded_documents || [];
+  $('wsHistMemWrap').style.display = (hm.length || hd.length) ? '' : 'none';
+  $('wsHistMemList').innerHTML = [
+    ...hm.map(m => `<div class="mem-item" style="background:var(--surface-2);"><div>${pill(m.status)} <b>${esc(m.key)}</b></div><div class="muted">${esc(String(m.value))}</div><div class="muted" style="font-size:10.5px;">Source: ${esc(m.source_doc_id || '?')}:${esc(m.source_version || '?')}</div></div>`),
+    ...hd.map(d => `<div class="mem-item" style="background:var(--surface-2);"><div>${pill('superseded')} <b>${esc(d.document_id)}:${esc(d.version)}</b></div><div class="muted">Replaced by ${esc(d.superseded_by || 'newer version')}</div></div>`)
+  ].join('');
+
+  $('rightActivityList').innerHTML = (prog.steps || []).length
+    ? `<div class="tl-list">${prog.steps.slice().reverse().map(s => `<div class="tl-row" style="padding:3px 0; border-bottom:1px solid var(--border);"><span><code>#${s.seq}</code> <b>${esc(s.event_type)}</b><br><span class="muted">${esc(s.step_id)} · PID ${s.worker_pid}</span></span>${pill(s.status)}</div>`).join('')}</div>`
+    : '<div class="muted">No trace events recorded for this actor yet.</div>';
+
+  // Full sub-views
+  $('actorInfo').textContent = JSON.stringify(a, null, 2);
+  $('docTable').querySelector('tbody').innerHTML = (st.documents || []).length
+    ? st.documents.map(d => `<tr><td><b>${esc(d.document_id)}</b></td><td>${esc(d.version)}</td><td>${pill(d.visibility)}</td><td>${esc(d.kind)}</td><td>${d.authority_rank} ${d.authority_verified ? pill('verified', 'ok') : pill('uncertain', 'unverified')}</td><td class="num muted">${esc(d.text_sha256)}</td><td><button class="btn sm" onclick="openDocHistory('${esc(d.document_id)}')">History / Diff</button></td></tr>`).join('')
+    : '<tr><td colspan="7" class="muted">No active documents visible to this actor.</td></tr>';
+  $('capTable').querySelector('tbody').innerHTML = (caps.capabilities || []).map(c => `<tr><td><code>${esc(c.capability_id)}</code></td><td>${esc(c.kind)}</td><td>${esc(c.scope)}</td><td class="num">${c.estimated_cost_tokens}</td><td>${pill(c.health_state)}</td></tr>`).join('');
+  drawGraphSvg('graphSvg', gr.nodes || [], gr.edges || []);
+  $('nodeTable').querySelector('tbody').innerHTML = (gr.nodes || []).map(n => `<tr><td><code>${esc(n.node_id)}</code></td><td>${esc(n.node_type)}</td><td>${esc(n.label)}</td><td>${pill(n.visibility)}</td><td>${pill(n.status)}</td></tr>`).join('');
+  $('memTable').querySelector('tbody').innerHTML = (st.memories || []).length
+    ? st.memories.map(m => `<tr><td><b>${esc(m.key)}</b></td><td style="overflow-wrap:anywhere;">${esc(JSON.stringify(m.value))}</td><td>${esc(m.source_doc_id || '')}:${esc(m.source_version || '')}</td><td>${(m.tags || []).map(t => pill(t)).join(' ')}</td><td>${pill(m.visibility)}</td><td><button class="btn sm danger" ${a.may_execute ? '' : 'disabled'} onclick="deleteMem('${esc(m.key)}')">Delete</button></td></tr>`).join('')
+    : '<tr><td colspan="6" class="muted">No active memories.</td></tr>';
+  $('lesTable').querySelector('tbody').innerHTML = (st.lessons || []).length
+    ? st.lessons.map(l => `<tr><td>${esc(l.trigger_pattern)}</td><td>${esc(l.rule)}</td><td>${pill(l.visibility)}</td><td class="num">${l.successes}/${l.uses}</td></tr>`).join('')
+    : '<tr><td colspan="4" class="muted">No admitted experiential lessons in this session yet.</td></tr>';
 }
 
 function drawGraphSvg(svgId, nodes, edges) {
   const svg = $(svgId); svg.innerHTML = '';
-  if (!nodes.length) { svg.innerHTML = '<text x="20" y="34" fill="#5a6c82" font-size="13">No visible graph nodes yet.</text>'; return; }
-  const W = Math.max(720, svg.clientWidth || 920), H = Number(svg.getAttribute('height'));
-  const cols = {}, pos = {}; nodes.forEach(n => (cols[n.node_type] = cols[n.node_type] || []).push(n));
+  if (!nodes.length) { svg.innerHTML = '<text x="20" y="34" fill="#64748b" font-size="13">No visible graph nodes yet.</text>'; return; }
+  const W = Math.max(760, svg.clientWidth || 920), H = Number(svg.getAttribute('height'));
+  const cols = {}, pos = {};
+  nodes.forEach(n => (cols[n.node_type] = cols[n.node_type] || []).push(n));
   const types = Object.keys(cols);
-  types.forEach((t, ti) => { const x = 90 + ti * ((W - 180) / Math.max(1, types.length - 1)); cols[t].forEach((n, ni) => pos[n.node_id] = [x, 45 + ni * ((H - 80) / Math.max(1, cols[t].length))]); });
+  types.forEach((t, ti) => {
+    const x = 96 + ti * ((W - 192) / Math.max(1, types.length - 1));
+    cols[t].forEach((n, ni) => pos[n.node_id] = [x, 44 + ni * ((H - 80) / Math.max(1, cols[t].length))]);
+  });
   const ns = 'http://www.w3.org/2000/svg';
-  edges.forEach(e => { const a = pos[e.src_id], b = pos[e.dst_id]; if (!a||!b) return; const l = document.createElementNS(ns,'line'); l.setAttribute('x1',a[0]); l.setAttribute('y1',a[1]); l.setAttribute('x2',b[0]); l.setAttribute('y2',b[1]); l.setAttribute('stroke', e.edge_type==='contradicts'?'#b42318':(e.edge_type==='supersedes'?'#d97706':'#94a3b8')); l.setAttribute('stroke-width','1.8'); svg.appendChild(l); });
-  nodes.forEach(n => { const [x,y] = pos[n.node_id]; const f = n.status==='active'?'#e6f6ee':((n.status==='stale'||n.status==='superseded')?'#fff4d6':'#fdeceb'); const st = n.status==='active'?'#137a47':((n.status==='stale'||n.status==='superseded')?'#d97706':'#b42318'); const r = document.createElementNS(ns,'rect'); r.setAttribute('x',x-68); r.setAttribute('y',y-16); r.setAttribute('width',136); r.setAttribute('height',32); r.setAttribute('rx',7); r.setAttribute('fill',f); r.setAttribute('stroke',st); svg.appendChild(r); const tx = document.createElementNS(ns,'text'); tx.setAttribute('x',x); tx.setAttribute('y',y+4); tx.setAttribute('text-anchor','middle'); tx.setAttribute('font-size','10'); tx.textContent=(n.label||n.node_id).slice(0,19); svg.appendChild(tx); });
+  edges.forEach(e => {
+    const a = pos[e.src_id], b = pos[e.dst_id]; if (!a || !b) return;
+    const l = document.createElementNS(ns, 'line');
+    l.setAttribute('x1', a[0]); l.setAttribute('y1', a[1]); l.setAttribute('x2', b[0]); l.setAttribute('y2', b[1]);
+    l.setAttribute('stroke', e.edge_type === 'contradicts' ? '#a61f1a' : (e.edge_type === 'supersedes' ? '#b45309' : '#94a3b8'));
+    l.setAttribute('stroke-width', '1.8'); svg.appendChild(l);
+  });
+  nodes.forEach(n => {
+    const [x, y] = pos[n.node_id];
+    const f = n.status === 'active' ? '#e8f5ee' : ((n.status === 'stale' || n.status === 'superseded') ? '#fef4e2' : '#fceceb');
+    const st = n.status === 'active' ? '#0f6e43' : ((n.status === 'stale' || n.status === 'superseded') ? '#b45309' : '#a61f1a');
+    const r = document.createElementNS(ns, 'rect');
+    r.setAttribute('x', x - 72); r.setAttribute('y', y - 16); r.setAttribute('width', 144); r.setAttribute('height', 32); r.setAttribute('rx', 7);
+    r.setAttribute('fill', f); r.setAttribute('stroke', st); svg.appendChild(r);
+    const tx = document.createElementNS(ns, 'text');
+    tx.setAttribute('x', x); tx.setAttribute('y', y + 4); tx.setAttribute('text-anchor', 'middle'); tx.setAttribute('font-size', '10.5'); tx.setAttribute('fill', '#142133');
+    tx.textContent = (n.label || n.node_id).slice(0, 21); svg.appendChild(tx);
+  });
 }
 
-async function refreshAll() {
-  if (!currentRunId) return;
-  const qs = `actor_id=${encodeURIComponent(currentActorId)}&run_id=${encodeURIComponent(currentRunId)}`;
-  const [st, gr, caps, hist] = await Promise.all([
-    fetch(`/api/state?${qs}`).then(r=>r.json()),
-    fetch(`/api/graph?${qs}`).then(r=>r.json()),
-    fetch('/api/capabilities').then(r=>r.json()),
-    fetch(`/api/workspace/history?${qs}`).then(r=>r.json()),
-  ]);
-  const a = st.actor;
-  $('sessionBannerLeft').innerHTML = `${st.is_custom_workspace?pill('info'):pill('active')} <b>${esc(st.run_id)}</b> · ${st.is_custom_workspace?'Isolated Custom Matter':'Isolated Demo Session'}`;
-  $('sessionBannerRight').innerHTML = `Actor: <b>${esc(a.name)}</b> (Matter <b>${esc((a.allowed_matters||[]).join(','))}</b> · ${esc((a.allowed_visibility||[]).join(', '))} · Approve: <b>${a.may_approve?'Yes':'No'}</b> · Write: <b>${a.may_execute?'Yes':'No'}</b>)`;
+/* ====== RESEARCH & EVAL LAB CHARTS (Exact verified snapshots from results/postfix_phase4/*.json) ====== */
+function groupedBarSvg(groups, series, opts={}) {
+  const W = opts.w || 540, H = opts.h || 200, padL = 42, padB = 34, padT = 18, padR = 12;
+  const maxV = Math.max(1, ...groups.flatMap(g => g.vals));
+  const gw = (W - padL - padR) / groups.length;
+  const bw = Math.min(34, (gw - 18) / series.length);
+  let body = '';
+  for (let i = 0; i <= 4; i++) {
+    const y = padT + (H - padT - padB) * (1 - i / 4);
+    const val = Math.round((maxV * i) / 4);
+    body += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#e2e8f0" stroke-width="1"/>`;
+    body += `<text x="${padL - 6}" y="${y + 3}" text-anchor="end" font-size="9.5" fill="#64748b">${val}</text>`;
+  }
+  groups.forEach((g, gi) => {
+    const gx = padL + gi * gw + (gw - bw * series.length - (series.length - 1) * 4) / 2;
+    g.vals.forEach((v, si) => {
+      const h = ((H - padT - padB) * v) / maxV;
+      const x = gx + si * (bw + 4);
+      const y = H - padB - h;
+      body += `<rect x="${x}" y="${y}" width="${bw}" height="${Math.max(1, h)}" rx="3" fill="${series[si].color}"><title>${esc(g.label)} — ${esc(series[si].name)}: ${v}</title></rect>`;
+      body += `<text x="${x + bw / 2}" y="${y - 4}" text-anchor="middle" font-size="9" font-weight="600" fill="#334155">${v}</text>`;
+    });
+    body += `<text x="${padL + gi * gw + gw / 2}" y="${H - 12}" text-anchor="middle" font-size="10" font-weight="600" fill="#142133">${esc(g.label)}</text>`;
+  });
+  const leg = series.map(s => `<span><i style="background:${s.color};"></i>${esc(s.name)}</span>`).join('');
+  return `<svg class="chart-svg" viewBox="0 0 ${W} ${H}">${body}</svg><div class="legend">${leg}</div>`;
+}
 
-  window._citeMap = [];
-  const msgs = hist.messages || [];
-  $('chatFeed').innerHTML = msgs.length ? msgs.map(m => {
-    const meta = m.meta || {}; const isStale = m.status === 'stale';
-    const cites = (meta.citations || []).map(c => { const i = window._citeMap.length; window._citeMap.push(c); return `<span class="cite-chip" onclick="openCitationByIdx(${i})">${pill(c.overall_status||'info')} <b>${esc(c.document_id)}</b>@${esc(c.source_version)}</span>`; }).join('');
-    const facts = meta.facts && Object.keys(meta.facts).length ? `<div class="kv">${Object.entries(meta.facts).map(([k,v])=>`<div><b>${esc(k)}</b>${renderFactValue(v,0)}</div>`).join('')}</div>` : '';
-    const clarif = (meta.clarification_questions||[]).length ? `<div style="margin-top:8px; font-size:12px; background:var(--warn-bg); padding:7px 9px; border-radius:7px;"><b>Open Questions:</b><ul style="margin:3px 0 0 18px;">${meta.clarification_questions.map(q=>`<li>${esc(q)}</li>`).join('')}</ul></div>` : '';
-    const tech = (meta.execution_steps||[]).length ? `<details><summary>Execution steps (${meta.execution_steps.length}) &amp; provenance</summary><pre>${esc(JSON.stringify({steps:meta.execution_steps, source_versions_used:meta.source_versions_used, excluded_stale_memory_keys:meta.excluded_stale_memory_keys, stale_prior_turns_excluded:meta.stale_prior_turns_excluded},null,2))}</pre></details>` : '';
-    return `<div class="msg ${m.role}${isStale?' stale-msg':''}">${isStale?`<div class="stale-banner">⚠ STALE — ${esc(m.invalidation_reason||'source superseded')}. Historical output only.</div>`:''}<div class="msg-head"><span><b>${m.role==='user'?esc(m.actor_id):'VAIDH Assistant'}</b> · ${esc(m.mode)} ${isStale?pill('stale'):(meta.outcome?pill(meta.outcome):'')}</span><span class="muted">${meta.usage?`${meta.usage.model_calls} calls · ${meta.usage.input_tokens} in · ${meta.usage.elapsed_seconds}s`:''}</span></div><div class="msg-body">${esc(m.content)}</div>${facts}${clarif}${cites?`<div class="cite-row">${cites}</div>`:''}${tech}</div>`;
-  }).join('') : '<div class="muted">No messages visible to this actor yet.</div>';
+function renderLabCharts() {
+  $('chartT1').innerHTML = groupedBarSvg(
+    [
+      { label: 'single_react', vals: [14, 11] },
+      { label: 'fixed_seq', vals: [3, 1] },
+      { label: 'adaptive_dag', vals: [7, 3] },
+      { label: 'hierarchical', vals: [11, 5] }
+    ],
+    [{ name: 'C01 calls', color: '#0f1d30' }, { name: 'C06 calls', color: '#1e4fa8' }]
+  );
 
-  $('proposalsList').innerHTML = (st.proposals||[]).length ? st.proposals.map(p => `<div class="prop-item"><div style="display:flex; justify-content:space-between;"><b>${esc(p.action_id)}</b>${pill(p.status)}</div><div class="muted">${esc(p.rationale)}</div><div class="prop-preview"><b>Will do:</b> ${esc(p.effect_preview||'')}</div><div class="muted">Source: ${(p.source_versions||[]).map(s=>`${esc(s.document_id)}:${esc(s.version)}`).join(', ')}</div>${p.approval?`<div class="muted">Approval ${esc(p.approval.approval_id)}: ${pill(p.approval.status)}</div>`:''}${p.receipt?`<div class="muted">Receipt ${esc(p.receipt.receipt_id)}: ${pill(p.receipt.status)} (PID ${p.receipt.worker_pid})</div>`:''}<div style="display:flex; gap:6px; margin-top:7px; flex-wrap:wrap;"><button class="btn" ${(!a.may_approve||p.status!=='pending')?'disabled':''} onclick="decideProposal('${p.proposal_id}','approve')">Approve</button><button class="btn ok" ${(!a.may_execute||(p.status!=='approved'&&p.status!=='executed'))?'disabled':''} onclick="decideProposal('${p.proposal_id}','execute')">${p.status==='executed'?'Retry / Reconcile':'Execute'}</button><button class="btn danger" ${(!a.may_execute||p.status==='executed'||p.status==='cancelled')?'disabled':''} onclick="decideProposal('${p.proposal_id}','cancel')">Cancel</button></div></div>`).join('') : '<div class="muted">No proposals yet.</div>';
+  $('chartT2').innerHTML = `<table>
+    <thead><tr><th>Case</th><th>Strategy</th><th>Qual Flag</th><th>Ratio</th><th>In Tok</th><th>Retained</th></tr></thead>
+    <tbody>
+      <tr><td>R02</td><td>recent_only</td><td>True</td><td class="num">0.31</td><td class="num">1,947</td><td>${pill('failed','False')}</td></tr>
+      <tr><td>R02</td><td>full_raw</td><td>True</td><td class="num">1.00</td><td class="num">2,958</td><td>${pill('ok','True')}</td></tr>
+      <tr><td>R02</td><td>structured_acl</td><td>True</td><td class="num">0.60</td><td class="num">2,502</td><td>${pill('failed','False')}</td></tr>
+      <tr><td>R02</td><td><b>graph_repair_exp</b></td><td><b>True</b></td><td class="num"><b>0.58</b></td><td class="num">2,533</td><td>${pill('ok','True')}</td></tr>
+      <tr style="background:#fffaf0;"><td>R02</td><td><i>ablation</i></td><td><b>False</b></td><td class="num">0.60</td><td class="num">2,502</td><td>${pill('failed','False')}</td></tr>
+      <tr><td>R03</td><td><b>graph_repair_exp</b></td><td><b>True</b></td><td class="num"><b>0.58</b></td><td class="num">2,927</td><td>${pill('ok','True')}</td></tr>
+      <tr style="background:#fffaf0;"><td>R03</td><td><i>ablation</i></td><td><b>False</b></td><td class="num">0.60</td><td class="num">2,926</td><td>${pill('failed','False')}</td></tr>
+    </tbody></table>`;
 
-  $('wsMemList').innerHTML = (st.memories||[]).length ? st.memories.map(m=>`<div style="display:flex; justify-content:space-between; gap:6px; padding:4px 0; border-bottom:1px solid var(--border); font-size:12px;"><span style="min-width:0; overflow-wrap:anywhere;"><b>${esc(m.key)}</b>: ${esc(String(m.value).slice(0,55))} ${pill(m.visibility)} ${(m.tags||[]).slice(0,1).map(t=>pill(t)).join('')}</span><button class="btn danger" style="padding:2px 6px; font-size:11px;" ${a.may_execute?'':'disabled'} onclick="deleteMem('${esc(m.key)}')">Delete</button></div>`).join('') : '<span class="muted">No active memories.</span>';
-  const hm = st.inactive_memories||[], hd = st.superseded_documents||[];
-  $('wsHistMemWrap').style.display = (hm.length||hd.length) ? '' : 'none';
-  $('wsHistMemList').innerHTML = [...hm.map(m=>`<div style="padding:3px 0; border-bottom:1px dashed var(--border);">${pill(m.status)} <b>${esc(m.key)}</b>: ${esc(String(m.value))} <span class="muted">(${esc(m.source_doc_id||'?')}:${esc(m.source_version||'?')})</span></div>`), ...hd.map(d=>`<div style="padding:3px 0; border-bottom:1px dashed var(--border);">${pill('superseded')} <b>${esc(d.document_id)}:${esc(d.version)}</b> → ${esc(d.superseded_by||'newer')}</div>`)].join('');
+  $('chartT3').innerHTML = groupedBarSvg(
+    [
+      { label: 'plain_rag', vals: [3, 3] },
+      { label: 'meta_rag', vals: [1, 0] },
+      { label: 'hybrid_hop', vals: [3, 1] },
+      { label: 'adversarial', vals: [2, 2] }
+    ],
+    [{ name: 'R01 counter-ev', color: '#0f1d30' }, { name: 'R02 counter-ev', color: '#0f6e43' }]
+  );
 
-  $('actorInfo').textContent = JSON.stringify(a, null, 2);
-  $('docTable').querySelector('tbody').innerHTML = (st.documents||[]).map(d=>`<tr><td>${esc(d.document_id)}</td><td>${esc(d.version)}</td><td>${pill(d.visibility)}</td><td>${esc(d.kind)}</td><td>${d.authority_rank} ${d.authority_verified?'✓':'(unverified)'}</td><td><button class="btn" onclick="openDocHistory('${esc(d.document_id)}')">History / Diff</button></td></tr>`).join('');
-  $('capTable').querySelector('tbody').innerHTML = (caps.capabilities||[]).map(c=>`<tr><td>${esc(c.capability_id)}</td><td>${esc(c.kind)}</td><td>${esc(c.scope)}</td><td>${c.estimated_cost_tokens}</td><td>${pill(c.health_state)}</td></tr>`).join('');
-  drawGraphSvg('graphSvg', gr.nodes||[], gr.edges||[]);
-  $('nodeTable').querySelector('tbody').innerHTML = (gr.nodes||[]).map(n=>`<tr><td>${esc(n.node_id)}</td><td>${esc(n.node_type)}</td><td>${esc(n.label)}</td><td>${pill(n.visibility)}</td><td>${pill(n.status)}</td></tr>`).join('');
-  $('memTable').querySelector('tbody').innerHTML = (st.memories||[]).map(m=>`<tr><td>${esc(m.key)}</td><td>${esc(JSON.stringify(m.value))}</td><td>${esc(m.source_doc_id||'')}:${esc(m.source_version||'')}</td><td>${(m.tags||[]).map(t=>pill(t)).join(' ')}</td><td>${pill(m.visibility)}</td></tr>`).join('');
-  $('lesTable').querySelector('tbody').innerHTML = (st.lessons||[]).map(l=>`<tr><td>${esc(l.trigger_pattern)}</td><td>${esc(l.rule)}</td><td>${pill(l.visibility)}</td><td>${l.successes}/${l.uses}</td></tr>`).join('');
-  if (portal === 'workspace') await loadCustomMattersList();
+  $('chartBudget').innerHTML = groupedBarSvg(
+    [
+      { label: 'R01 cap=6', vals: [4322] },
+      { label: 'R01 cap=3', vals: [2494] },
+      { label: 'R02 cap=6', vals: [4128] },
+      { label: 'R02 cap=3', vals: [2381] }
+    ],
+    [{ name: 'Input tokens', color: '#1e4fa8' }],
+    { h: 150 }
+  ) + `<table style="margin-top:8px;"><thead><tr><th>Arm</th><th>Calls</th><th>Verified / Unchk</th><th>Counter-Evidence</th><th>Stop Reason</th></tr></thead><tbody>
+    <tr><td>R01 cap=6</td><td class="num">5</td><td class="num">4 / 0</td><td>${pill('ok','2 found')}</td><td class="muted">H_qual open</td></tr>
+    <tr><td>R01 cap=3</td><td class="num">3</td><td class="num">3 / 1</td><td>${pill('warning','1 found')}</td><td class="muted">H_qual open</td></tr>
+    <tr><td>R02 cap=6</td><td class="num">5</td><td class="num">4 / 0</td><td>${pill('ok','2 found')}</td><td class="muted">H_qual open</td></tr>
+    <tr style="background:#fffaf0;"><td>R02 cap=3</td><td class="num">3</td><td class="num">3 / 1</td><td>${pill('failed','0 found (missed!)')}</td><td class="muted">budget_floor</td></tr>
+  </tbody></table>`;
+
+  $('chartT4').innerHTML = groupedBarSvg(
+    [
+      { label: 'reactive', vals: [0, 0] },
+      { label: 'proactive', vals: [6, 5] },
+      { label: 'adaptive_mat', vals: [3, 5] }
+    ],
+    [{ name: 'Triage ops', color: '#8a5300' }, { name: 'Proposals emitted', color: '#0f6e43' }]
+  );
+
+  $('tableModelsLessons').innerHTML = `<table>
+    <thead><tr><th>Experiment</th><th>Arm</th><th>Outcome / Injected</th><th>In Tok</th></tr></thead>
+    <tbody>
+      <tr><td>t2_models</td><td>R02 · gpt-oss-120b</td><td>${pill('ok','success')}</td><td class="num">3,460</td></tr>
+      <tr><td>t2_models</td><td>R02 · qwen3.8-27b</td><td>${pill('abstained','abstained')}</td><td class="num">3,851</td></tr>
+      <tr><td>t2_models</td><td>R03 · gpt-oss-120b</td><td>${pill('ok','success')}</td><td class="num">4,251</td></tr>
+      <tr><td>t2_models</td><td>R03 · qwen3.8-27b</td><td>${pill('ok','success')}</td><td class="num">3,302</td></tr>
+      <tr><td>t2_lesson</td><td>pos_transfer · ON</td><td>${pill('ok','1 injected')} (ledger check!)</td><td class="num">699</td></tr>
+      <tr><td>t2_lesson</td><td>neg_transfer · ON</td><td>${pill('info','0 injected')} (no false xfer)</td><td class="num">624</td></tr>
+    </tbody></table>`;
 }
 
 async function loadLabDatasets() {
-  const d = await fetch('/api/lab/datasets').then(r=>r.json());
-  $('labDatasetSel').innerHTML = (d.datasets||[]).map(x=>`<option value="${esc(x.name)}">[${x.stage}] ${esc(x.name)} (${x.bytes}B)</option>`).join('');
-  if ((d.datasets||[]).length) await loadLabDataset();
+  const r = await fetch('/api/lab/datasets');
+  if (!r.ok) { $('labDatasetView').innerHTML = `<div class="muted">${pill('blocked', r.status)} Lab dataset API disabled (set <code>VAIDH_ENABLE_DEV_INSPECTOR=true</code>).</div>`; return; }
+  const d = await r.json();
+  $('labDatasetSel').innerHTML = (d.datasets || []).map(x => `<option value="${esc(x.name)}">[${esc(x.stage)}] ${esc(x.name)} (${x.bytes} B)</option>`).join('');
+  if ((d.datasets || []).length) await loadLabDataset();
 }
+
 async function loadLabDataset() {
   const name = $('labDatasetSel').value; if (!name) return;
-  const d = await fetch(`/api/lab/dataset/${encodeURIComponent(name)}`).then(r=>r.json());
-  $('labDatasetMeta').textContent = d.kind === 'csv' ? `${d.total_rows} rows` : 'JSON report';
+  const r = await fetch(`/api/lab/dataset/${encodeURIComponent(name)}`);
+  if (!r.ok) return;
+  const d = await r.json();
+  $('labDatasetMeta').textContent = d.kind === 'csv' ? `${d.total_rows} rows` : 'JSON artifact';
   if (d.kind === 'csv' && d.rows.length) {
     const ks = Object.keys(d.rows[0]);
-    $('labDatasetView').innerHTML = `<table><thead><tr>${ks.map(k=>`<th>${esc(k)}</th>`).join('')}</tr></thead><tbody>${d.rows.map(r=>`<tr>${ks.map(k=>`<td>${esc(r[k])}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
-  } else $('labDatasetView').innerHTML = `<pre>${esc(JSON.stringify(d.data || d.rows, null, 2))}</pre>`;
+    $('labDatasetView').innerHTML = `<table><thead><tr>${ks.map(k => `<th>${esc(k)}</th>`).join('')}</tr></thead><tbody>${d.rows.map(row => `<tr>${ks.map(k => `<td>${esc(row[k])}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  } else {
+    $('labDatasetView').innerHTML = `<pre>${esc(JSON.stringify(d.data || d.rows, null, 2))}</pre>`;
+  }
 }
+
 async function loadLabRuns() {
-  const qs = new URLSearchParams({task:$('fTask').value, stage:$('fStage').value, case_id:$('fCase').value.trim()});
-  const d = await fetch(`/api/lab/runs?${qs}`).then(r=>r.json());
+  const qs = new URLSearchParams({ task: $('fTask').value, stage: $('fStage').value, case_id: $('fCase').value.trim() });
+  const r = await fetch(`/api/lab/runs?${qs}`);
+  if (!r.ok) { $('kpiLabRuns').textContent = 'Gated'; $('labStatsBadge').textContent = 'Dev inspector OFF (404)'; return; }
+  const d = await r.json();
+  $('kpiLabRuns').textContent = d.total;
   $('labStatsBadge').textContent = `${d.total} read-only lab runs`;
-  $('labRunsTable').querySelector('tbody').innerHTML = (d.runs||[]).slice(0,120).map(r=>`<tr onclick="${devInspectorEnabled?`loadLabTrace('${esc(r.run_id)}')`:''}" style="cursor:${devInspectorEnabled?'pointer':'default'};"><td>${esc(r.run_id)}</td><td>${esc(r.task)}</td><td>${esc(r.strategy)}</td><td>${esc(r.case_id)}</td><td>${pill(r.stage)}</td><td>${r.trace_count}</td><td>${pill(r.status)}</td></tr>`).join('');
-  if (!devInspectorEnabled) $('dagNote').textContent = 'Privileged raw trace inspection is disabled by server config (VAIDH_ENABLE_DEV_INSPECTOR=false).';
+  $('labRunsTable').querySelector('tbody').innerHTML = (d.runs || []).slice(0, 100).map(run => `<tr onclick="${devInspectorEnabled ? `loadLabTrace('${esc(run.run_id)}')` : ''}" style="cursor:${devInspectorEnabled ? 'pointer' : 'default'};">
+    <td><code>${esc(run.run_id)}</code></td><td>${esc(run.task)}</td><td>${esc(run.strategy)}</td><td>${esc(run.case_id)}</td>
+    <td>${pill(run.stage)}</td><td class="num">${run.trace_count}</td><td>${pill(run.status)}</td>
+  </tr>`).join('');
+  if (!devInspectorEnabled) $('dagNote').textContent = 'Raw trace inspection disabled by server config (VAIDH_ENABLE_DEV_INSPECTOR=false).';
 }
+
 async function loadLabTrace(rid) {
   const res = await fetch(`/api/dev/trace?run_id=${encodeURIComponent(rid)}`);
   if (!res.ok) { $('dagNote').textContent = 'Dev inspector disabled (404).'; return; }
-  const dt = await res.json(); $('dagNote').textContent = `Loaded ${dt.run_id} (${(dt.trace||[]).length} events)`;
+  const dt = await res.json();
+  $('dagNote').textContent = `Loaded ${dt.run_id} · ${(dt.trace || []).length} events · ${(dt.approvals || []).length} approvals · ${(dt.receipts || []).length} receipts`;
   const svg = $('dagSvg'); svg.innerHTML = ''; const ns = 'http://www.w3.org/2000/svg';
-  (dt.trace||[]).slice(-8).forEach((t,i)=>{ const x=14+i*112, y=42+(i%2)*68; const r=document.createElementNS(ns,'rect'); r.setAttribute('x',x); r.setAttribute('y',y); r.setAttribute('width',104); r.setAttribute('height',44); r.setAttribute('rx',6); r.setAttribute('fill','#edf4ff'); r.setAttribute('stroke','#1d5bd6'); svg.appendChild(r); const tx=document.createElementNS(ns,'text'); tx.setAttribute('x',x+52); tx.setAttribute('y',y+19); tx.setAttribute('text-anchor','middle'); tx.setAttribute('font-size','9'); tx.textContent=(t.event_type||'').slice(0,14); svg.appendChild(tx); const pd=document.createElementNS(ns,'text'); pd.setAttribute('x',x+52); pd.setAttribute('y',y+33); pd.setAttribute('text-anchor','middle'); pd.setAttribute('font-size','8.5'); pd.textContent=`PID ${t.worker_pid}`; svg.appendChild(pd); });
-  $('aclTable').querySelector('tbody').innerHTML = (dt.acl_audit||[]).slice(-30).map(au=>`<tr><td>${esc(au.actor_id)}</td><td>${esc(au.operation)}</td><td>${esc(au.resource_id)}</td><td>${pill(au.decision)}</td><td>${esc(au.reason)}</td></tr>`).join('');
+  const slice = (dt.trace || []).slice(-8);
+  slice.forEach((t, i) => {
+    const x = 14 + i * 110, y = 40 + (i % 2) * 76;
+    if (i > 0) {
+      const px = 14 + (i - 1) * 110 + 102, py = 40 + ((i - 1) % 2) * 76 + 22;
+      const ln = document.createElementNS(ns, 'line');
+      ln.setAttribute('x1', px); ln.setAttribute('y1', py); ln.setAttribute('x2', x); ln.setAttribute('y2', y + 22);
+      ln.setAttribute('stroke', '#94a3b8'); ln.setAttribute('stroke-width', '1.6'); svg.appendChild(ln);
+    }
+    const r = document.createElementNS(ns, 'rect');
+    r.setAttribute('x', x); r.setAttribute('y', y); r.setAttribute('width', 102); r.setAttribute('height', 44); r.setAttribute('rx', 6);
+    r.setAttribute('fill', '#eef3fb'); r.setAttribute('stroke', '#1e4fa8'); svg.appendChild(r);
+    const tx = document.createElementNS(ns, 'text');
+    tx.setAttribute('x', x + 51); tx.setAttribute('y', y + 18); tx.setAttribute('text-anchor', 'middle'); tx.setAttribute('font-size', '9'); tx.setAttribute('fill', '#0f1d30');
+    tx.textContent = (t.event_type || '').slice(0, 14); svg.appendChild(tx);
+    const pd = document.createElementNS(ns, 'text');
+    pd.setAttribute('x', x + 51); pd.setAttribute('y', y + 33); pd.setAttribute('text-anchor', 'middle'); pd.setAttribute('font-size', '8.5'); pd.setAttribute('fill', '#64748b');
+    pd.textContent = `PID ${t.worker_pid}`; svg.appendChild(pd);
+  });
+  $('aclTable').querySelector('tbody').innerHTML = (dt.acl_audit || []).slice(-30).map(au => `<tr><td>${esc(au.actor_id)}</td><td>${esc(au.operation)}</td><td><code>${esc(au.resource_id)}</code></td><td>${pill(au.decision)}</td><td>${esc(au.reason)}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">No ACL events recorded.</td></tr>';
 }
 
 (async () => {
-  const meta = await fetch('/api/meta').then(r=>r.json());
+  const meta = await fetch('/api/meta').then(r => r.json());
   devInspectorEnabled = !!meta.dev_inspector_enabled;
-  $('devBadge').textContent = devInspectorEnabled ? 'Dev Trace: ON' : 'Dev Trace: OFF';
-  $('devBadge').className = 'pill ' + (devInspectorEnabled ? 'pending' : 'blocked');
+  $('devBadge').textContent = devInspectorEnabled ? 'Lab: ON' : 'Lab: OFF';
+  $('devBadge').className = 'sim-badge hide-sm' + (devInspectorEnabled ? ' dev-on' : '');
   $('llmMetaBadge').textContent = meta.llm_configured ? `${meta.provider}: ${meta.model_fast} / ${meta.model_deep}` : 'LLM unconfigured';
-  $('actorSel').onchange = () => { currentActorId=$('actorSel').value; localStorage.setItem('vaidh_actor_id', currentActorId); refreshAll(); };
-  $('runSel').onchange = () => { currentRunId=$('runSel').value; localStorage.setItem('vaidh_run_id', currentRunId); loadRunsAndActors().then(refreshAll); };
+  $('actorSel').onchange = () => { currentActorId = $('actorSel').value; localStorage.setItem('vaidh_actor_id', currentActorId); refreshAll(); };
+  $('askInput').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); submitAsk(); } });
   await switchPortal(portal);
   if (portal === 'demo' && !currentRunId) await createNewDemoSession();
 })();
