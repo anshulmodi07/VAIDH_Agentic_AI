@@ -482,9 +482,10 @@ class Orchestrator:
             consecutive_failures = 0
             out: dict[str, Any] | None = None
             avail_tools = [c["id"] for c in self._healthy_capability_summary(include_public_research)]
-            if self.llm.config.is_llm_configured() and (max_model_calls - self.llm.model_calls) >= 2:
+            eff_cap = min(max_model_calls, self.llm.budget_cap) if self.llm.budget_cap is not None else max_model_calls
+            if self.llm.config.is_llm_configured() and (eff_cap - self.llm.model_calls) >= 2:
                 step_i = 0
-                while (max_model_calls - self.llm.model_calls) >= 2 and step_i < max(1, max_model_calls - 1):
+                while (eff_cap - self.llm.model_calls) >= 2 and step_i < max(1, eff_cap - 1):
                     t0 = _utc_iso()
                     sys_p = (
                         "You are a ReAct legal assistant. Choose ONE next tool call OR finish when evidence suffices. "
@@ -494,7 +495,7 @@ class Orchestrator:
                     try:
                         resp = self.llm.complete(
                             system_prompt=sys_p,
-                            user_prompt=json.dumps({"goal": goal[:800], "step": step_i + 1, "remaining_calls": max_model_calls - self.llm.model_calls, "observations": observations[-5:]}, ensure_ascii=False),
+                            user_prompt=json.dumps({"goal": goal[:800], "step": step_i + 1, "remaining_calls": eff_cap - self.llm.model_calls, "observations": observations[-5:]}, ensure_ascii=False),
                             tier="T1_fast", json_mode=True, kind="react_step",
                         )
                         parsed = json.loads(resp.text)

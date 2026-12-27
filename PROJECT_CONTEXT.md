@@ -1,8 +1,8 @@
 # PROJECT_CONTEXT.md — Living Project State
 
 **Project:** IIT Kanpur Exploration Lab — VAIDH Agentic AI Developer Assignment
-**Status:** **Review 8 Focused Fix COMPLETE (`docs/REVIEW_HANDOFF.md` @ `e238869`) — removed `meta.case_id` fallback from `ExperientialLessonGate._identity_matches()`, propagated unique execution `run_id` end-to-end across `runner.py` → `worker.py` → `store.py` receipts & traces, and bound `run_t2_lesson()` to `rec_res["meta"]["run_id"]`. `148 passed in 43.59s`, `mock_rehearsal_ok: true` (`7/7` assertions, `0` live LLM calls). 8 sections cleared (`t4_wf`, `t1_orch`, `t2_mem`, `t2_models`, `ablation`, `t3_inv`, `budget`, `t5_opt`), `t5_eval` implementation-ready awaiting human labels, ONLY `t2_lesson` paused for targeted Codex verification.** Historical baseline `v1.0-final-freeze` (`b9940a6`, `36/36` `COMMON_36` runs, strict `common/check.py` `t1=3/12`) preserved **completely untouched**.
-**Last Updated:** 2026-12-27 19:33 IST
+**Status:** **Phase B Live Experiments IN PROGRESS (`2026-12-27`, extended deadline `29 Dec 2026, 12:00 noon IST`). `v1.1-post-audit-freeze` (`de1c63e`) cleared by Codex for ALL 10 sections; 5/9 cleared sections DONE live (`t4_wf`, `t1_orch`, `t2_mem`, `ablation`, `t2_models`). Minimal 3-file bug-fix tag `v1.1.1-budget-guards` fixes live-discovered `BudgetExhaustedError` crashes in `t2_lesson`/`t3_inv`/`t5_opt` (`148/148` pytest).** Historical baseline `v1.0-final-freeze` (`b9940a6`, `36/36` `COMMON_36` runs, strict `common/check.py` `t1=3/12`) preserved **completely untouched**.
+**Last Updated:** 2026-12-27 20:10 IST
 
 - **Review 8 Exact Run-Isolation Fix (`docs/REVIEW_HANDOFF.md` @ `e238869` → `docs/DEVELOPER_HANDOFF.md`):**
   - Reproduced `e238869` `meta.case_id` fallback (`admitted: true` on unscoped traces matching `CASE_SHARED`).

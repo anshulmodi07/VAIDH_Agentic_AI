@@ -2,6 +2,41 @@
 
 Persistent handoff record between **Antigravity** (sole implementation agent on `main`) and **Codex** (independent reviewer).
 
+- **Frozen Release Tags:**
+  - `v1.0-final-freeze` → `b9940a6` (original untouched baseline & `COMMON_36` `3/12` scores)
+  - `v1.1-post-audit-freeze` → `de1c63e` (cleared by Codex for all 10 sections; **Wave A live runs** `t4_wf`, `t1_orch`, `t2_mem`, `ablation`, `t2_models` executed cleanly at this tag!)
+  - `v1.1.1-budget-guards` → see `git rev-parse HEAD` after this commit (minimal 3-file live-discovered budget-guard bug fix — **zero new features!**)
+
+---
+
+## Live Phase 4 Progress Log (`2026-12-27`, extended deadline `29 Dec 2026, 12:00 noon IST`)
+
+| Section | Code Tag | Model | Status | Key Measured Summary |
+| --- | --- | --- | :---: | --- |
+| **`t4_wf`** | `de1c63e` | None (`0` LLM) | **DONE** | `reactive`: `0` triage/`0` props · `proactive`: `6` triage/`5` props · `adaptive_materiality`: **`3` triage (`−50%`)/`5` props**; all `0` dupes, `6` distinct PIDs, `0` violations |
+| **`t1_orch`** | `de1c63e` | `openai/gpt-oss-120b` | **DONE** | `8/8` `success`, `0` pv. `C01`: `react` `14`/`7,228` tok vs `dag` **`7`/`5,695`** vs `seq` `3`/`2,200` vs `hier` `11`/`6,632`. `C06`: `react` `11`/`4,384` vs `dag` **`3`/`2,811`** vs `seq` `1`/`1,127` |
+| **`t2_mem`** | `de1c63e` | `openai/gpt-oss-120b` | **DONE** | `recent_only` (`0.31`) & `structured_acl` (`0.60`) dropped qual (`False`); `full_raw` (`1.00`) retained (`True`, `3,382` in `R03`); `graph_repair_experiential` (**`0.58`**) retained (`True`, `2,927` in `R03`) |
+| **`ablation`** | `de1c63e` | `openai/gpt-oss-120b` | **DONE** | Single-component `use_qual_compression`: `True` vs `False` kept tokens virtually identical (`R02`: `2,533` vs `2,502`; `R03`: `2,927` vs `2,926`) while qual retention fell **`True` → `False` on both `R02` & `R03`** |
+| **`t2_models`** | `de1c63e` | `120b` vs `qwen3.8-27b` | **DONE** | Initial `6.5s` run hit `429` TPM on `R03` (preserved); `30s` pace passed `4/4`: `R02` `120b`=`success`/`qwen`=`abstained`; `R03` both `success` (`4,251` vs `3,302` in) |
+| **`t2_lesson`** | `de1c63e` → `v1.1.1` | `openai/gpt-oss-120b` | **Retry pending** | Failed run preserved (`runs/postfix_phase4/lesson_source_recovery_d7f809df`): real SQLite timeout→restart(`31740`→`3736`→`28076`)→reconcile→receipt→single effect chain **succeeded**, then hit `BudgetExhaustedError (2/2)` on synthesis retry |
+| **`t3_inv`** | `de1c63e` → `v1.1.1` | `openai/gpt-oss-120b` | **Retry pending** | Hit `BudgetExhaustedError (5/5)` inside `investigator.py:490` `verify_claim()` retry (no `except BudgetExhaustedError` degrade) |
+| **`budget`** | `v1.1.1` | `openai/gpt-oss-120b` | **Pending** | Scheduled after `t3_inv` / quota reset (`28 Dec ~11:00 IST`) |
+| **`t5_opt`** | `de1c63e` → `v1.1.1` | `qwen/qwen3.8-27b` | **Retry pending** | Failed run preserved (`runs/postfix_phase4/t5opt_prompt-static-v1_C01_190ee976`): `single_react` checked `case.max_model_calls=20` ignoring tighter `llm.budget_cap=4`, consuming all 4 calls before `_synthesize()` |
+| **`t5_eval`** | — | — | **Awaiting human CSV** | User must fill `labels/templates/task5_trace_labels.csv` matching eligible Zone B traces |
+
+### `v1.1.1-budget-guards` Minimal Live-Discovered Bug Fixes (Zero Feature Development)
+1. `vaidh_app/orchestrator.py`: `single_react` uses `eff_cap = min(max_model_calls, llm.budget_cap)` so a tighter `budget_cap` reserves calls for `_synthesize()`.
+2. `vaidh_app/investigator.py`: wraps `verifier.verify_claim()` in `except BudgetExhaustedError` to degrade cleanly to L1-only unchecked verdict instead of crashing under tight caps/retries.
+3. `scripts/run_phase4_matrix.py`: raises `run_t2_lesson` source-recovery `budget_cap` from `2` → `4` so a single retry doesn't abort after durable recovery succeeds.
+- Verified: `python -m pytest tests/ -q` → **`148 passed in 47.73s`**.
+
+### Quota Snapshot (`2026-12-27 20:09 IST`)
+- `openai/gpt-oss-120b`: **`38/100`** remaining (`reset=14h52m` → `28 Dec ~11:00 IST`)
+- `qwen/qwen3.8-27b`: **`89/100`** remaining (`reset=2h38m` → `27 Dec ~22:48 IST`)
+- `openai/gpt-oss-20b`: **`25/100`** remaining (`reset=18h0m` → `28 Dec ~14:10 IST`)
+
+---
+
 - **Prior Checkpoints:** `b9940a6` (`v1.0-final-freeze`, **untouched**) · `5076eeb` (original `COMMON_36` results, **untouched**) · `295bc7b` · `6624811` · `1032c06` · `c0816c1` · `edd8b95` · `4e638c2` · `498f2f6` · `995725d` · `e238869`
 - **Current Checkpoint for Review:** See `git rev-parse HEAD` immediately after this handoff commit (**Review 8 Focused Fix** resolving the final technical blocker `t2_lesson` exact execution-run isolation from `docs/REVIEW_HANDOFF.md` @ `e238869`).
 - **Live LLM Calls Spent in This Pass:** **`0`**

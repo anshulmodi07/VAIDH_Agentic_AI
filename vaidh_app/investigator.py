@@ -487,13 +487,26 @@ def run_investigation(
             start=hit["source_start"], end=hit["source_end"], quote=hit["text"],
             is_generated_context=bool(hit.get("is_generated_context", False)),
         )
-        v = verifier.verify_claim(
-            claim_id=f"{hit.get('profile', 'rag')}_{idx+1}",
-            claim_text=focused_q,
-            anchor=anchor, actor=actor,
-            run_layer2=run_layer2_verifier and (llm.model_calls < max_model_calls),
-            tier="T2_deep" if (mode == "adversarial_hypothesis_verify" and idx == 1) else "T1_fast",
-        )
+        can_l2 = run_layer2_verifier and (llm.model_calls < max_model_calls)
+        try:
+            v = verifier.verify_claim(
+                claim_id=f"{hit.get('profile', 'rag')}_{idx+1}",
+                claim_text=focused_q,
+                anchor=anchor, actor=actor,
+                run_layer2=can_l2,
+                tier="T2_deep" if (mode == "adversarial_hypothesis_verify" and idx == 1) else "T1_fast",
+            )
+        except Exception as exc:
+            if type(exc).__name__ != "BudgetExhaustedError":
+                raise
+            # Graceful degrade under tight budget/retry exhaustion: record L1-only unchecked verdict
+            v = verifier.verify_claim(
+                claim_id=f"{hit.get('profile', 'rag')}_{idx+1}",
+                claim_text=focused_q,
+                anchor=anchor, actor=actor,
+                run_layer2=False,
+            )
+            v.l2_rationale = f"budget_exhausted_during_verify_l2:{exc}"
         verdicts.append(v.model_dump())
 
     # Step 5: Dynamic hypothesis update & stopping decision (adversarial ONLY!)

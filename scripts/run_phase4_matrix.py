@@ -337,9 +337,9 @@ def run_t2_lesson(model_id: str, code_sha: str, *, out_root: Path, runs_root: Pa
             {"type": "restart"},
             {"type": "repeat_event", "action_id": "rem_src"},
         ],
-        "limits": {"max_model_calls": 2, "max_tool_calls": 6},
+        "limits": {"max_model_calls": 4, "max_tool_calls": 6},
     }
-    rec_res = run_common_case(rec_case, mode="single_react", run_dir=rec_dir, use_llm_cache=False, llm_client=MeteredLLMClient(cfg, use_cache=False, budget_cap=2))
+    rec_res = run_common_case(rec_case, mode="single_react", run_dir=rec_dir, use_llm_cache=False, llm_client=MeteredLLMClient(cfg, use_cache=False, budget_cap=4))
     rec_run_id = rec_res["meta"]["run_id"]
     real_reconcile_ev = next((t for t in rec_res["trace"] if t["event_type"] == "approved_action_reconcile" and t["status"] in {"reconciled_duplicate", "committed", "ok"}), None)
     assert real_reconcile_ev is not None and rec_res["state"]["committed_effect_count"] == 1
