@@ -243,6 +243,7 @@ def test_lesson_utility_auto_retires_after_repeated_failures(tmp_path: Path):
             source_run_id="dev-1",
             source_matter="A",
             source_visibilities=["team_internal"],
+            verified_outcome_ok=True,
         )
         lid = ad["lesson_id"]
         gate.record_outcome(lid, helped=False)

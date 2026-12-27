@@ -74,7 +74,7 @@ class ExperientialLessonGate:
         source_matter: str | None,
         source_visibilities: list[Visibility],
         verified_by: str = "system_invariant",
-        verified_outcome_ok: bool = True,
+        verified_outcome_ok: bool = False,
     ) -> dict[str, Any]:
         """M5 fix: Require verified successful outcome & scrub ALL retained fields."""
         if not verified_outcome_ok:
@@ -155,9 +155,14 @@ def build_context_bundle(
     stale_keys: set[str] = set()
     stale_mem_reasons: dict[str, str] = {}
     if use_dep_graph_status:
-        for (nid, pjson) in store.conn.execute(
-            "SELECT node_id, payload_json FROM graph_nodes WHERE node_type='memory' AND status='stale'"
+        from .acl import can_read
+        for (nid, n_matter, n_vis, pjson) in store.conn.execute(
+            "SELECT node_id, matter, visibility, payload_json FROM graph_nodes WHERE node_type='memory' AND status='stale'"
         ).fetchall():
+            # Gate 2: Scope stale-node reads by BOTH matter AND visibility BEFORE collecting keys/reasons!
+            ok_r, _ = can_read(actor, n_matter, n_vis)
+            if not ok_r:
+                continue
             parts = nid.split(":", 2)
             if len(parts) == 3:
                 stale_keys.add(parts[2])
@@ -166,11 +171,15 @@ def build_context_bundle(
                 if p.get("invalidation_reason"):
                     stale_mem_reasons[parts[2]] = p["invalidation_reason"]
 
+    # Gate 4: Exclude active memories ONLY when their OWN graph node is `status='stale'`
+    # (never exclude an active replacement v2 just because an older v1 row is `status='superseded'`!).
+    active_mem_keys = {m.key for m in mems}
     historical_stale_mems: list[dict[str, Any]] = []
     if use_dep_graph_status:
         for hm in store.read_memories(actor, include_inactive=True):
             if hm.status in {"stale", "superseded"}:
-                stale_keys.add(hm.key)
+                if hm.status == "stale" and hm.key not in active_mem_keys:
+                    stale_keys.add(hm.key)
                 historical_stale_mems.append({
                     "key": hm.key,
                     "value": hm.value,

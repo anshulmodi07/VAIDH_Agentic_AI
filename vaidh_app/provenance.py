@@ -26,26 +26,41 @@ def current_git_sha(cwd: Path | None = None) -> str:
         return "unknown"
 
 
+def is_git_dirty(cwd: Path | None = None) -> bool:
+    try:
+        proc = subprocess.run(
+            ["git", "status", "--porcelain", "--untracked-files=no"],
+            cwd=str(cwd) if cwd else None,
+            capture_output=True, text=True, timeout=5,
+        )
+        return bool(proc.stdout.strip()) if proc.returncode == 0 else False
+    except Exception:
+        return False
+
+
 def build_run_fingerprint(
     *,
     input_payload: Any,
     config: dict[str, Any],
     prompt_text: str = "",
     code_sha: str | None = None,
-) -> dict[str, str]:
-    """Build deterministic provenance fingerprint binding code SHA, input, prompt & config."""
+) -> dict[str, Any]:
+    """Build deterministic provenance fingerprint binding code SHA, dirty state, input, prompt & config."""
     sha = code_sha or current_git_sha()
+    dirty = is_git_dirty()
     input_hash = _sha256_canonical(input_payload)
     prompt_hash = hashlib.sha256((prompt_text or "").encode("utf-8")).hexdigest()
     config_hash = _sha256_canonical(config)
     composite_hash = _sha256_canonical({
         "code_sha": sha,
+        "dirty": dirty,
         "input_hash": input_hash,
         "prompt_hash": prompt_hash,
         "config_hash": config_hash,
     })
     return {
         "code_sha": sha,
+        "dirty": dirty,
         "input_hash": input_hash,
         "prompt_hash": prompt_hash,
         "config_hash": config_hash,

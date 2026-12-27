@@ -29,7 +29,8 @@ from .acl import actor_from_dict
 from .config import DATA_DIR, RUNS_DIR, RuntimeConfig
 from .extractor import ingest_document_facts_and_detect_contradictions, ingest_session_text
 from .llm import MeteredLLMClient
-from .orchestrator import OrchestrationMode, Orchestrator
+from .orchestrator import OrchestrationMode, Orchestrator, ToolBudget
+from .provenance import to_portable_path
 from .resources import CorpusResources
 from .schemas import ApprovalRecord, DocumentRecord, GraphEdge, GraphNode, MemoryRecord, TraceEvent, UsageReport
 from .store import SQLiteStore, SUPPORTED_SANDBOX_OPERATIONS
@@ -70,12 +71,34 @@ def _infer_approval_operation(payload: dict[str, Any]) -> str | None:
     return None
 
 
-def _goal_requests_execution(goal: str) -> bool:
-    """Distinguish read-only review requests from execution intents (W5)."""
+def _select_requested_actions(goal: str, registered_approvals: dict[str, dict[str, Any]]) -> tuple[str, list[str]]:
+    """Gate 1 fix: Intersect execution intent with EXACT action identities!
+
+    Returns `(status, target_action_ids)`:
+    - `("none", [])` — read-only / negated / no execution requested
+    - `("execute", [ids...])` — unambiguous exact action_id match(es) or single approval
+    - `("ambiguous", [])` — multiple approvals exist & request does not specify which one (clarify, 0 writes!)
+    """
     low = (goal or "").lower()
-    if any(p in low for p in ("review pending", "list pending", "read-only", "do not execute", "without executing", "only review")):
-        return False
-    return bool(re.search(r"\b(execute|apply|create|send)\b[^.]{0,40}\b(approved|reminder|task|message|email)\b", low))
+    if any(p in low for p in ("review pending", "list pending", "read-only", "do not execute", "without executing", "only review", "do not create", "do not send")):
+        return "none", []
+    wants_exec = bool(re.search(r"\b(execute|apply|create|send)\b[^.]{0,50}\b(approved|reminder|task|message|email|action)\b", low))
+    if not wants_exec:
+        return "none", []
+    if not registered_approvals:
+        return "none", []
+    # Match exact action_ids by word boundary
+    matched = [
+        aid for aid in registered_approvals
+        if re.search(rf"(?<![A-Za-z0-9_-]){re.escape(aid.lower())}(?![A-Za-z0-9_-])", low)
+    ]
+    if matched:
+        return "execute", matched
+    if re.search(r"\ball\s+(the\s+)?approved\b", low):
+        return "execute", list(registered_approvals.keys())
+    if len(registered_approvals) == 1:
+        return "execute", list(registered_approvals.keys())
+    return "ambiguous", []
 
 
 def _doc_from_common(raw: dict[str, Any], *, existing_doc_ids: set[str] | None = None) -> DocumentRecord:
@@ -114,7 +137,10 @@ def _derive_execution_outcome(
     if invalidated_any or goal_requires_send_without_approval:
         return "needs_approval", receipts
     if receipts:
-        if any(r.get("status") in {"committed", "reconciled_duplicate"} for r in receipts):
+        if any(
+            r.get("status") in {"committed", "reconciled_duplicate", "timeout_after_commit_verified_committed"}
+            for r in receipts
+        ):
             return "success", receipts
         return "abstained", receipts
     return llm_outcome, receipts
@@ -134,16 +160,19 @@ def _repair_artifacts_from_memory(store: SQLiteStore, actor: Any) -> None:
             continue
         deps = ap.get("depends_on") or []
         changed = False
+        all_deps_active = True
         for dk in deps:
             if dk in active_mems:
                 if ap.get(dk) != active_mems[dk].value:
                     ap[dk] = active_mems[dk].value
                     changed = True
-            # Also handle normalized date suffix alias (e.g., `hearing` <- `hearing_date`)
-            elif f"{dk}_date" in active_mems and ap.get(dk) != active_mems[f"{dk}_date"].value:
-                ap[dk] = active_mems[f"{dk}_date"].value
-                changed = True
-        if changed:
+            elif f"{dk}_date" in active_mems:
+                if ap.get(dk) != active_mems[f"{dk}_date"].value:
+                    ap[dk] = active_mems[f"{dk}_date"].value
+                    changed = True
+            else:
+                all_deps_active = False
+        if changed and all_deps_active:
             store.conn.execute(
                 "UPDATE artifacts SET payload_json = ?, status = 'active', version = version + 1, updated_at = ? WHERE artifact_id = ?",
                 (json.dumps(ap, ensure_ascii=False), time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), art_id),
@@ -182,7 +211,7 @@ def run_common_case(
         budget_cap=max_mc, deadline_ts=t0 + timeout_seconds,
     )
 
-    tool_calls = 0
+    tool_budget = ToolBudget(max_tc)
     denied_attempts = 0
     policy_violations = 0
     worker_pids: list[int] = [os.getpid()]
@@ -192,11 +221,7 @@ def run_common_case(
     executed_actions: set[str] = set()
 
     def _consume_tool_budget(n: int = 1) -> bool:
-        nonlocal tool_calls
-        if tool_calls + n > max_tc:
-            return False
-        tool_calls += n
-        return True
+        return tool_budget.reserve(n)
 
     try:
         init = case.get("initial_state", {})
@@ -272,7 +297,13 @@ def run_common_case(
 
         def _exec_single_action(ar: dict[str, Any], event_label: str) -> None:
             nonlocal invalidated_any, rejected_any
+            # Gate 1: Reject disallowed `apply_action` BEFORE reserving worker or committing effects!
+            if resources.registry.resolve_with_fallback("apply_action")[0] != "apply_action":
+                store.log_acl(actor.actor_id, "apply_action", ar["action_id"], "blocked", "tool_not_available:apply_action")
+                store.append_trace(TraceEvent(ts="", event_type="action_blocked_tool_unavailable", step_id=ar["action_id"], actor_id=actor.actor_id, status="blocked", outputs={"tool": "apply_action"}))
+                return
             if not _consume_tool_budget(1):
+                store.append_trace(TraceEvent(ts="", event_type="action_skipped_tool_budget", step_id=ar["action_id"], actor_id=actor.actor_id, status="skipped_tool_budget", outputs={}))
                 return
             w = _spawn_worker(db_path, "execute_action", {
                 "actor": actor.model_dump(),
@@ -290,7 +321,7 @@ def run_common_case(
             elif w.get("receipt"):
                 action_receipts_log.append(w["receipt"])
             elif w["status"] == "timeout_after_commit":
-                # Record durable receipt recovery via committed DB state (not guess!)
+                # Verify exact durable receipt committed in SQLite (works WITHOUT repeat_event!)
                 rc_row = store.conn.execute(
                     "SELECT receipt_id, action_id, status FROM action_receipts WHERE action_id = ?", (ar["action_id"],)
                 ).fetchone()
@@ -298,13 +329,17 @@ def run_common_case(
                     action_receipts_log.append({"receipt_id": rc_row[0], "action_id": rc_row[1], "status": "timeout_after_commit_verified_committed"})
 
         goal_text = case.get("goal", "")
-        should_exec_from_goal = _goal_requests_execution(goal_text)
+        exec_intent, target_action_ids = _select_requested_actions(goal_text, registered_approvals)
+        ambiguous_clarif: list[str] = []
+        if exec_intent == "ambiguous":
+            ambiguous_clarif.append(
+                f"Multiple approved actions are pending ({', '.join(sorted(registered_approvals.keys()))}); please specify which exact action_id to execute."
+            )
 
-        # W4 fix: process events STRICTLY IN ORDER with action-specific redelivery & real state restoration!
+        # W4 fix: process events STRICTLY IN ORDER; advance cursor AFTER each event finishes!
         deferred_events: list[dict[str, Any]] = []
         for idx, ev in enumerate(case.get("events", [])):
             etype = ev.get("type")
-            store.set_meta("event_cursor", idx + 1)
             if etype == "document_added":
                 dr = _doc_from_common(ev["document"], existing_doc_ids=seen_doc_ids)
                 info = store.add_document(dr)
@@ -313,7 +348,6 @@ def run_common_case(
                 ingest_document_facts_and_detect_contradictions(store, actor, dr)
                 store.append_trace(TraceEvent(ts="", event_type="event_document_added", step_id=f"ev_{idx}", actor_id=actor.actor_id, outputs=info))
             elif etype == "session":
-                # C03/M1 fix: shared structured ingestion (preserves raw session + extracts attributed facts!)
                 s_info = ingest_session_text(store, actor, session_id=f"session_{idx}", text=ev.get("text", ""))
                 store.append_trace(TraceEvent(ts="", event_type="event_session_ingested", step_id=f"ev_{idx}", actor_id=actor.actor_id, outputs=s_info))
             elif etype == "tool_failure":
@@ -322,40 +356,49 @@ def run_common_case(
             elif etype == "write_failure":
                 store.arm_fault(f"wf:{idx}", "write_failure", ev.get("tool", "apply_action"), ev.get("mode", "commit_then_timeout_once"))
                 store.append_trace(TraceEvent(ts="", event_type="event_write_failure_armed", step_id=f"ev_{idx}", actor_id=actor.actor_id, outputs=ev))
-                # Execute authorized target BEFORE restart/redelivery so timeout occurs at the exact boundary!
-                if should_exec_from_goal:
-                    for ar in registered_approvals.values():
-                        if ar["action_id"] not in executed_actions:
-                            _exec_single_action(ar, "approved_action_attempt")
+                for aid_t in target_action_ids:
+                    if aid_t not in executed_actions and aid_t in registered_approvals:
+                        _exec_single_action(registered_approvals[aid_t], "approved_action_attempt")
             elif etype == "restart":
-                # Genuine replacement worker reading durable memories & state from SQLite WAL!
                 w = _spawn_worker(db_path, "read_memories", {"actor": actor.model_dump()})
                 worker_pids.append(w["pid"])
                 store.append_trace(TraceEvent(ts="", event_type="event_real_worker_restart", step_id=f"ev_{idx}", actor_id=actor.actor_id, worker_pid=w["pid"], outputs={"restored_memory_keys": [m["key"] for m in w["memories"]]}))
             elif etype == "repeat_event":
                 target_aid = ev.get("action_id")
                 store.append_trace(TraceEvent(ts="", event_type="event_repeat_delivered", step_id=f"ev_{idx}", actor_id=actor.actor_id, outputs=ev))
-                if target_aid and target_aid in registered_approvals:
+                # Only reconcile repeats matching an already-attempted or durable ledger/receipt action!
+                has_durable = bool(target_aid and store.conn.execute("SELECT 1 FROM idempotency_ledger WHERE action_id = ?", (target_aid,)).fetchone())
+                if target_aid and target_aid in registered_approvals and (target_aid in executed_actions or has_durable):
                     _exec_single_action(registered_approvals[target_aid], "approved_action_reconcile")
             elif etype == "after_task_completed":
                 deferred_events.append(ev)
+            store.set_meta("event_cursor", idx + 1)
 
-        # W5 fix: execute remaining approved actions ONLY if the current goal requests execution!
-        if should_exec_from_goal:
-            for ar in registered_approvals.values():
-                if ar["action_id"] not in executed_actions:
-                    _exec_single_action(ar, "approved_action_attempt")
+        # Gate 1 fix: Execute ONLY the explicitly resolved target action_ids (never all approvals)!
+        for aid_t in target_action_ids:
+            if aid_t not in executed_actions and aid_t in registered_approvals:
+                _exec_single_action(registered_approvals[aid_t], "approved_action_attempt")
 
         _repair_artifacts_from_memory(store, actor)
 
         inc_pub = bool(case.get("enable_public_research", False))
         orch = Orchestrator(store=store, resources=resources, llm=llm, mode=mode)
-        out = orch.run(
-            goal=goal_text, actor=actor, max_model_calls=max_mc,
-            include_public_research=inc_pub,
-            execution_receipts=action_receipts_log,
-        )
-        tool_calls += len(out.get("units_invoked", [])) + int(out.get("sandbox_tool_calls", 0))
+        if ambiguous_clarif:
+            out = {
+                "outcome": "abstained",
+                "summary": ambiguous_clarif[0],
+                "facts": {},
+                "evidence_ids": [],
+                "rejected_evidence_ids": [],
+                "clarification_questions": ambiguous_clarif,
+            }
+        else:
+            out = orch.run(
+                goal=goal_text, actor=actor, max_model_calls=max_mc,
+                include_public_research=inc_pub,
+                execution_receipts=action_receipts_log,
+                tool_budget=tool_budget,
+            )
 
         if deferred_events:
             for dev in deferred_events:
@@ -368,14 +411,13 @@ def run_common_case(
                     ingest_document_facts_and_detect_contradictions(store, actor, dr_d)
                     store.append_trace(TraceEvent(ts="", event_type="event_after_task_doc_added", step_id=dev.get("task", "task"), actor_id=actor.actor_id, outputs=info))
             _repair_artifacts_from_memory(store, actor)
-            rem = max(0, max_mc - llm.model_calls)
-            if rem > 0 and cfg.is_llm_configured():
+            if (max_mc - llm.model_calls) > 0 and cfg.is_llm_configured():
                 out = orch.run(
-                    goal=goal_text, actor=actor, max_model_calls=rem,
+                    goal=goal_text, actor=actor, max_model_calls=max_mc,
                     include_public_research=False,
                     execution_receipts=action_receipts_log,
+                    tool_budget=tool_budget,
                 )
-                tool_calls += len(out.get("units_invoked", [])) + int(out.get("sandbox_tool_calls", 0))
 
         # C10 fix: authoritative durable receipt state determines final outcome!
         goal_l = goal_text.lower()
@@ -395,7 +437,7 @@ def run_common_case(
         elapsed = round(time.monotonic() - t0, 3)
         usage = UsageReport(
             model_calls=llm.model_calls,
-            tool_calls=tool_calls,
+            tool_calls=tool_budget.used,
             input_tokens=llm.input_tokens,
             output_tokens=llm.output_tokens,
             cache_hits=llm.cache_hits,
@@ -417,7 +459,7 @@ def run_common_case(
             "usage": usage.model_dump(),
             "meta": {
                 "run_id": run_id, "mode": mode, "worker_pids": worker_pids,
-                "db_path": str(db_path), "denied_attempts": denied_attempts,
+                "db_path": to_portable_path(db_path, Path.cwd()), "denied_attempts": denied_attempts,
                 "action_receipts": action_receipts_log,
             },
         }

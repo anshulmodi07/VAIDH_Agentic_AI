@@ -19,6 +19,7 @@ import os
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
+import threading
 from typing import Any, Literal
 
 from .llm import BudgetExhaustedError, MeteredLLMClient
@@ -27,6 +28,27 @@ from .prompts import STATIC_V1
 from .resources import CapabilityUnavailableError, CorpusResources
 from .schemas import ActorScope, OutputEnvelope, TraceEvent
 from .store import SQLiteStore
+
+
+class ToolBudget:
+    """Thread-safe pre-dispatch tool budget shared across runner, orchestrator, units & fallbacks."""
+
+    def __init__(self, limit: int = 999) -> None:
+        self.limit = max(0, int(limit))
+        self.used = 0
+        self._lock = threading.Lock()
+
+    def reserve(self, n: int = 1) -> bool:
+        with self._lock:
+            if self.used + n > self.limit:
+                return False
+            self.used += n
+            return True
+
+    @property
+    def remaining(self) -> int:
+        with self._lock:
+            return max(0, self.limit - self.used)
 
 OrchestrationMode = Literal[
     "single_react",
@@ -69,8 +91,11 @@ class Orchestrator:
             metadata={"mode": self.mode, "dependencies": deps or [], "start_ts": start_ts or _utc_iso(), "end_ts": _utc_iso()},
         ))
 
-    def _safe_bm25(self, query: str, actor: ActorScope, top_k: int = 3) -> list[dict[str, Any]]:
+    def _safe_bm25(self, query: str, actor: ActorScope, top_k: int = 3, budget: ToolBudget | None = None) -> list[dict[str, Any]]:
         t0 = _utc_iso()
+        if budget is not None and not budget.reserve(1):
+            self._trace(actor, "tool_call", "retrieve_bm25", "skipped_tool_budget", {"query": query}, {}, start_ts=t0)
+            return []
         chosen, skipped = self.resources.registry.resolve_with_fallback("bm25:judgments")
         if chosen is None:
             self._trace(actor, "tool_call", "retrieve_bm25", "unavailable", {"query": query}, {"skipped": skipped}, start_ts=t0)
@@ -107,7 +132,10 @@ class Orchestrator:
             }
             return None, ev
 
-    def _safe_unit(self, unit_id: str, doc_id: str, actor: ActorScope, deps: list[str] | None = None) -> dict[str, Any] | None:
+    def _safe_unit(self, unit_id: str, doc_id: str, actor: ActorScope, deps: list[str] | None = None, budget: ToolBudget | None = None) -> dict[str, Any] | None:
+        if budget is not None and not budget.reserve(1):
+            self._trace(actor, "unit_call", f"unit:{unit_id}:{doc_id}", "skipped_tool_budget", {"unit_id": unit_id, "document_id": doc_id}, {}, deps=deps)
+            return None
         res, ev = self._call_unit_pure(unit_id, doc_id, deps=deps)
         self._trace(actor, ev["event_type"], ev["step_id"], ev["status"], ev["inputs"], ev["outputs"], deps=ev["deps"], start_ts=ev["start_ts"])
         return res
@@ -266,9 +294,12 @@ class Orchestrator:
             })
         return out
 
-    def _exec_sandbox_tool(self, tool_name: str, args: dict[str, Any], actor: ActorScope) -> tuple[dict[str, Any], bool]:
-        """ACL-enforced, registry-checked sandbox tool dispatcher (outside LLM control!)."""
+    def _exec_sandbox_tool(self, tool_name: str, args: dict[str, Any], actor: ActorScope, budget: ToolBudget | None = None) -> tuple[dict[str, Any], bool]:
+        """ACL-enforced, registry-checked, budget-gated sandbox tool dispatcher (outside LLM control!)."""
         t0 = _utc_iso()
+        if budget is not None and not budget.reserve(1):
+            self._trace(actor, "sandbox_tool", tool_name, "skipped_tool_budget", args, {"reason": "max_tool_calls_exhausted"}, start_ts=t0)
+            return {"error": "tool_budget_exhausted"}, False
         chosen, skipped = self.resources.registry.resolve_with_fallback(tool_name)
         if chosen is None:
             self._trace(actor, "sandbox_tool", tool_name, "unavailable", args, {"skipped": skipped}, start_ts=t0)
@@ -394,8 +425,10 @@ class Orchestrator:
         investigation_context: dict[str, Any] | None = None,
         retrieval_query: str | None = None,
         execution_receipts: list[dict[str, Any]] | None = None,
+        tool_budget: ToolBudget | None = None,
     ) -> dict[str, Any]:
         t_start = time.monotonic()
+        budget = tool_budget if tool_budget is not None else ToolBudget(999)
 
         # Build ACL-enforced context bundle (uses clean retrieval query when supplied!)
         search_q = (investigation_context or {}).get("focused_query") or retrieval_query or goal
@@ -419,6 +452,20 @@ class Orchestrator:
                 "context_tokens_est": ctx["context_tokens_est"],
             },
         )
+
+        observed_vis: set[str] = set()
+        for d_meta in ctx.get("superseded_documents", []):
+            if d_meta.get("visibility"):
+                observed_vis.add(str(d_meta["visibility"]))
+        for hm_meta in ctx.get("historical_stale_memories", []):
+            if hm_meta.get("visibility"):
+                observed_vis.add(str(hm_meta["visibility"]))
+        # Also include active doc/mem visibilities directly from store so S1 covers everything read into ctx!
+        for d_obj in self.store.list_documents(actor, include_superseded=False):
+            observed_vis.add(d_obj.visibility)
+        for m_obj in self.store.read_memories(actor, include_inactive=False):
+            if m_obj.key in {cm["key"] for cm in ctx["memories"]}:
+                observed_vis.add(m_obj.visibility)
 
         research_hits: list[dict[str, Any]] = []
         unit_outputs: dict[str, Any] = {}
@@ -464,8 +511,8 @@ class Orchestrator:
                         self._trace(actor, "react_stop_repeat", f"react_{step_i+1}", "ok", {"action": action}, {"reason": "repeated_action_no_progress"}, start_ts=t0)
                         break
                     seen_actions.add(sig)
-                    obs, ok_tool = self._exec_sandbox_tool(str(action), args_d, actor)
-                    sandbox_tool_calls += 1
+                    obs, ok_tool = self._exec_sandbox_tool(str(action), args_d, actor, budget=budget)
+                    sandbox_tool_calls += 1 if ok_tool or obs.get("error") != "tool_budget_exhausted" else 0
                     observations.append({"step": step_i + 1, "action": action, "ok": ok_tool, "observation": str(obs)[:600]})
                     if action == "bm25:judgments" and isinstance(obs.get("hits"), list):
                         research_hits.extend(obs["hits"])
@@ -476,7 +523,7 @@ class Orchestrator:
                     step_i += 1
             if out is None:
                 if include_public_research and not research_hits:
-                    research_hits = self._safe_bm25(search_q, actor, top_k=3)
+                    research_hits = self._safe_bm25(search_q, actor, top_k=3, budget=budget)
                 out = self._synthesize(
                     goal=goal, actor=actor, ctx_bundle=ctx, research_hits=research_hits,
                     remaining_budget=max(0, max_model_calls - self.llm.model_calls),
@@ -488,20 +535,24 @@ class Orchestrator:
 
         elif self.mode == "fixed_sequential":
             # Probe sandbox search_documents through registry so tool_failure recovery is real
-            _, _ = self._exec_sandbox_tool("search_documents", {"query": search_q[:80]}, actor)
-            sandbox_tool_calls += 1
+            obs_fs, _ = self._exec_sandbox_tool("search_documents", {"query": search_q[:80]}, actor, budget=budget)
+            if obs_fs.get("error") != "tool_budget_exhausted":
+                sandbox_tool_calls += 1
             if include_public_research:
-                research_hits = self._safe_bm25(search_q, actor, top_k=3)
+                research_hits = self._safe_bm25(search_q, actor, top_k=3, budget=budget)
                 if research_hits:
                     top_id = research_hits[0]["document_id"]
                     for uid in ("metadata", "document_type", "conclusions"):
-                        unit_outputs[uid] = self._safe_unit(uid, top_id, actor, deps=["retrieve_bm25"])
+                        u_res = self._safe_unit(uid, top_id, actor, deps=["retrieve_bm25"], budget=budget)
+                        if u_res is not None:
+                            unit_outputs[uid] = u_res
             out = self._synthesize(goal=goal, actor=actor, ctx_bundle=ctx, research_hits=research_hits, remaining_budget=max(0, max_model_calls - self.llm.model_calls), role_note="Mode: fixed sequential pipeline.", deps=["unit:conclusions"], investigation_context=investigation_context, execution_receipts=execution_receipts, unit_outputs=unit_outputs)
 
         elif self.mode == "adaptive_dag_parallel":
-            # Step 1: Exercise ACL sandbox discovery (recovers via compatible fallback if faulted!)
-            _, _ = self._exec_sandbox_tool("search_documents", {"query": search_q[:80]}, actor)
-            sandbox_tool_calls += 1
+            # Step 1: Exercise ACL sandbox discovery ONLY if tool budget permits (0 tools when max_tool_calls == 0!)
+            obs_s, _ = self._exec_sandbox_tool("search_documents", {"query": search_q[:80]}, actor, budget=budget)
+            if obs_s.get("error") != "tool_budget_exhausted":
+                sandbox_tool_calls += 1
 
             # Step 2: LLM-driven DAG plan over live healthy CapabilityRegistry
             plan = self._plan_dag(
@@ -525,17 +576,31 @@ class Orchestrator:
                 }
                 self._trace(actor, "dag_stopped_clarification", "clarify", "ok", {}, {"rationale": plan.get("rationale", "")[:200]})
             else:
-                # A3 fix: Execute validated dependency graph (`subtasks` dicts when supplied!) wave-by-wave!
+                # Gate 3 fix: SQLite store calls ALWAYS execute on owning main thread!
+                # ThreadPoolExecutor runs ONLY pure read-only corpus/unit calls (bm25 w/ top_k kwarg, unit:*).
+                # Failed parents BLOCK downstream children (`skipped_failed_dependency`); cycles abort explicitly!
                 dag_observations: list[dict[str, Any]] = []
                 raw_subtasks = plan.get("subtasks") or []
                 structured_nodes = [st for st in raw_subtasks if isinstance(st, dict) and st.get("id") and st.get("capability")]
                 if structured_nodes:
                     node_outputs: dict[str, Any] = {}
+                    failed_nodes: set[str] = set()
                     pending = {str(n["id"]): n for n in structured_nodes}
                     max_waves = len(pending) + 1
                     wave_num = 0
                     while pending and wave_num < max_waves:
                         wave_num += 1
+                        # First skip any nodes whose dependency already failed!
+                        blocked_now = [
+                            nid for nid, n in pending.items()
+                            if any(str(dep) in failed_nodes for dep in (n.get("depends_on") or []))
+                        ]
+                        for nid in blocked_now:
+                            node = pending.pop(nid)
+                            failed_nodes.add(nid)
+                            self._trace(actor, "dag_node_executed", f"dag:{nid}", "skipped_failed_dependency", {"capability": node["capability"], "wave": wave_num}, {"deps": list(node.get("depends_on") or [])})
+                        if not pending:
+                            break
                         ready = [
                             nid for nid, n in pending.items()
                             if all(str(dep) in node_outputs for dep in (n.get("depends_on") or []))
@@ -543,90 +608,127 @@ class Orchestrator:
                         if not ready:
                             self._trace(actor, "dag_cycle_or_unresolved_dep", f"wave_{wave_num}", "aborted", {"remaining": sorted(pending.keys())}, {})
                             break
-                        with ThreadPoolExecutor(max_workers=min(4, len(ready))) as ex:
-                            futs = {}
-                            for nid in ready:
-                                node = pending[nid]
-                                cap_id = str(node["capability"])
-                                n_args = dict(node.get("args") or {})
-                                dep_ctx = {d: str(node_outputs[d])[:200] for d in (node.get("depends_on") or []) if d in node_outputs}
-                                if dep_ctx and not n_args.get("query"):
-                                    n_args["query"] = search_q[:80]
-                                if dep_ctx:
-                                    n_args["upstream_context"] = dep_ctx
-                                if cap_id == "bm25:judgments":
-                                    futs[nid] = ex.submit(self.resources.search_bm25, str(n_args.get("query") or search_q), 3)
-                                elif cap_id.startswith("unit:") and n_args.get("document_id"):
-                                    futs[nid] = ex.submit(self._call_unit_pure, cap_id.split(":", 1)[1], str(n_args["document_id"]), list(node.get("depends_on") or []))
-                                else:
-                                    futs[nid] = ex.submit(self._exec_sandbox_tool, cap_id, n_args, actor)
-                            for nid, fut in futs.items():
-                                node = pending.pop(nid)
-                                try:
-                                    res_n = fut.result()
-                                except Exception as exc:
-                                    res_n = ({"error": str(exc)}, False)
-                                if isinstance(res_n, list):
-                                    research_hits.extend(res_n)
-                                    node_outputs[nid] = [h.get("document_id") for h in res_n]
-                                elif isinstance(res_n, tuple) and len(res_n) == 2 and isinstance(res_n[1], dict):
-                                    u_res, ev_u = res_n
-                                    uid_k = str(node["capability"]).split(":", 1)[-1]
-                                    unit_outputs[uid_k] = u_res
-                                    node_outputs[nid] = u_res.get("source_version") if u_res else None
-                                    self.store.append_trace(TraceEvent(
-                                        ts=ev_u["end_ts"], event_type=ev_u["event_type"], step_id=f"dag:{nid}",
-                                        actor_id=actor.actor_id, worker_pid=os.getpid(), status=ev_u["status"],
-                                        inputs=ev_u["inputs"], outputs=ev_u["outputs"],
-                                        metadata={"mode": self.mode, "dependencies": list(node.get("depends_on") or []), "wave": wave_num},
-                                    ))
-                                else:
-                                    obs_n, ok_n = res_n
-                                    sandbox_tool_calls += 1
-                                    node_outputs[nid] = obs_n if ok_n else {"error": str(obs_n)}
-                                    dag_observations.append({"node": nid, "wave": wave_num, "deps": list(node.get("depends_on") or []), "ok": ok_n, "output": str(obs_n)[:400]})
-                                self._trace(actor, "dag_node_executed", f"dag:{nid}", "ok", {"capability": node["capability"], "wave": wave_num}, {"deps": list(node.get("depends_on") or [])})
+
+                        # Split ready wave: main-thread store/sandbox tools vs pure parallel corpus calls!
+                        pure_ready: list[tuple[str, dict[str, Any], dict[str, Any]]] = []
+                        main_ready: list[tuple[str, dict[str, Any], dict[str, Any]]] = []
+                        for nid in ready:
+                            node = pending.pop(nid)
+                            cap_id = str(node["capability"])
+                            n_args = dict(node.get("args") or {})
+                            dep_ctx = {d: str(node_outputs[d])[:200] for d in (node.get("depends_on") or []) if d in node_outputs}
+                            if dep_ctx:
+                                n_args["upstream_context"] = dep_ctx
+                            # Enforce scope & health BEFORE dispatch!
+                            spec = self.resources.registry.get(cap_id)
+                            if spec is None:
+                                failed_nodes.add(nid)
+                                dag_observations.append({"node": nid, "wave": wave_num, "deps": list(node.get("depends_on") or []), "ok": False, "output": f"unknown_capability:{cap_id}"})
+                                self._trace(actor, "dag_node_executed", f"dag:{nid}", "failed", {"capability": cap_id, "wave": wave_num}, {"error": "unknown_capability"})
+                                continue
+                            if spec.scope == "public_research" and not include_public_research:
+                                failed_nodes.add(nid)
+                                dag_observations.append({"node": nid, "wave": wave_num, "deps": list(node.get("depends_on") or []), "ok": False, "output": "public_research_disabled"})
+                                self._trace(actor, "dag_node_executed", f"dag:{nid}", "failed", {"capability": cap_id, "wave": wave_num}, {"error": "public_research_disabled"})
+                                continue
+                            if cap_id == "bm25:judgments" or (cap_id.startswith("unit:") and n_args.get("document_id")):
+                                pure_ready.append((nid, node, n_args))
+                            else:
+                                main_ready.append((nid, node, n_args))
+
+                        # Execute DB-bound sandbox nodes strictly on owning SQLite thread
+                        for nid, node, n_args in main_ready:
+                            cap_id = str(node["capability"])
+                            obs_n, ok_n = self._exec_sandbox_tool(cap_id, n_args, actor, budget=budget)
+                            if obs_n.get("error") != "tool_budget_exhausted":
+                                sandbox_tool_calls += 1
+                            if ok_n:
+                                node_outputs[nid] = obs_n
+                                status_n = "ok"
+                            else:
+                                failed_nodes.add(nid)
+                                status_n = "failed"
+                            dag_observations.append({"node": nid, "wave": wave_num, "deps": list(node.get("depends_on") or []), "ok": ok_n, "output": str(obs_n)[:400]})
+                            self._trace(actor, "dag_node_executed", f"dag:{nid}", status_n, {"capability": cap_id, "wave": wave_num}, {"deps": list(node.get("depends_on") or [])})
+
+                        # Execute pure read-only corpus calls concurrently in ThreadPoolExecutor (zero SQLite touches inside workers!)
+                        if pure_ready:
+                            with ThreadPoolExecutor(max_workers=min(4, len(pure_ready))) as ex:
+                                futs: dict[str, tuple[dict[str, Any], Any]] = {}
+                                for nid, node, n_args in pure_ready:
+                                    cap_id = str(node["capability"])
+                                    if not budget.reserve(1):
+                                        failed_nodes.add(nid)
+                                        self._trace(actor, "dag_node_executed", f"dag:{nid}", "skipped_tool_budget", {"capability": cap_id, "wave": wave_num}, {})
+                                        continue
+                                    if cap_id == "bm25:judgments":
+                                        futs[nid] = (node, ex.submit(self.resources.search_bm25, str(n_args.get("query") or search_q), top_k=3))
+                                    else:
+                                        futs[nid] = (node, ex.submit(self._call_unit_pure, cap_id.split(":", 1)[1], str(n_args["document_id"]), list(node.get("depends_on") or [])))
+                                for nid, (node, fut) in futs.items():
+                                    cap_id = str(node["capability"])
+                                    try:
+                                        res_n = fut.result()
+                                    except Exception as exc:
+                                        failed_nodes.add(nid)
+                                        dag_observations.append({"node": nid, "wave": wave_num, "deps": list(node.get("depends_on") or []), "ok": False, "output": str(exc)})
+                                        self._trace(actor, "dag_node_executed", f"dag:{nid}", "failed", {"capability": cap_id, "wave": wave_num}, {"error": str(exc)})
+                                        continue
+                                    if cap_id == "bm25:judgments":
+                                        research_hits.extend(res_n)
+                                        node_outputs[nid] = [h.get("document_id") for h in res_n]
+                                        dag_observations.append({"node": nid, "wave": wave_num, "deps": list(node.get("depends_on") or []), "ok": True, "output": str(node_outputs[nid])[:400]})
+                                        self._trace(actor, "dag_node_executed", f"dag:{nid}", "ok", {"capability": cap_id, "wave": wave_num}, {"hit_count": len(res_n)})
+                                    else:
+                                        u_res, ev_u = res_n
+                                        uid_k = cap_id.split(":", 1)[-1]
+                                        self.store.append_trace(TraceEvent(
+                                            ts=ev_u["end_ts"], event_type=ev_u["event_type"], step_id=f"dag:{nid}",
+                                            actor_id=actor.actor_id, worker_pid=os.getpid(), status=ev_u["status"],
+                                            inputs=ev_u["inputs"], outputs=ev_u["outputs"],
+                                            metadata={"mode": self.mode, "dependencies": list(node.get("depends_on") or []), "wave": wave_num},
+                                        ))
+                                        if u_res is not None:
+                                            unit_outputs[f"{nid}:{uid_k}"] = u_res
+                                            node_outputs[nid] = u_res.get("source_version")
+                                            self._trace(actor, "dag_node_executed", f"dag:{nid}", "ok", {"capability": cap_id, "wave": wave_num}, {"deps": list(node.get("depends_on") or [])})
+                                        else:
+                                            failed_nodes.add(nid)
+                                            self._trace(actor, "dag_node_executed", f"dag:{nid}", "failed", {"capability": cap_id, "wave": wave_num}, {"deps": list(node.get("depends_on") or [])})
 
                 if plan.get("need_research"):
                     if not research_hits:
-                        research_hits = self._safe_bm25(search_q, actor, top_k=3)
+                        research_hits = self._safe_bm25(search_q, actor, top_k=3, budget=budget)
                     inv_docs = (investigation_context or {}).get("candidate_documents") or []
                     top_id = inv_docs[0] if inv_docs else (research_hits[0]["document_id"] if research_hits else None)
-                    needed_units = [u for u in list(plan["units"]) if u not in unit_outputs]
+                    needed_units = [u for u in list(plan["units"]) if u not in unit_outputs and f"plan:{u}" not in unit_outputs]
                     if top_id and needed_units:
-                        with ThreadPoolExecutor(max_workers=min(4, len(needed_units))) as ex:
-                            futs = {uid: ex.submit(self._call_unit_pure, uid, top_id, ["plan", "retrieve_bm25"]) for uid in needed_units}
-                            for uid, fut in futs.items():
-                                res_u, ev_u = fut.result()
-                                unit_outputs[uid] = res_u
-                                self.store.append_trace(TraceEvent(
-                                    ts=ev_u["end_ts"], event_type=ev_u["event_type"], step_id=ev_u["step_id"],
-                                    actor_id=actor.actor_id, worker_pid=os.getpid(), status=ev_u["status"],
-                                    inputs=ev_u["inputs"], outputs=ev_u["outputs"],
-                                    metadata={"mode": self.mode, "dependencies": ev_u["deps"], "start_ts": ev_u["start_ts"], "end_ts": ev_u["end_ts"], "parallel_branch": True},
-                                ))
-                        # Observation-driven replanning: substitute healthy compatible unit on failure & verify success before lesson!
-                        failed_units = [u for u, v in unit_outputs.items() if v is None]
-                        if failed_units:
-                            replanned = True
-                            alt_candidates = [u for u in ("extractive_summaries", "document_type", "metadata") if u not in unit_outputs and self.resources.registry.resolve_with_fallback(f"unit:{u}")[0] == f"unit:{u}"]
-                            if alt_candidates:
-                                alt_u = alt_candidates[0]
-                                alt_res = self._safe_unit(alt_u, top_id, actor, deps=[f"replan_after:{failed_units[0]}"])
-                                unit_outputs[alt_u] = alt_res
-                                self._trace(actor, "dag_replanned", "replan", "ok" if alt_res is not None else "failed", {"failed": failed_units}, {"substituted": alt_u})
-                                if alt_res is not None:
-                                    ExperientialLessonGate(self.store).admit_lesson(
-                                        trigger_pattern=f"NLP unit {failed_units[0]} unavailable during DAG run",
-                                        failure_mode="tool_fault",
-                                        rule=f"Replan DAG by substituting healthy unit {alt_u} when {failed_units[0]} fails.",
-                                        counter_conditions="Do not fabricate citations when citations unit is unavailable.",
-                                        source_run_id=str(self.store.get_meta("case_id", "runtime")),
-                                        source_matter=actor.matter,
-                                        source_visibilities=["public_research"],
-                                        verified_by="dag_replan",
-                                        verified_outcome_ok=True,
-                                    )
+                        reserved_units = [u for u in needed_units if budget.reserve(1)]
+                        if reserved_units:
+                            with ThreadPoolExecutor(max_workers=min(4, len(reserved_units))) as ex:
+                                futs_u = {uid: ex.submit(self._call_unit_pure, uid, top_id, ["plan", "retrieve_bm25"]) for uid in reserved_units}
+                                for uid, fut in futs_u.items():
+                                    res_u, ev_u = fut.result()
+                                    if res_u is not None:
+                                        unit_outputs[uid] = res_u
+                                    else:
+                                        unit_outputs[uid] = None
+                                    self.store.append_trace(TraceEvent(
+                                        ts=ev_u["end_ts"], event_type=ev_u["event_type"], step_id=ev_u["step_id"],
+                                        actor_id=actor.actor_id, worker_pid=os.getpid(), status=ev_u["status"],
+                                        inputs=ev_u["inputs"], outputs=ev_u["outputs"],
+                                        metadata={"mode": self.mode, "dependencies": ev_u["deps"], "start_ts": ev_u["start_ts"], "end_ts": ev_u["end_ts"], "parallel_branch": True},
+                                    ))
+                            failed_units = [u for u in reserved_units if unit_outputs.get(u) is None]
+                            if failed_units:
+                                replanned = True
+                                alt_candidates = [u for u in ("extractive_summaries", "document_type", "metadata") if u not in unit_outputs and self.resources.registry.resolve_with_fallback(f"unit:{u}")[0] == f"unit:{u}"]
+                                if alt_candidates:
+                                    alt_u = alt_candidates[0]
+                                    alt_res = self._safe_unit(alt_u, top_id, actor, deps=[f"replan_after:{failed_units[0]}"], budget=budget)
+                                    if alt_res is not None:
+                                        unit_outputs[alt_u] = alt_res
+                                    self._trace(actor, "dag_replanned", "replan", "ok" if alt_res is not None else "failed", {"failed": failed_units}, {"substituted": alt_u})
                 out = self._synthesize(
                     goal=goal, actor=actor, ctx_bundle=ctx, research_hits=research_hits,
                     remaining_budget=max(0, max_model_calls - self.llm.model_calls),
@@ -659,11 +761,13 @@ class Orchestrator:
                 audit_check = "verify qualifications, speaker roles, and missing evidence"
 
             if include_public_research:
-                research_hits = self._safe_bm25(sub_q, actor, top_k=4)
+                research_hits = self._safe_bm25(sub_q, actor, top_k=4, budget=budget)
                 if research_hits:
                     top_id = research_hits[0]["document_id"]
                     for uid in ("metadata", "citations", "rhetorical_roles", "conclusions"):
-                        unit_outputs[uid] = self._safe_unit(uid, top_id, actor, deps=["coordinator"])
+                        u_res = self._safe_unit(uid, top_id, actor, deps=["coordinator"], budget=budget)
+                        if u_res is not None:
+                            unit_outputs[uid] = u_res
             draft = self._synthesize(
                 goal=sub_q, actor=actor, ctx_bundle=ctx, research_hits=research_hits,
                 remaining_budget=max(0, max_model_calls - self.llm.model_calls),
@@ -721,5 +825,6 @@ class Orchestrator:
         ]
         out["memory_keys_used"] = [m["key"] for m in ctx["memories"]]
         out["lesson_visibilities_used"] = [str(l.get("visibility", "team_internal")) for l in ctx.get("lessons", [])]
+        out["observed_visibilities_used"] = sorted(observed_vis)
         out["excluded_stale_memory_keys"] = ctx.get("excluded_stale_memory_keys", [])
         return out

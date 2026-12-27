@@ -18,7 +18,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, StrictBool, ValidationError
 
 from .acl import can_read
 from .llm import MeteredLLMClient
@@ -33,8 +33,8 @@ class Layer2Assessment(BaseModel):
     speaker_role: SpeakerRole
     legal_relevance: LegalRelevance
     precedential_authority: PrecedentialAuthority
-    overstated: bool
-    missing_qualifications: list[str] = Field(default_factory=list)
+    overstated: StrictBool
+    missing_qualifications: list[str]
     rationale: str = Field(min_length=1)
 
 def _default_authority_for_role(role: SpeakerRole) -> str:

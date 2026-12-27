@@ -59,6 +59,9 @@ class CapabilityRegistry:
         self._disabled: dict[str, str] = {}
         self._register_defaults()
 
+    def get(self, capability_id: str) -> CapabilitySpec | None:
+        return self._specs.get(capability_id)
+
     def _register_defaults(self) -> None:
         for uid in UNIT_IDS:
             self._specs[f"unit:{uid}"] = CapabilitySpec(

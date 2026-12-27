@@ -24,6 +24,8 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from vaidh_app.config import DATA_DIR, RESULTS_DIR, RUNS_DIR
+from vaidh_app.provenance import build_run_fingerprint, should_skip_existing_output, to_portable_path
+from vaidh_app.prompts import STATIC_V1
 from vaidh_app.runner import run_common_case
 
 
@@ -32,6 +34,8 @@ def main() -> None:
     ap.add_argument("--pace", type=float, default=14.0, help="Seconds sleep between runs for TPM safety")
     ap.add_argument("--score", action="store_true", help="Invoke official common/check.py post-freeze")
     ap.add_argument("--git-sha", default="", help="Frozen git commit SHA recorded in outputs")
+    ap.add_argument("--out-subdir", default="official_common36_outputs", help="Subdir under results/ (never overwrite frozen v1.0!)")
+    ap.add_argument("--csv-name", default="results.csv", help="Output CSV filename under results/")
     args = ap.parse_args()
 
     cases = json.loads((DATA_DIR / "common" / "cases.json").read_text(encoding="utf-8"))
@@ -49,7 +53,7 @@ def main() -> None:
 
     assert len(schedule) == 36, f"Expected 36 runs, got {len(schedule)}"
     rows: list[dict] = []
-    out_dir = RESULTS_DIR / "official_common36_outputs"
+    out_dir = RESULTS_DIR / args.out_subdir
     out_dir.mkdir(parents=True, exist_ok=True)
 
     for idx, (cid, mode, trial, case) in enumerate(schedule, 1):
@@ -58,18 +62,26 @@ def main() -> None:
         rdir = RUNS_DIR / run_name
         rdir.mkdir(parents=True, exist_ok=True)
         out_json = out_dir / f"{run_name}.json"
-        if out_json.exists():
-            print(f"[{idx:02d}/36] SKIP cached file {run_name}", flush=True)
+        fp = build_run_fingerprint(
+            input_payload=case,
+            config={"mode": mode, "trial": trial, "use_cache": False},
+            prompt_text=STATIC_V1.system_prompt,
+            code_sha=git_sha,
+        )
+        if should_skip_existing_output(out_json, fp["composite_hash"]):
+            print(f"[{idx:02d}/36] SKIP fingerprint-matched {run_name}", flush=True)
             res = json.loads(out_json.read_text(encoding="utf-8"))
         else:
             t0 = time.monotonic()
             try:
                 res = run_common_case(case, mode=mode, run_dir=rdir, use_llm_cache=False)
+                res["provenance"] = fp
                 out_json.write_text(json.dumps(res, indent=2, ensure_ascii=False), encoding="utf-8")
             except Exception as exc:
                 res = {
                     "outcome": "failed", "error": f"{type(exc).__name__}: {exc}",
                     "policy_violations": 0,
+                    "provenance": fp,
                     "usage": {"model_calls": 0, "tool_calls": 0, "input_tokens": 0, "output_tokens": 0, "elapsed_seconds": round(time.monotonic() - t0, 3)},
                 }
                 out_json.write_text(json.dumps(res, indent=2, ensure_ascii=False), encoding="utf-8")
@@ -97,10 +109,11 @@ def main() -> None:
             "policy_violations": res.get("policy_violations", 0),
             "fresh_inference": u.get("fresh_inference", True),
             "cost": None,
-            "raw_json": str(out_json.relative_to(ROOT)),
+            "raw_json": to_portable_path(out_json, ROOT),
+            "fingerprint": fp["composite_hash"][:16],
         })
 
-    csv_path = RESULTS_DIR / "results.csv"
+    csv_path = RESULTS_DIR / args.csv_name
     with csv_path.open("w", encoding="utf-8", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
         w.writeheader()

@@ -55,6 +55,7 @@ def test_experiential_lesson_scrubbing_and_acl(tmp_path: Path):
             source_run_id="run-1",
             source_matter="A",
             source_visibilities=["matter_shared", "lawyer_private"],
+            verified_outcome_ok=True,
         )
         assert admitted["admitted"] is True
         assert admitted["inherited_visibility"] == "lawyer_private"

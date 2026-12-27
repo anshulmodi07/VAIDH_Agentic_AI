@@ -837,6 +837,7 @@ def get_capabilities() -> dict[str, Any]:
 
 @app.get("/api/results")
 def get_results_csv() -> dict[str, Any]:
+    _require_dev_inspector()
     csv_path = RESULTS_DIR / "results.csv"
     if not csv_path.exists():
         # Fallback preview to dev_results.csv / day2_batch_a.csv honestly labeled!
@@ -1037,16 +1038,16 @@ def workspace_ask(req: AskReq) -> dict[str, Any]:
                 "mode_label": f"brief:{req.orchestration_mode}",
             }
 
-        # Actual backend execution steps logged during this turn ONLY
+        # Actual backend execution steps logged during this turn ONLY (actor-scoped!)
         turn_steps = [
             {"seq": r[0], "ts": r[1], "event_type": r[2], "step_id": r[3], "status": r[4], "worker_pid": r[5]}
             for r in store.conn.execute(
-                "SELECT seq, ts, event_type, step_id, status, worker_pid FROM traces WHERE seq > ? ORDER BY seq",
-                (seq_before,),
+                "SELECT seq, ts, event_type, step_id, status, worker_pid FROM traces WHERE seq > ? AND actor_id IN (?, 'system') ORDER BY seq",
+                (seq_before, actor.actor_id),
             ).fetchall()
         ]
         meta["execution_steps"] = turn_steps
-        # S1 fix: inherit STRICTEST visibility across ALL contributing docs, memories, lessons & prior turns!
+        # S1 fix: inherit STRICTEST visibility across ALL contributing docs, memories, historical inputs, lessons & prior turns!
         contrib_vis: list[Visibility | str] = [turn_vis, *prior_vis_list]
         for sv in meta.get("source_versions_used", []):
             dv = doc_vis_map.get((sv.get("document_id", ""), sv.get("version", "")))
@@ -1058,6 +1059,8 @@ def workspace_ask(req: AskReq) -> dict[str, Any]:
                 contrib_vis.append(mv)
         for lv in out.get("lesson_visibilities_used", []):
             contrib_vis.append(lv)
+        for ov in out.get("observed_visibilities_used", []):
+            contrib_vis.append(ov)
         answer_vis = strictest_visibility(contrib_vis)
         meta["visibility"] = answer_vis
         msg_id = _append_chat(
@@ -1227,8 +1230,9 @@ def workspace_create_proposal(req: CreateProposalReq) -> dict[str, Any]:
         ok_w, reason_w = can_execute_write(actor, actor.matter)
         if not ok_w:
             raise HTTPException(status_code=403, detail=f"Cannot create proposal: {reason_w}")
-        # Validate referenced source document exists & is readable
-        store.get_document(actor, req.source_document_id, req.source_version)
+        # Validate referenced source document exists & is readable, and inherit its strictest visibility!
+        src_doc = store.get_document(actor, req.source_document_id, req.source_version)
+        prop_vis = strictest_visibility([src_doc.visibility, "team_internal"])
         pid = f"prop-{uuid.uuid4().hex[:8]}"
         owner = req.owner or actor.actor_id
         payload = {
@@ -1238,7 +1242,7 @@ def workspace_create_proposal(req: CreateProposalReq) -> dict[str, Any]:
         }
         prop = ActionProposal(
             proposal_id=pid, intent_id=req.intent_id, action_id=req.action_id,
-            matter=actor.matter, visibility="team_internal", owner=owner,
+            matter=actor.matter, visibility=prop_vis, owner=owner,
             priority="high", action_type=req.operation, payload=payload,
             source_versions=[{"document_id": req.source_document_id, "version": req.source_version}],
             requires_approval=True, status="pending",
