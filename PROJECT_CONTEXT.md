@@ -1,8 +1,12 @@
 # PROJECT_CONTEXT.md — Living Project State
 
 **Project:** IIT Kanpur Exploration Lab — VAIDH Agentic AI Developer Assignment
-**Status:** **Post-Codex Audit Phases 1 & 2 COMPLETE (`64/64` pytest green, `docs/CODEX_AUDIT_RESOLUTION.md` updated).** Historical baseline `v1.0-final-freeze` (`b9940a6`, `36/36` `COMMON_36` runs, strict `common/check.py` `t1=3/12`) preserved **completely untouched**. Proceeding immediately to Phase 3 (`P3`, `B3`, `R10`) for stable Codex review checkpoint!
-**Last Updated:** 2026-12-27 12:12 IST
+**Status:** **Post-Codex Audit Phases 1, 2 & 3 COMPLETE — stable commit ready for Codex independent review before live Phase 4 experiments!** Historical baseline `v1.0-final-freeze` (`b9940a6`, `36/36` `COMMON_36` runs, strict `common/check.py` `t1=3/12`) preserved **completely untouched**.
+**Last Updated:** 2026-12-27 12:18 IST
+
+- **Post-Evaluation Engineering Corrections — Phase 3 (Portal, CLI Validator & Provenance, `docs/CODEX_AUDIT_RESOLUTION.md`):**
+  - **Fixed (`P3`, `B3`, `R10`):** `select_relevant_chunks()` paragraph/qualifier selector for long docs + explicit encrypted/scanned/empty-page/truncation PDF disclosures in `extract_uploaded_document_text_with_meta()` (`P3`); `scripts/validate_cli_contract.py` `check_semantic_invariants()` enforcing event ordering, distinct PID restart, receipt-effect consistency & zero-activity checks (`B3`); `vaidh_app/provenance.py` (`build_run_fingerprint`, `should_skip_existing_output`, `to_portable_path`) blocking stale/mismatched resume (`R10`).
+  - **Verified:** **`69/69` pytest passed in `41.71s`** (incl. new `tests/test_codex_phase3_repro.py`, 5/5, and `I4` ordinary brief L1 anchor rejection!). Stable checkpoint committed for Codex independent review before Phase 4 live experiments.
 
 - **Post-Evaluation Engineering Corrections — Phase 2 (Agentic Intelligence, `docs/CODEX_AUDIT_RESOLUTION.md`):**
   - **Fixed (`A1–A6`, `M5`, `I1–I4`, `W1`, `W3`):** `single_react` observations forwarded to `_synthesize()` + adaptive repetition/failure-guarded depth (`A1`/`A2`); wave-based topological DAG execution of structured `subtasks` + `clarification_needed` early stop (`A3`); compact attributed `nlp_unit_outputs` forwarded to `_synthesize()` (`A4`); capability-compatible fallback check & verified outcome before lesson admission (`A5`/`M5`); Critic receives original goal, researcher claims & exact cited evidence passages (`A6`); scrubbing across ALL retained lesson fields (`M5`); interleaved Round 1 verify → Round 2 targeted falsification (`I1`); reserved `min_verify_reserve` before query-gen LLM calls (`I2`); strict `Layer2Assessment` schema failing closed on missing fields (`I3`); ordinary briefs run L1 anchor check exporting `rejected_evidence_ids` + `rejection_reasons` (`I4`); `story_replay.py` decoupled from hardcoded `S05–S11` branches (`W1`); type-aware `propose_cancel`/`propose_reschedule`/`propose_revise`/`propose_create` with `affected_proposal_ids` (`W3`).

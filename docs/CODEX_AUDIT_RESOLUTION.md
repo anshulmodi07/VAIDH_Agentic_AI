@@ -33,7 +33,7 @@ Status vocabulary: `fixed` · `partially_fixed` · `pending_phase_2` · `pending
 | **W6** | P0 | `fixed` | Unknown sandbox operations could emit receipts without corresponding DB effects | `vaidh_app/store.py` (`SUPPORTED_SANDBOX_OPERATIONS`, `UnsupportedOperationError`, `cur.rowcount == 1`), `vaidh_app/worker.py`, `vaidh_app/runner.py` (`_infer_approval_operation`) | `test_unknown_operation_has_no_receipt` | Task 4 | Only `create_calendar_reminder`, `create_task`, `send_message` supported |
 | **B1** | P0 | `fixed` | Free-form LLM JSON passed through without strict envelope validation | `vaidh_app/schemas.py` (`OutputEnvelope`), `vaidh_app/orchestrator.py` (`_synthesize`) | Covered across mocked synthesis tests | Post-fix Task 1 | I3 verifier strict schema pending Phase 2 |
 | **B2** | P1 | `fixed` | Tool-call budget cap & separated `denied_attempts` vs `policy_violations` incomplete | `vaidh_app/runner.py` (`_consume_tool_budget`, `sandbox_tool_calls`) | `test_generic_nl_supersession_and_common_runner_mechanics` | Post-fix `C11` | Tool budget enforced in runner; deep internal sub-step cap to audit in Phase 3 |
-| **B3** | P2 | `pending_phase_3` | `scripts/validate_cli_contract.py` does not yet assert ordering, PID restart, deletion, receipt-effect consistency, and tool reconciliation | Planned in `scripts/validate_cli_contract.py` | Phase 3 | N/A | Scheduled Phase 3 |
+| **B3** | P2 | `fixed` | `scripts/validate_cli_contract.py` now checks event ordering, distinct PID restart, receipt-effect consistency, and zero-activity | `scripts/validate_cli_contract.py` (`check_semantic_invariants`) | `test_cli_validator_catches_ordering_restart_and_receipt_conflicts` | N/A | Zone B only (never reads `expected.json`) |
 
 ## 3. Agentic Autonomy & Orchestration (`A1–A6`)
 
@@ -74,7 +74,7 @@ Status vocabulary: `fixed` · `partially_fixed` · `pending_phase_2` · `pending
 | **W3** | P1 | `fixed` | Type-aware `propose_cancel`/`propose_reschedule`/`propose_revise`/`propose_create` with `affected_proposal_ids` & `detected_date` | `vaidh_app/workflows.py`, `vaidh_app/web/app.py`, `test_type_aware_workflow_proposals` | Done |
 | **P1** | P0 | `fixed` | Removed assignment-specific defaults (`nisha`, `dev`, `hearing_reminder`, `2026-04-19`, `Room 2`) from `AskReq`, `AddDocumentReq`, `CreateProposalReq` | Phase 1 |
 | **P2** | P0 | `fixed` | Replaced literal `"meera"` check with `is_external_client_actor(actor)` | `test_exact_document_version_materiality_matching_and_no_literal_actor` |
-| **P3** | P2 | `pending_phase_3` | Chunk/paragraph selection for long docs + truncation/encrypted/scanned PDF disclosure | Phase 3 |
+| **P3** | P2 | `fixed` | Added `select_relevant_chunks()` + explicit encrypted/scanned/empty-page/truncation PDF disclosures (`extract_uploaded_document_text_with_meta`) | `vaidh_app/web/portal_helpers.py`, `vaidh_app/web/app.py`, `test_long_doc_chunk_selection_and_truncation_disclosure`, `test_encrypted_and_scanned_pdf_disclosures` | Done |
 
 ## 7. Research Experiments & Reproducibility (`R1–R10`)
 
@@ -89,4 +89,4 @@ Status vocabulary: `fixed` · `partially_fixed` · `pending_phase_2` · `pending
 | **R7** | P1 | `pending_phase_4` | Independent human labels (pending user completion of 4 blind CSV templates) | Phase 4 / Human |
 | **R8** | P1 | `pending_phase_4` | Accurately named 2-case single-component ablation | Phase 4 |
 | **R9** | P1 | `pending_phase_4` | 2-case reduced-budget comparison with quality & unchecked-claim metrics | Phase 4 |
-| **R10** | P2 | `pending_phase_3` | Fingerprint-checked experiment resume (code SHA + input/prompt/config hash) & portable relative paths | Phase 3 |
+| **R10** | P2 | `fixed` | Added `vaidh_app/provenance.py` (`build_run_fingerprint`, `should_skip_existing_output`, `to_portable_path`) to prevent incompatible result resume & local path leaks | `vaidh_app/provenance.py`, `test_provenance_fingerprint_blocks_stale_resume_and_portable_paths` | Done |

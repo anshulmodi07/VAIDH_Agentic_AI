@@ -65,7 +65,7 @@ from .portal_helpers import (
     build_document_diff,
     classify_lab_run,
     ensure_ws_tables,
-    extract_uploaded_document_text,
+    extract_uploaded_document_text_with_meta,
     format_proposal_effect_preview,
     is_custom_workspace,
     is_interactive_run,
@@ -1202,16 +1202,18 @@ def workspace_upload_document(req: UploadDocumentReq) -> dict[str, Any]:
     """Upload PDF/TXT/MD (base64, max 5 MB) into an interactive workspace with full ACL & extraction."""
     db = _require_ui_session(req.run_id)
     actor = _load_actor(req.actor_id, req.run_id)
-    safe_name, text, size_bytes = extract_uploaded_document_text(req.filename, req.content_base64)
+    safe_name, text, size_bytes, ingestion_meta = extract_uploaded_document_text_with_meta(req.filename, req.content_base64)
     store = SQLiteStore(db)
     try:
-        return _ingest_document_shared(
+        res_ing = _ingest_document_shared(
             store, actor, document_id=req.document_id, version=req.version,
             supersedes=req.supersedes, kind=req.kind, visibility=req.visibility,
             text=text, workflow_strategy=req.workflow_strategy,
-            extra_meta={"uploaded_filename": safe_name, "uploaded_bytes": size_bytes},
+            extra_meta={"uploaded_filename": safe_name, "uploaded_bytes": size_bytes, "ingestion_meta": ingestion_meta},
             use_llm_extractor=req.use_llm_extractor,
         )
+        res_ing["ingestion_meta"] = ingestion_meta
+        return res_ing
     finally:
         store.close()
 

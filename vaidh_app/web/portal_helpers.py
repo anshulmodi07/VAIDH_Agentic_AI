@@ -149,8 +149,61 @@ def load_actor_for_run(actor_id: str, run_id: str | None = None, *, runs_dir: Pa
     raise HTTPException(status_code=404, detail=f"Unknown actor_id: {actor_id}")
 
 
-def extract_uploaded_document_text(filename: str, content_base64: str) -> tuple[str, str, int]:
-    """Validate & extract text from base64-encoded PDF/TXT/MD upload (max 5 MB, zero path traversal)."""
+_MAX_STORED_DOC_CHARS = 250_000
+
+
+def select_relevant_chunks(
+    text: str,
+    query: str,
+    *,
+    max_chars: int = 2400,
+    chunk_chars: int = 600,
+) -> dict[str, Any]:
+    """P3 fix: Relevant paragraph/chunk selector for long documents with explicit truncation disclosure."""
+    src = (text or "").strip()
+    if len(src) <= max_chars:
+        return {"text": src, "selected_chunks": 1, "total_chunks": 1, "truncated": False, "original_chars": len(src)}
+    raw_paras = [p.strip() for p in re.split(r"\n{2,}", src) if p.strip()]
+    chunks: list[str] = []
+    for p in raw_paras:
+        if len(p) <= chunk_chars:
+            chunks.append(p)
+        else:
+            for i in range(0, len(p), chunk_chars):
+                chunks.append(p[i : i + chunk_chars].strip())
+    q_terms = {t for t in re.findall(r"[a-z0-9]{4,}", (query or "").lower())}
+    qual_markers = ("except", "unless", "subject to", "provided that", "however", "notwithstanding", "limitation", "disputed")
+    scored: list[tuple[float, int, str]] = []
+    for idx, ch in enumerate(chunks):
+        low = ch.lower()
+        terms = set(re.findall(r"[a-z0-9]{4,}", low))
+        overlap = len(q_terms & terms) * 2.0
+        q_bonus = 1.0 if any(m in low for m in qual_markers) else 0.0
+        pos_bonus = 1.5 if idx == 0 else 0.0
+        scored.append((overlap + q_bonus + pos_bonus, idx, ch))
+    scored.sort(key=lambda x: (-x[0], x[1]))
+    chosen: list[tuple[int, str]] = []
+    used = 0
+    for _, idx, ch in scored:
+        if used + len(ch) + 2 > max_chars and chosen:
+            continue
+        chosen.append((idx, ch))
+        used += len(ch) + 2
+        if used >= max_chars:
+            break
+    chosen.sort(key=lambda x: x[0])
+    out_txt = "\n\n...\n\n".join(ch for _, ch in chosen)[:max_chars]
+    return {
+        "text": out_txt,
+        "selected_chunks": len(chosen),
+        "total_chunks": len(chunks),
+        "truncated": True,
+        "original_chars": len(src),
+    }
+
+
+def extract_uploaded_document_text_with_meta(filename: str, content_base64: str) -> tuple[str, str, int, dict[str, Any]]:
+    """Validate & extract text from base64 PDF/TXT/MD upload with explicit truncation/encrypted/scanned disclosures."""
     safe_name = Path(filename or "upload.txt").name
     ext = Path(safe_name).suffix.lower()
     if ext not in _ALLOWED_EXTS:
@@ -164,29 +217,55 @@ def extract_uploaded_document_text(filename: str, content_base64: str) -> tuple[
     if len(raw) > _MAX_UPLOAD_BYTES:
         raise HTTPException(status_code=413, detail=f"File exceeds {_MAX_UPLOAD_BYTES // (1024*1024)} MB limit.")
 
+    meta: dict[str, Any] = {"page_count": 1, "empty_pages_count": 0, "truncated": False, "warnings": []}
     if ext == ".pdf":
         try:
             reader = PdfReader(io.BytesIO(raw))
+            if getattr(reader, "is_encrypted", False):
+                raise HTTPException(
+                    status_code=400,
+                    detail="PDF is encrypted/password-protected and cannot be ingested without decryption.",
+                )
             if len(reader.pages) > 80:
                 raise HTTPException(status_code=400, detail="PDF exceeds 80-page local limit.")
+            meta["page_count"] = len(reader.pages)
             pages_txt = [p.extract_text() or "" for p in reader.pages]
+            empty_cnt = sum(1 for t in pages_txt if not t.strip())
+            meta["empty_pages_count"] = empty_cnt
+            if empty_cnt > 0:
+                meta["warnings"].append(f"{empty_cnt}/{len(reader.pages)} PDF pages yielded no extractable text (possibly scanned/image-only).")
             text = "\n\n".join(t.strip() for t in pages_txt if t.strip()).strip()
         except HTTPException:
             raise
         except Exception as exc:
             raise HTTPException(status_code=400, detail=f"Could not extract text from PDF: {exc}")
         if not text:
-            raise HTTPException(status_code=400, detail="PDF contains no extractable text (scanned image PDFs need OCR first).")
-        return safe_name, text, len(raw)
+            raise HTTPException(
+                status_code=400,
+                detail="PDF contains no extractable text (likely scanned/image-only PDF; OCR required before upload).",
+            )
+    else:
+        try:
+            text = raw.decode("utf-8")
+        except UnicodeDecodeError:
+            text = raw.decode("latin-1", errors="replace")
+            meta["warnings"].append("Decoded using latin-1 fallback (invalid UTF-8 bytes detected).")
+        text = text.strip()
+        if not text:
+            raise HTTPException(status_code=400, detail="Text file is empty.")
 
-    try:
-        text = raw.decode("utf-8")
-    except UnicodeDecodeError:
-        text = raw.decode("latin-1", errors="replace")
-    text = text.strip()
-    if not text:
-        raise HTTPException(status_code=400, detail="Text file is empty.")
-    return safe_name, text, len(raw)
+    meta["original_chars"] = len(text)
+    if len(text) > _MAX_STORED_DOC_CHARS:
+        text = text[:_MAX_STORED_DOC_CHARS]
+        meta["truncated"] = True
+        meta["warnings"].append(f"Document truncated from {meta['original_chars']} to {_MAX_STORED_DOC_CHARS} characters.")
+    return safe_name, text, len(raw), meta
+
+
+def extract_uploaded_document_text(filename: str, content_base64: str) -> tuple[str, str, int]:
+    """Backward-compatible wrapper returning `(safe_name, text, size_bytes)`."""
+    safe_name, text, size_bytes, _meta = extract_uploaded_document_text_with_meta(filename, content_base64)
+    return safe_name, text, size_bytes
 
 
 def format_proposal_effect_preview(action_type: str, payload: dict[str, Any]) -> str:
