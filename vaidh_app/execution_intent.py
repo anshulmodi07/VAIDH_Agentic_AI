@@ -41,7 +41,11 @@ _EXCLUSION_CLAUSE_RE = re.compile(r"\b(?:leave\b.+\bunchanged|skip\b|exclude\b|e
 _ALTERNATIVE_RE = re.compile(r"\b(?:either|or|one\s+of|whichever|maybe|perhaps|if\s+appropriate)\b", re.I)
 _READ_ONLY_RE = re.compile(r"\b(?:review|summarize|list|check|explain|inspect|audit|compare|read-only|read\s+only|status)\b", re.I)
 _PROPOSE_RE = re.compile(r"\b(?:propose|draft|recommend|suggest|prepare\s+a?\s*draft)\b", re.I)
-_CLAUSE_SPLIT_RE = re.compile(r"[.;\n]+|,\s*(?=(?:but|however|while|except|leave|skip|ignore|do\s+not|don't|never|must\s+not|should\s+not|won't|can't|cannot)\b)", re.I)
+_CLAUSE_SPLIT_RE = re.compile(
+    r"[.;\n]+|,\s*(?=(?:but|however|while|except|leave|skip|ignore|do\s+not|don't|never|must\s+not|should\s+not|won't|can't|cannot|and\s+(?:also\s+)?(?:execute|apply|create|send|schedule|commit|trigger|dispatch|submit))\b)|\band\s+(?:also\s+)?(?=(?:execute|apply|create|send|schedule|commit|trigger|dispatch|submit)\b)",
+    re.I,
+)
+_MIXED_OR_NONASCII_SCRIPT_RE = re.compile(r"[^\x00-\x7f]")
 _EXEC_NOUN_RE = re.compile(
     r"\b(?:approved|reminder|reminders|task|tasks|action|actions|message|messages|email|emails|filing|filings|notice|notices|entry|entries|invoice|invoices)\b",
     re.I,
@@ -87,32 +91,57 @@ def split_clauses(normalized: str) -> list[str]:
     return [c.strip(" ,") for c in _CLAUSE_SPLIT_RE.split(normalized) if c.strip(" ,")]
 
 
-def _extract_command_object_tokens(clause: str) -> str:
-    """Return object phrase strictly AFTER the first execution verb and BEFORE secondary reporting verbs."""
+def _has_suspicious_script_spoof(token: str) -> bool:
+    """Detect mixed-script / non-ASCII homoglyph characters inside an identifier-like token."""
+    has_ascii_alpha = any("a" <= ch.lower() <= "z" for ch in token)
+    has_non_ascii_alpha = any(ord(ch) > 127 and ch.isalpha() for ch in token)
+    return has_non_ascii_alpha and (has_ascii_alpha or len(token) >= 2)
+
+
+def _extract_command_object_tokens(clause: str, reg_list: list[str] | None = None) -> str:
+    """Return object phrase strictly AFTER the first execution verb.
+
+    Cuts before secondary reporting verbs ONLY when the truncated tail contains NO registered
+    action ID and NO identifier-shaped token (prevents hiding 'beta' in 'and report beta').
+    """
     m = _EXEC_VERB_RE.search(clause)
     if not m:
         return ""
     tail = clause[m.end():].strip()
     cut = _SECONDARY_VERB_CUT_RE.search(tail)
-    return tail[:cut.start()].strip(" ,") if cut else tail
+    if not cut:
+        return tail
+    after = tail[cut.start():]
+    # Check if the tail after the secondary verb references ANY registered ID or ID-like token
+    for aid in (reg_list or []):
+        if re.search(rf"(?<![A-Za-z0-9_-]){re.escape(aid.lower())}(?![A-Za-z0-9_-])", after, re.I):
+            return tail
+    for tok in re.findall(r"\b[A-Za-z0-9][A-Za-z0-9_-]{1,31}\b", after):
+        if any(c.isdigit() or c in "-_" for c in tok):
+            return tail
+    return tail[:cut.start()].strip(" ,")
 
 
 def _is_bare_exec_clause(clause: str, reg_list: list[str]) -> bool:
-    """Detect bare commands like 'Execute alpha.', 'Execute gamma.', or 'Execute alpha and leave beta unchanged.'"""
+    """Detect bare commands like 'Execute alpha.', 'Execute gamma.', or 'Execute \u0430lpha.'"""
     if not _EXEC_VERB_RE.search(clause):
         return False
     if _EXEC_NOUN_RE.search(clause):
         return True
-    obj = _extract_command_object_tokens(clause)
+    obj = _extract_command_object_tokens(clause, reg_list)
     if not obj:
         return False
     for aid in reg_list:
         if re.search(rf"(?<![A-Za-z0-9_-]){re.escape(aid.lower())}(?![A-Za-z0-9_-])", obj, re.I):
             return True
-    # Bare direct target token right after verb (e.g. "Execute gamma.") that isn't a stopword or pure phrase
-    m_bare = re.match(r"^(?:the\s+|only\s+)?([a-z][a-z0-9_-]{1,31})\b", obj, re.I)
-    if m_bare and m_bare.group(1).lower() not in _TOKEN_STOPWORDS:
-        return True
+    # Bare direct target token right after verb (including homoglyph spoofs!)
+    m_bare = re.match(r"^(?:the\s+|only\s+)?([^\s,.;:!?]+)", obj, re.I)
+    if m_bare:
+        tok = m_bare.group(1)
+        if _has_suspicious_script_spoof(tok):
+            return True
+        if re.fullmatch(r"[a-z][a-z0-9_-]{1,31}", tok, re.I) and tok.lower() not in _TOKEN_STOPWORDS:
+            return True
     return False
 
 
@@ -178,7 +207,7 @@ def parse_execution_intent(goal: str, registered_action_ids: list[str]) -> Execu
     unknown_ids: list[str] = []
     inclusive_batch = False
     for cl in exec_clauses:
-        obj = _extract_command_object_tokens(cl)
+        obj = _extract_command_object_tokens(cl, reg_list)
         if _ALTERNATIVE_RE.search(obj):
             return ExecutionIntentDecision(
                 intent_kind="ambiguous",
@@ -188,6 +217,12 @@ def parse_execution_intent(goal: str, registered_action_ids: list[str]) -> Execu
         if re.search(r"\b(?:both|all)\b", obj, re.I) and "only" not in obj.lower():
             inclusive_batch = True
 
+        # Detect non-ASCII / mixed-script homoglyph tokens in command object (fail closed -> unknown_target!)
+        for raw_tok in re.findall(r"[^\s,.;:!?]+", obj):
+            if _has_suspicious_script_spoof(raw_tok):
+                if raw_tok not in unknown_ids:
+                    unknown_ids.append(raw_tok)
+
         # Find explicitly referenced registered IDs inside command object
         cl_matched = [
             aid for aid in reg_list
@@ -196,6 +231,14 @@ def parse_execution_intent(goal: str, registered_action_ids: list[str]) -> Execu
         for aid in cl_matched:
             if aid not in matched_ids:
                 matched_ids.append(aid)
+
+        # Also catch bare execution clause that names NO registered ID and NO noun/generic pronoun
+        # (e.g. "and also submit omega" where `omega` is unknown!)
+        if not cl_matched and not _EXEC_NOUN_RE.search(cl):
+            m_first = re.match(r"^(?:the\s+|only\s+|both\s+)?([a-z0-9][a-z0-9_-]{1,31})\b", obj, re.I)
+            if m_first and m_first.group(1).lower() not in _TOKEN_STOPWORDS and m_first.group(1).lower() not in reg_lower:
+                if m_first.group(1) not in unknown_ids:
+                    unknown_ids.append(m_first.group(1))
 
         # Find explicit non-stopword candidate identifiers inside command object:
         # 1) After domain nouns ("task omega-99")
@@ -207,7 +250,11 @@ def parse_execution_intent(goal: str, registered_action_ids: list[str]) -> Execu
         )
         direct_bare = re.findall(r"^(?:only\s+|both\s+|the\s+)?([a-z][a-z0-9_-]{1,31})\b", obj, re.I)
         and_anchored = re.findall(r"\band\s+([a-z0-9][a-z0-9_-]*)", obj, re.I) if (noun_anchored or cl_matched or direct_bare) else []
-        for cand in [*noun_anchored, *direct_bare, *and_anchored]:
+        id_shaped = [
+            tok for tok in re.findall(r"\b[A-Za-z][A-Za-z0-9_-]{1,31}\b", obj)
+            if (any(ch.isdigit() or ch == "_" for ch in tok) or ("-" in tok and tok.lower() not in _TOKEN_STOPWORDS))
+        ]
+        for cand in [*noun_anchored, *direct_bare, *and_anchored, *id_shaped]:
             cl_c = cand.lower()
             if cl_c in _TOKEN_STOPWORDS or cl_c in reg_lower:
                 continue

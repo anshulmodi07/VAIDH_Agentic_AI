@@ -997,7 +997,15 @@ def workspace_ask(req: AskReq) -> dict[str, Any]:
             for pre_rej in list(rejected_ids):
                 rs = str(pre_rej)
                 if ":" not in rs and not rs.startswith("memory:"):
-                    canon_rej = f"{rs}:{active_doc_versions.get(rs, 'clean_v1')}"
+                    if rs in active_doc_versions:
+                        canon_rej = f"{rs}:{active_doc_versions[rs]}"
+                    else:
+                        # Check if rs is a superseded matter doc before falling back to public clean_v1 label
+                        sup_row = store.conn.execute(
+                            "SELECT version FROM documents WHERE document_id = ? AND matter = ? ORDER BY version DESC LIMIT 1",
+                            (rs, actor.matter),
+                        ).fetchone()
+                        canon_rej = f"{rs}:{sup_row[0]}" if sup_row else f"{rs}:clean_v1"
                     if canon_rej not in rejected_ids:
                         rejected_ids.append(canon_rej)
                     rejection_reasons.setdefault(canon_rej, ["source_not_found_or_inaccessible"])

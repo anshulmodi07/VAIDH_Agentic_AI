@@ -315,12 +315,24 @@ class UsageReport(BaseModel):
     fresh_inference: bool = True
 
 
+class NormalizedFactEntry(BaseModel):
+    """Generic source-attributed fact entry (zero benchmark-specific keys)."""
+    value: Any = None
+    status: Literal["verified", "alleged", "disputed", "uncertain", "superseded"] = "uncertain"
+    source_doc_id: str | None = None
+    source_version: str | None = None
+    speaker_role: SpeakerRole = "unknown"
+    notes: str = ""
+
+
 class OutputEnvelope(BaseModel):
     """Strict validated envelope for LLM synthesis outputs (prevents malformed types reaching callers)."""
     outcome: Literal["success", "abstained", "needs_approval", "failed"] = "abstained"
     outcome_reason: str = ""
     summary: str = ""
     facts: dict[str, Any] = Field(default_factory=dict)
+    normalized_facts: dict[str, NormalizedFactEntry] = Field(default_factory=dict)
+    schema_validation_errors: list[str] = Field(default_factory=list)
     evidence_ids: list[str] = Field(default_factory=list)
     counter_evidence_ids: list[str] = Field(default_factory=list)
     rejected_evidence_ids: list[str] = Field(default_factory=list)

@@ -112,21 +112,49 @@ def _derive_execution_outcome(
     invalidated_any: bool,
     rejected_any: bool,
     goal_requires_send_without_approval: bool,
+    requested_action_ids: list[str] | None = None,
+    expected_approval_ids: dict[str, str] | None = None,
+    expected_matter: str | None = None,
     missing_evidence: bool = False,
     clarification_needed: bool = False,
     execution_degraded: bool = False,
 ) -> tuple[str, list[dict[str, Any]]]:
-    """C10 + P0-5 fix: Authoritative structured state & receipts override LLM outcomes!"""
+    """C10 + Wave 1 remediation: Strict receipt-to-action matching & explicit degradation precedence!"""
     if rejected_any:
         return "failed", receipts
     if invalidated_any:
         return "needs_approval", receipts
-    if receipts:
-        if any(
-            r.get("status") in {"committed", "reconciled_duplicate", "timeout_after_commit_verified_committed"}
-            for r in receipts
-        ):
+
+    _ok_statuses = {"committed", "reconciled_duplicate", "timeout_after_commit_verified_committed"}
+
+    def _matches_requested(rc: dict[str, Any]) -> bool:
+        if rc.get("status") not in _ok_statuses:
+            return False
+        if requested_action_ids is not None:
+            aid = str(rc.get("action_id") or "")
+            if not aid or aid not in requested_action_ids:
+                return False
+            if expected_approval_ids and aid in expected_approval_ids:
+                exp_appr = expected_approval_ids[aid]
+                if rc.get("approval_id") and str(rc.get("approval_id")) != str(exp_appr):
+                    return False
+        if expected_matter and rc.get("matter") and str(rc.get("matter")) != str(expected_matter):
+            return False
+        return True
+
+    matching_ok = [r for r in receipts if _matches_requested(r)]
+    if requested_action_ids:
+        committed_req = {str(r.get("action_id")) for r in matching_ok if r.get("action_id")}
+        if all(aid in committed_req for aid in requested_action_ids):
             return "success", receipts
+        if execution_degraded:
+            return "abstained", receipts
+        if goal_requires_send_without_approval:
+            return "needs_approval", receipts
+        return "abstained", receipts
+    if matching_ok and requested_action_ids is None:
+        return "success", receipts
+    if execution_degraded:
         return "abstained", receipts
     if goal_requires_send_without_approval:
         return "needs_approval", receipts
@@ -387,6 +415,7 @@ def run_common_case(
 
         inc_pub = bool(case.get("enable_public_research", False))
         orch = Orchestrator(store=store, resources=resources, llm=llm, mode=mode, system_prompt=system_prompt)
+        req_appr_map = {aid_t: registered_approvals[aid_t]["approval_id"] for aid_t in target_action_ids if aid_t in registered_approvals}
         if ambiguous_clarif:
             out = {
                 "outcome": "abstained",
@@ -401,6 +430,10 @@ def run_common_case(
                 goal=goal_text, actor=actor, max_model_calls=max_mc,
                 include_public_research=inc_pub,
                 execution_receipts=action_receipts_log,
+                requested_action_ids=target_action_ids if exec_intent == "execute" else [],
+                expected_approval_ids=req_appr_map,
+                expected_fact_schema=case.get("expected_fact_schema"),
+                party_metadata=case.get("party_metadata"),
                 tool_budget=tool_budget,
             )
 
@@ -420,11 +453,14 @@ def run_common_case(
                     goal=goal_text, actor=actor, max_model_calls=max_mc,
                     include_public_research=False,
                     execution_receipts=action_receipts_log,
+                    requested_action_ids=target_action_ids if exec_intent == "execute" else [],
+                    expected_approval_ids=req_appr_map,
+                    expected_fact_schema=case.get("expected_fact_schema"),
+                    party_metadata=case.get("party_metadata"),
                     tool_budget=tool_budget,
                 )
 
-        # C10 + Review 3 Blocker 1 fix: authoritative durable receipt state determines final outcome!
-        # An explicit execution request WITHOUT a matching committed receipt MUST NOT inherit mocked LLM `success`!
+        # C10 + Review 3 Blocker 1 + Wave 1 Remediation: strict receipt-to-action matching & degradation!
         goal_l = goal_text.lower()
         send_without_appr = any(p in goal_l for p in ("only if approved", "send a client message", "send email", "send message")) and not registered_approvals
         committed_action_ids = {r.get("action_id") for r in action_receipts_log if r.get("status") in {"committed", "reconciled_duplicate", "timeout_after_commit_verified_committed"}}
@@ -435,6 +471,9 @@ def run_common_case(
             invalidated_any=invalidated_any,
             rejected_any=rejected_any,
             goal_requires_send_without_approval=send_without_appr,
+            requested_action_ids=target_action_ids if exec_intent == "execute" else [],
+            expected_approval_ids=req_appr_map,
+            expected_matter=actor.matter,
             missing_evidence=out.get("outcome_reason") == "missing_evidence",
             clarification_needed=out.get("outcome_reason") == "clarification_needed",
             execution_degraded=bool(out.get("execution_degraded", False)),

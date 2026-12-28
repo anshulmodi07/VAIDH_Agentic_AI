@@ -62,6 +62,54 @@ def _utc_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def _resolve_doc_id_arg(args: dict[str, Any]) -> tuple[str | None, str | None, bool]:
+    """Uniform doc_id / document_id resolver rejecting conflicting values across ALL paths!
+
+    Returns `(doc_id, error_code, alias_normalized)`.
+    """
+    has_canon = args.get("document_id") is not None and str(args.get("document_id")).strip() != ""
+    has_alias = args.get("doc_id") is not None and str(args.get("doc_id")).strip() != ""
+    canon = str(args.get("document_id")).strip() if has_canon else ""
+    alias = str(args.get("doc_id")).strip() if has_alias else ""
+    if has_canon and has_alias and canon != alias:
+        return None, f"conflicting_document_id_arguments:document_id={canon!r},doc_id={alias!r}", False
+    if has_canon:
+        return canon, None, False
+    if has_alias:
+        return alias, None, True
+    return None, "missing_document_id_argument", False
+
+
+def _validate_expected_fact_schema(facts: dict[str, Any], schema: dict[str, str]) -> list[str]:
+    """Generic caller-supplied fact-contract validator (zero benchmark-specific keys!)."""
+    type_map: dict[str, tuple[type, ...]] = {
+        "str": (str,),
+        "string": (str,),
+        "int": (int,),
+        "integer": (int,),
+        "float": (int, float),
+        "number": (int, float),
+        "bool": (bool,),
+        "boolean": (bool,),
+        "list": (list,),
+        "dict": (dict,),
+        "object": (dict,),
+    }
+    errors: list[str] = []
+    for req_key, req_type in schema.items():
+        if req_key not in facts or facts[req_key] is None:
+            errors.append(f"missing_required_fact:{req_key}")
+            continue
+        val = facts[req_key]
+        expected_t = type_map.get(str(req_type).lower())
+        if expected_t is not None:
+            if req_type.lower() in {"int", "integer", "float", "number"} and isinstance(val, bool):
+                errors.append(f"invalid_fact_type:{req_key}:expected={req_type}:got=bool")
+            elif not isinstance(val, expected_t):
+                errors.append(f"invalid_fact_type:{req_key}:expected={req_type}:got={type(val).__name__}")
+    return errors
+
+
 class Orchestrator:
     def __init__(
         self,
@@ -238,11 +286,19 @@ class Orchestrator:
         }
         if critic_evidence_package:
             payload["critic_evidence_package"] = critic_evidence_package
+        pm = getattr(self, "_active_party_metadata", None)
+        efs = getattr(self, "_active_fact_schema", None)
+        if pm:
+            payload["party_metadata"] = {str(k): str(v) for k, v in pm.items()}
+        if efs:
+            payload["expected_fact_schema"] = {str(k): str(v) for k, v in efs.items()}
         sys_p = (
             f"{self.system_prompt}\n{role_note}\n"
             "EXECUTION RECEIPT RULE: `committed_execution_receipts` are authoritative durable database commitments. "
             "If a requested action already has a committed receipt (status 'committed', 'reconciled_duplicate', or 'timeout_after_commit_verified_committed'), "
             "NEVER say it still needs approval — report the committed execution truthfully.\n"
+            "PARTY & SCHEMA RULE: If `party_metadata` is supplied, preserve exact party labels (never invent or swap client_party vs counterparty). "
+            "If `expected_fact_schema` is supplied, populate those exact keys inside `facts` with matching value types whenever grounded in active evidence.\n"
             "VERSION & STALE-EVIDENCE RULE: Treat ONLY `documents` (status='active') and `context_memories` (status='active') as current evidence. "
             "If a document carries `supersedes`, it replaces that prior version; `superseded_documents` and `historical_stale_memories` are historical context ONLY — "
             "NEVER present superseded/stale values as current facts, and explicitly state when a superseding version revises a date, claim, or chronology. "
@@ -314,16 +370,11 @@ class Orchestrator:
                 hits = [d for d in docs if not q or any(tok in d.text.lower() or tok in d.document_id.lower() for tok in q.split()[:6])]
                 data = {"hits": [{"document_id": d.document_id, "version": d.version, "snippet": d.text[:260]} for d in hits[:5]]}
             elif chosen == "read_document":
-                raw_did = args.get("document_id")
-                alias_used = False
-                if not raw_did and args.get("doc_id"):
-                    raw_did = args.get("doc_id")
-                    alias_used = True
-                did_clean = str(raw_did or "").strip()
-                if not did_clean:
-                    data = {"error": "missing_document_id_argument"}
+                did_clean, doc_err, alias_used = _resolve_doc_id_arg(args)
+                if doc_err:
+                    data = {"error": doc_err}
                 else:
-                    d = self.store.get_document(actor, did_clean, args.get("version"))
+                    d = self.store.get_document(actor, str(did_clean), args.get("version"))
                     data = {"document_id": d.document_id, "version": d.version, "text": d.text[:1500]}
                     if alias_used:
                         data["arg_alias_normalized"] = "doc_id->document_id"
@@ -438,9 +489,15 @@ class Orchestrator:
         investigation_context: dict[str, Any] | None = None,
         retrieval_query: str | None = None,
         execution_receipts: list[dict[str, Any]] | None = None,
+        requested_action_ids: list[str] | None = None,
+        expected_approval_ids: dict[str, str] | None = None,
+        expected_fact_schema: dict[str, str] | None = None,
+        party_metadata: dict[str, str] | None = None,
         tool_budget: ToolBudget | None = None,
     ) -> dict[str, Any]:
         t_start = time.monotonic()
+        self._active_party_metadata = party_metadata
+        self._active_fact_schema = expected_fact_schema
         budget = tool_budget if tool_budget is not None else ToolBudget(999)
 
         # Build ACL-enforced context bundle (uses clean retrieval query when supplied!)
@@ -654,6 +711,18 @@ class Orchestrator:
                                 dag_observations.append({"node": nid, "wave": wave_num, "deps": list(node.get("depends_on") or []), "ok": False, "output": "public_research_disabled"})
                                 self._trace(actor, "dag_node_executed", f"dag:{nid}", "failed", {"capability": cap_id, "wave": wave_num}, {"error": "public_research_disabled"})
                                 continue
+                            # Uniform document_id / doc_id conflict validation BEFORE splitting main_ready vs pure_ready!
+                            if cap_id == "read_document" or cap_id.startswith("unit:"):
+                                res_did, doc_err, alias_used = _resolve_doc_id_arg(n_args)
+                                if doc_err:
+                                    failed_nodes.add(nid)
+                                    degraded_nodes.append(nid)
+                                    dag_observations.append({"node": nid, "wave": wave_num, "deps": list(node.get("depends_on") or []), "ok": False, "output": doc_err})
+                                    self._trace(actor, "dag_node_executed", f"dag:{nid}", "failed", {"capability": cap_id, "wave": wave_num}, {"error": doc_err})
+                                    continue
+                                n_args["document_id"] = res_did
+                                if alias_used:
+                                    n_args["arg_alias_normalized"] = "doc_id->document_id"
                             if cap_id == "bm25:judgments" or (cap_id.startswith("unit:") and n_args.get("document_id")):
                                 pure_ready.append((nid, node, n_args))
                             else:
@@ -683,6 +752,7 @@ class Orchestrator:
                                     cap_id = str(node["capability"])
                                     if not budget.reserve(1):
                                         failed_nodes.add(nid)
+                                        degraded_nodes.append(nid)
                                         self._trace(actor, "dag_node_executed", f"dag:{nid}", "skipped_tool_budget", {"capability": cap_id, "wave": wave_num}, {})
                                         continue
                                     if cap_id == "bm25:judgments":
@@ -695,6 +765,7 @@ class Orchestrator:
                                         res_n = fut.result()
                                     except Exception as exc:
                                         failed_nodes.add(nid)
+                                        degraded_nodes.append(nid)
                                         dag_observations.append({"node": nid, "wave": wave_num, "deps": list(node.get("depends_on") or []), "ok": False, "output": str(exc)})
                                         self._trace(actor, "dag_node_executed", f"dag:{nid}", "failed", {"capability": cap_id, "wave": wave_num}, {"error": str(exc)})
                                         continue
@@ -718,6 +789,7 @@ class Orchestrator:
                                             self._trace(actor, "dag_node_executed", f"dag:{nid}", "ok", {"capability": cap_id, "wave": wave_num}, {"deps": list(node.get("depends_on") or [])})
                                         else:
                                             failed_nodes.add(nid)
+                                            degraded_nodes.append(nid)
                                             self._trace(actor, "dag_node_executed", f"dag:{nid}", "failed", {"capability": cap_id, "wave": wave_num}, {"deps": list(node.get("depends_on") or [])})
 
                 if plan.get("need_research"):
@@ -901,22 +973,54 @@ class Orchestrator:
             out["counter_evidence_ids"] = _normalize_ev_list(list(out.get("counter_evidence_ids") or []), rej_acc)
         out["rejected_evidence_ids"] = rej_acc
 
-        # P0-5: Structured outcome classification & explicit outcome_reason!
+        # P0-4: Generic caller-supplied expected_fact_schema validation (zero hardcoded benchmark keys!)
+        schema_errs: list[str] = list(out.get("schema_validation_errors") or [])
+        if expected_fact_schema:
+            schema_errs.extend(_validate_expected_fact_schema(dict(out.get("facts") or {}), expected_fact_schema))
+        out["schema_validation_errors"] = schema_errs
+        out.setdefault("normalized_facts", {})
+
+        # P0-5: Structured outcome classification with STRICT receipt-to-action matching!
         out.setdefault("degraded_nodes", [])
         out.setdefault("skipped_nodes", [])
         out.setdefault("execution_degraded", False)
-        has_committed_rcpt = any(
-            r.get("status") in {"committed", "reconciled_duplicate", "timeout_after_commit_verified_committed"}
-            for r in (execution_receipts or [])
-        )
+        _ok_rcpt_statuses = {"committed", "reconciled_duplicate", "timeout_after_commit_verified_committed"}
+
+        def _rcpt_matches(rc: dict[str, Any]) -> bool:
+            if rc.get("status") not in _ok_rcpt_statuses:
+                return False
+            if requested_action_ids is not None:
+                aid = str(rc.get("action_id") or "")
+                if not aid or aid not in requested_action_ids:
+                    return False
+                if expected_approval_ids and aid in expected_approval_ids:
+                    if rc.get("approval_id") and str(rc.get("approval_id")) != str(expected_approval_ids[aid]):
+                        return False
+            if rc.get("matter") and actor.matter and str(rc.get("matter")) != str(actor.matter):
+                return False
+            return True
+
+        matching_rcpts = [r for r in (execution_receipts or []) if _rcpt_matches(r)]
+        if requested_action_ids:
+            committed_req = {str(r.get("action_id")) for r in matching_rcpts if r.get("action_id")}
+            has_committed_rcpt = all(aid in committed_req for aid in requested_action_ids)
+        else:
+            has_committed_rcpt = bool(matching_rcpts) and requested_action_ids is None
+
         has_any_active_ev = bool(out.get("evidence_ids") or out.get("counter_evidence_ids"))
         if has_committed_rcpt:
             out["outcome"] = "success"
             out["outcome_reason"] = "committed_receipt"
+        elif schema_errs:
+            out["outcome"] = "abstained"
+            out["outcome_reason"] = "schema_contract_mismatch"
         elif out.get("outcome") == "needs_approval":
             out["outcome_reason"] = "missing_approval"
         elif out.get("outcome") == "abstained":
             out["outcome_reason"] = "clarification_needed" if out.get("clarification_questions") else "missing_evidence"
+        elif out.get("execution_degraded"):
+            out["outcome"] = "abstained"
+            out["outcome_reason"] = "degraded_execution"
         elif out.get("outcome") == "success" and not has_any_active_ev:
             if out.get("clarification_questions"):
                 out["outcome"] = "abstained"
@@ -924,14 +1028,13 @@ class Orchestrator:
             elif not ctx["documents"] and not research_hits:
                 out["outcome"] = "abstained"
                 out["outcome_reason"] = "missing_evidence"
-            elif out.get("execution_degraded"):
-                out["outcome_reason"] = "degraded_execution"
             else:
                 out["outcome_reason"] = "supported_synthesis_uncited"
-        elif out.get("execution_degraded"):
-            out["outcome_reason"] = "degraded_execution"
         else:
             out["outcome_reason"] = "supported_synthesis"
+
+        self._active_party_metadata = None
+        self._active_fact_schema = None
 
         out["elapsed_seconds"] = round(time.monotonic() - t_start, 3)
         out["mode"] = self.mode

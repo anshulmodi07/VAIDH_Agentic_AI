@@ -248,7 +248,7 @@ class MeteredLLMClient:
                 self._last_call_ts = time.monotonic()
                 # Failed calls MUST be counted per EVALUATION_GUIDE.md
                 http_status = exc.response.status_code if isinstance(exc, httpx.HTTPStatusError) else None
-                non_retryable_http = http_status in {400, 401, 403, 404, 422}
+                non_retryable_http = http_status in {400, 401, 403, 404, 413, 414, 422}
                 err_tag = f"{kind}_http_{http_status}" if http_status is not None else f"{kind}_error"
                 self._record_usage(
                     err_tag,
