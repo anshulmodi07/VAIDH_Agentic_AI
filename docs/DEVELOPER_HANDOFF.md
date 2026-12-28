@@ -1,6 +1,23 @@
 # Developer Handoff — Codex Targeted Verification (`docs/DEVELOPER_HANDOFF.md`)
 
-## Wave 1 Round-2 Root Remediation (`P0-1`, `P0-4`, `P0-5`) — **`READY_FOR_REVIEW`** (`2026-12-28 22:59 IST`)
+## Wave 1 Round-3 Architectural Pivot (`P0-1`, `P0-4`, `P0-5`) — **`READY_FOR_REVIEW`** (`2026-12-29 00:05 IST`)
+
+- **Branch:** `feat/post-eval-v2-improvements` (**NOT merged into `main`** — `main` untouched at `5bf0d24`)
+- **Code Commit SHA:** **`389e81d`** (`389e81d2b0d0c40124e5ad978a3bbfc48c7ec485`) *(follows `4291926` / docs `2be1029`)*
+- **Step 0 Working-Tree Integrity:** Unexpected `vaidh_app/provenance.py` overwrite (`23:47:43`) was verified via diff to be the earlier draft of `output_provenance.py` (stale IDE buffer). Backed up to `<artifactDir>/scratch/unexpected_provenance_overwrite_20261228.py` (SHA-256 `DFCDD56C7DD66446A162A755A46FBC41FD0DA317619F9657501CBD9049A64E5B`), confirmed no background tasks running, and restored `vaidh_app/provenance.py` cleanly from `HEAD`. `vaidh_app/output_provenance.py` remains separate.
+- **Scope (`P0-2` and `P0-3` GO-approved and untouched):**
+  - **P0-1 (`vaidh_app/execution_intent.py`, `runner.py`):** Added structured `authorize_execution_request(...)` separating explicit `action_ids`/`approval_ids` authorization from NL parsing (`runner.py` honors `case["requested_action_ids"]`). Added Unicode `Cf` invisible format-char defense (`Do\u200b not` → `prohibit`; `a\u200blpha` → `unknown_target`), parenthetical/bracketed clause extraction (`(not beta)`, `[or beta]`), leading `report_aux` checks (`Note omega and ...`), comma-anchored trailing token check (`, omega`), `print`/`echo`/`output` report verbs, `otherwise` exclusions, and `permitted_choices` on `ambiguous`. Fixed excessive abstention via dual verb/noun context rules (`client update email`, `the approved update`), benign gerund tails (`after checking the file`), and normal English prepositional prose (`based on`, `for Monday morning`, `for Alex`, `dated 2027-05-03`).
+  - **P0-4 (`vaidh_app/output_provenance.py`, `web/app.py`):** Pure **allowlist** built solely from `store.list_documents(actor, include_superseded=False)` + retrieved `research_hits`. Zero echoed arbitrary rejected strings, zero decorated/case-variant leaks, zero existence oracle — emits ONLY `rejected:superseded_source`, `rejected:memory_reference`, and `rejected:unrecognized_or_unauthorized_source`. Strips invalid refs from both `normalized_facts` and flat `facts`. `web/app.py` validates rejected items solely against `ALLOWED_REJECTION_CATEGORIES` (SQL version lookup and `:clean_v1` concatenation removed).
+  - **P0-5 (`vaidh_app/receipts.py`):** Mandatory trusted `expected_run_id`, `expected_matter`, `requested_action_ids`, and `expected_approval_ids` binding (`missing_expected_run_context`, `missing_expected_matter_context`, `missing_expected_approval_binding`). Rejects conflicting duplicate receipts for the same `action_id` (`conflicting_receipts_for_action`) while preserving same-run `timeout_after_commit_verified_committed` + `reconciled_duplicate` pairs matching identical `(receipt_id, approval_id, matter, run_id)`.
+- **Tests Updated for User-Mandated Pure-Allowlist Redaction:** `tests/test_v2_output_contract.py`, `tests/test_codex_phase3_repro.py` (`I4`), and `tests/test_v2_wave1_r2_root_fixes.py` (all now enforce generic rejection categories with zero echoed arbitrary IDs).
+- **Verification (`0` live LLM calls):**
+  - `python -m pytest tests/ -q` → **`264 passed in 66.58s`** (incl. new `tests/test_v2_wave1_r3_allowlist_and_auth.py`, `31` tests covering structured auth, `4291926` bypasses, `12` normal-request acceptance tests, allowlist zero-echo across Orchestrator + web, and `5a`/`5d`/`5e`/`5g` receipt hardening).
+  - `results/frozen_hashes_manifest.json` → **`40 / 40` verified (`mismatches: []`)**.
+- **Status:** **PAUSED — awaiting Codex re-review of `389e81d` before starting Wave 2 (P1) or any live `results/post_eval_v2/` experiments.**
+
+---
+
+## Prior Wave 1 Round-2 Root Remediation (`P0-1`, `P0-4`, `P0-5`) — **`4291926`** (`NO-GO` findings resolved in `389e81d` above)
 
 - **Branch:** `feat/post-eval-v2-improvements` (**NOT merged into `main`** — `main` untouched at `5bf0d24`)
 - **Code Commit SHA:** **`4291926`** (`4291926381e146e81114a8abfe3e0f63d256b6df`) *(follows `f26f183` / docs `d8c807b`)*

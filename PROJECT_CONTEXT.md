@@ -3,8 +3,8 @@
 **Project:** IIT Kanpur Exploration Lab — VAIDH Agentic AI Developer Assignment
 **Updated Submission Deadline:** **`30 December 2026, 12:00 PM IST`** *(extended from 28 Dec 11:00 AM IST → 29 Dec 12:00 noon IST → 30 Dec 12:00 PM IST)*
 **Agent Roles:** **Antigravity = sole implementation agent** · **Codex = independent reviewer**
-**Current Active Branch:** **`feat/post-eval-v2-improvements`** — Wave 1 Round-2 root remediation committed at **`4291926`** (root-level P0-1 clause parser, centralized P0-4 output provenance & unauthorized ID redaction, shared P0-5 receipt verifier; preserving GO-approved P0-2 & P0-3), **`233/233` pytest passing (`0` live calls)**, **`READY_FOR_REVIEW`** for Codex re-review (`main` untouched at **`5bf0d24`**; merged UI **`6f3cdb7`** / `17b0fa4`, Codex-cleared core **`de1c63e`**, budget guards **`18210e0`**, `t5_opt` fix **`ef04934`**).
-**Last Updated:** **`2026-12-28 22:59 IST`**
+**Current Active Branch:** **`feat/post-eval-v2-improvements`** — Wave 1 Round-3 architectural pivot committed at **`389e81d`** (structured exec auth + Unicode `Cf` & parenthetical defense + normal-request acceptance, pure allowlist output provenance with zero ID echo, mandatory trusted receipt verification context; `vaidh_app/provenance.py` restored clean; preserving GO-approved P0-2 & P0-3), **`264/264` pytest passing (`0` live calls)**, **`READY_FOR_REVIEW`** for Codex re-review (`main` untouched at **`5bf0d24`**; merged UI **`6f3cdb7`** / `17b0fa4`, Codex-cleared core **`de1c63e`**, budget guards **`18210e0`**, `t5_opt` fix **`ef04934`**).
+**Last Updated:** **`2026-12-29 00:05 IST`**
 **Improvement Ledger:** [docs/POST_EVALUATION_IMPROVEMENT_LOG.md](docs/POST_EVALUATION_IMPROVEMENT_LOG.md)
 
 ---
