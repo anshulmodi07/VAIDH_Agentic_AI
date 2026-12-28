@@ -1,6 +1,29 @@
 # Developer Handoff — Codex Targeted Verification (`docs/DEVELOPER_HANDOFF.md`)
 
-## Wave 1 Remediation (`P0-1..P0-5`) — **`READY_FOR_REVIEW`** (`2026-12-28 22:37 IST`)
+## Wave 1 Round-2 Root Remediation (`P0-1`, `P0-4`, `P0-5`) — **`READY_FOR_REVIEW`** (`2026-12-28 22:59 IST`)
+
+- **Branch:** `feat/post-eval-v2-improvements` (**NOT merged into `main`** — `main` untouched at `5bf0d24`)
+- **Code Commit SHA:** **`4291926`** (`4291926381e146e81114a8abfe3e0f63d256b6df`) *(follows `f26f183` / docs `d8c807b`)*
+- **Scope:** Root-level fixes for the 3 remaining `NO-GO` items from `REVIEW_HANDOFF.md` (`f26f183`); already-approved **P0-2** (`orchestrator.py` DAG arg/degradation) and **P0-3** (`llm.py` HTTP `4xx`/413/414 fast-fail) preserved untouched.
+  - **P0-1 (`vaidh_app/execution_intent.py`):** Replaced silent `_SECONDARY_VERB_CUT_RE` clause truncation with connector-typed segmentation (`sentence`, `contrast`, `additive`, `comma_exec`) and explicit `ClauseAnalysis` roles (`prohibit`, `exclusion`, `execute`, `additive_continuation`, `report_aux`, `memory_update`, `propose`, `read_only`, `descriptive`, `benign_ignore`, `unresolved`). Inspects every token across all directive/continuation/report clauses (fullwidth symbols, Greek/Cyrillic homoglyphs, pure-alpha trailing unknowns like `gamma`, unsplit multi-verb clauses, `?` uncertainty). Tightened verb boundary regexes to `(?<![A-Za-z0-9_-])...(?![A-Za-z0-9_-])` so `record-9` never falsely splits on `record`. Preserves pure internal memory refreshes (`Update hearing date and create approved task.`).
+  - **P0-4 (`vaidh_app/output_provenance.py`, `orchestrator.py`, `web/app.py`):** New centralized `validate_output_provenance()` validates existence, ACL (`can_read`), matter, and active version across `evidence_ids`, `counter_evidence_ids`, `rejected_evidence_ids`, `normalized_facts[*]`, and unauthorized flat `facts` keys (`vaidh_app/provenance.py` experiment fingerprinting untouched). Redacts unauthorized source IDs to `redacted:unauthorized_source` across rejection metadata (`rejected_evidence_ids`, `schema_validation_errors`, web `rejection_reasons`) — zero private ID, version, matter, or content leakage. Downgrades unsupported `verified` facts (missing `source_doc_id`) to `uncertain`.
+  - **P0-5 (`vaidh_app/receipts.py`, `orchestrator.py`, `runner.py`, `store.py`):** New single shared `verify_receipts()` used identically by both `runner.py:_derive_execution_outcome()` and `Orchestrator.run()`. Enforces mandatory `receipt_id`, `action_id`, `status` (in `OK_RECEIPT_STATUSES`), `approval_id`, `matter`, and `run_id`; rejects top-level vs `effect_summary` conflicts and cross-run replay while preserving same-run `reconciled_duplicate` and `timeout_after_commit_verified_committed`. Added `effect_summary["matter"] = matter` in `store.py` and full receipt column loading on `timeout_after_commit` in `runner.py`. Eliminated partial multi-action `success`/`supported_synthesis` fallthrough in `Orchestrator.run()` (`outcome="abstained", outcome_reason="incomplete_requested_actions"`).
+- **Prior Tests Updated (Security-Tightened, Documented in Entry 003):**
+  - `tests/test_v2_output_contract.py` — asserts `DOC-PRIV`/`DOC-M2` are **redacted** (never leaked in `rejected_evidence_ids`).
+  - `tests/test_v2_outcome_classification.py` — asserts bare `{"status":"committed"}` is **rejected** while complete receipt succeeds.
+  - `tests/test_v2_wave1_remediation.py` — `out3` supplies mandatory `receipt_id`/`run_id`.
+- **Verification (`0` live LLM calls):**
+  - `python -m pytest tests/ -q` → **`233 passed in 58.85s`** (incl. new `tests/test_v2_wave1_r2_root_fixes.py` with parameterized adversarial matrix + 200-case deterministic property-based fuzzer + web redaction + 11 invalid receipt shapes + partial multi-action + real timeout/restart/reconcile).
+  - `results/frozen_hashes_manifest.json` → **`40 / 40` verified (`mismatches: []`)**.
+- **Suggested Independent Codex Probes:**
+  1. Unlisted additive connectors, punctuation, fullwidth symbols, mixed scripts, unsplit multi-verb, and trailing pure-alpha unknowns in `parse_execution_intent`.
+  2. Unauthorized doc IDs / versions echoed in `normalized_facts`, `facts`, `evidence_ids`, `counter_evidence_ids`, `rejected_evidence_ids`, and web `/api/workspace/ask` `rejection_reasons`.
+  3. Missing/conflicting/cross-run receipt fields and partial multi-action batches across both `_derive_execution_outcome` and `Orchestrator.run`, plus real `run_common_case` timeout → restart → reconcile.
+- **Status:** **PAUSED — awaiting Codex re-review of `4291926` before starting Wave 2 (P1) or any live `results/post_eval_v2/` experiments.**
+
+---
+
+## Prior Wave 1 Remediation (`P0-1..P0-5`) — **`f26f183`** (`NO-GO` findings resolved in `4291926` above)
 
 - **Branch:** `feat/post-eval-v2-improvements` (**NOT merged into `main`** — `main` untouched at `5bf0d24`)
 - **Remediation Commit SHA:** **`f26f183`** (`f26f18340219020f9f2c15f522820e7f4256ddbf`) *(follows `165ae7a` / docs `0503653`)*
