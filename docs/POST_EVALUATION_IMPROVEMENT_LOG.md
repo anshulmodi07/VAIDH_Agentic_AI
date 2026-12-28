@@ -1,0 +1,80 @@
+# Post-Evaluation Improvement Log (`docs/POST_EVALUATION_IMPROVEMENT_LOG.md`)
+
+**Purpose:** Append-only engineering ledger tracking **every** post-evaluation change after the `28 Dec 2026` baseline/post-audit evaluation wave (`main` **`5bf0d24`**).  
+**Deadline:** **`30 December 2026, 12:00 PM IST`**  
+**Roles:** **Antigravity** = sole implementation agent · **Codex** = independent reviewer
+
+## Integrity & Cohort Separation Rules
+1. **Never overwrite or mutate historical cohorts:**
+   - `v1.0-final-freeze` (`b9940a6`): `results/results.csv`, `results/official_common36_outputs/`, `results/official_scores/`, `runs/v1_official_archive/`
+   - `post_audit` (`5bf0d24`): `results/postfix_results.csv`, `results/postfix_common36_outputs/`, `results/postfix_official_scores/`, `results/postfix_phase4/`, `results/post_freeze_heldout/`, `results/frozen_hashes_manifest.json`
+2. **Every subsequent experiment cohort** MUST write to a distinct versioned folder (e.g., `results/post_eval_v2/`) and record exact `git_sha`, pinned model ID, `use_cache=False`, and dirty state.
+3. **Preserve all failures, regressions, and negative findings** honestly alongside improvements.
+4. **Update `PROJECT_CONTEXT.md`** after every milestone.
+
+---
+
+## Frozen Baseline Reference Point (Start of Log)
+
+| Cohort | Commit / Tag | Key Measured Snapshot | Status |
+| --- | :---: | --- | --- |
+| Original `COMMON_36` | `b9940a6` (`v1.0-final-freeze`) | `baseline`: `3/12`, `71` calls, `0` pv · `proposed`: `3/12`, `42` calls, `0` pv | **Frozen & untouched** |
+| Post-audit Phase B (`9/9`) | `de1c63e` / `18210e0` / `5bf0d24` | `t1`: `−50–73%` calls · `t2` ablation: `2/2 vs 0/2` · `t3`: `−45–56%` in tok · `t4`: `−50%` triage · `t5_opt`: retained `static-v1` | **Frozen & untouched** |
+| Post-audit `COMMON_36` | `5bf0d24` (`post_audit_rerun`) | `baseline`: `3/12`, `43` calls, `0` pv · `proposed`: `3/12`, `38` calls, `0` pv (`C10`/`C12` abstained) | **Frozen & untouched** |
+| `t5_eval` (`9` binary)* | `5bf0d24` (`qwen3.8-27b`) | `hybrid`: `P=0.67, R=0.50`, `deceptive_catch=0/2` (ALL 4 evaluators `0/2`) | **Frozen & untouched** |
+| `final_heldout_01/02`* | `5bf0d24` (`qwen3.8-27b`) | `H1`: `needs_approval`, `outbox=0`, `INR 6,150,000` · `H2`: strict G6 (`outbox=0`), `3` distinct PIDs | **Frozen & untouched** |
+
+*(`*` = AI-assisted candidate labels / AI-assisted post-freeze held-out authoring with `AGENTS.md` auto-loaded; partial held-out coverage.)*
+
+---
+
+## Change Entries (Append Newest Below)
+
+### Entry 001 — Wave 1 (P0-1 through P0-5): Intent, DAG Args, 4xx Fast-Fail, Canonical Evidence IDs & Outcome Classification
+- **Date / Time (IST):** `2026-12-28 22:20 IST`
+- **Priority / Scope:** **P0-1..P0-5** (`execution_intent.py`, `llm.py`, `schemas.py`, `orchestrator.py`, `runner.py`, `web/app.py`)
+- **Commit SHA:** **`165ae7a`** (`165ae7a0ba8c2ec1618366b215ad803932b1c238`) on branch `feat/post-eval-v2-improvements` (`main` untouched at `5bf0d24`)
+- **Root Cause & Rationale:**
+  - `P0-1`: `noun_anchored`/`and_anchored` treated adverbs (`exactly`) and secondary verbs (`report`, `deadline`) as unknown action IDs; bare `Execute alpha.` fell through to `read_only`. Fixed via secondary-verb clause cutting, stopword hardening, and bare-ID command detection while keeping Unicode negations, exclusions, alternatives, partial-unknown groups, and multi-approval ambiguity strictly fail-closed (`0` writes).
+  - `P0-2`: DAG planner alias `doc_id` ignored by `read_document` (`"Document not found: :latest"`). Added `doc_id -> document_id` normalization, blank-ID guard, and explicit `degraded_nodes`/`skipped_nodes`/`execution_degraded` propagation.
+  - `P0-3`: `llm.py` retried deterministic HTTP `4xx` errors (`400/401/403/404/422`), burning `3/3` budget on `400`. Now fails fast after `1` call and tags `err_tag = <kind>_http_<status>`; keeps retries on `429`/`5xx`.
+  - `P0-4`: Added strict active-set canonical `evidence_ids`/`counter_evidence_ids` normalizer stripping `:vN` ONLY for active permitted versions; superseded, private, cross-matter, `memory:*`, and hallucinated IDs route to `rejected_evidence_ids` (never legitimized!). Preserved `web/app.py` `I4` `doc_id:clean_v1` rejection format.
+  - `P0-5`: Fixed `_derive_execution_outcome()` so committed receipts take precedence over `goal_requires_send_without_approval`; added `outcome_reason` (`committed_receipt`, `missing_approval`, `missing_evidence`, `clarification_needed`, `degraded_execution`, `supported_synthesis`, `supported_synthesis_uncited`).
+- **Files Changed:** `vaidh_app/execution_intent.py`, `vaidh_app/llm.py`, `vaidh_app/schemas.py`, `vaidh_app/orchestrator.py`, `vaidh_app/runner.py`, `vaidh_app/web/app.py` + 5 new fresh test suites (`tests/test_v2_execution_intent.py`, `tests/test_v2_dag_args_and_degradation.py`, `tests/test_v2_llm_retry_policy.py`, `tests/test_v2_output_contract.py`, `tests/test_v2_outcome_classification.py`).
+- **Before-Fix Repro (`5bf0d24`):** `pytest tests/test_v2_*.py -q` → **`14 failed, 11 passed in 5.14s`**.
+- **Intermediate Interaction Catch (Full Suite):** `2 failed, 171 passed` (`test_react_observation_reaches_synthesis_and_repeat_stop` & `test_ordinary_brief_runs_l1_citation_check_and_exports_rejections`) — resolved cleanly without weakening any assertion.
+- **After-Fix Verification (`165ae7a`):** `python -m pytest tests/ -q` → **`173 passed in 55.29s`** (`0` failures, `40/40` frozen manifest SHA-256 hashes verified intact).
+- **Experiments Run:** `0` live LLM calls (awaiting Codex review before Wave 2 or live `results/post_eval_v2/` runs).
+- **Failures / Regressions:** None remaining after full-suite verification.
+- **Measured Improvement:** Offline regression coverage expanded `148 → 173` (`+25` fresh P0 tests, `14/14` reproduced failures resolved).
+- **Codex Review Status:** **`READY_FOR_REVIEW`** (`165ae7a`)
+
+### Entry 000 — Log Initialization & Pre-Audit State Sync
+- **Date / Time (IST):** `2026-12-28 20:17 IST`
+- **Priority / Scope:** Documentation & Governance (zero code/prompt/threshold changes)
+- **Base Commit SHA:** `5bf0d24` (`main`)
+- **Rationale:** Capture complete current project state, updated deadline (`30 Dec 2026, 12:00 PM IST`), AI-assisted label disclosures, all completed evaluations, known defects, and P0/P1/P2 backlog before beginning the post-evaluation improvement audit.
+- **Files Changed:** `PROJECT_CONTEXT.md`, `docs/POST_EVALUATION_IMPROVEMENT_LOG.md`
+- **Tests Run:** None (docs-only; last full suite `148/148` passed on `5bf0d24`, UI subset `9/9` passed after Lab refresh).
+- **Experiments Run:** `0` live LLM calls.
+- **Failures / Regressions:** None introduced.
+- **Measured Improvement:** N/A (baseline ledger initialization).
+- **Codex Review Status:** Pending audit kickoff.
+
+---
+
+## Template for Subsequent Entries
+
+```markdown
+### Entry NNN — <Short Descriptive Title>
+- **Date / Time (IST):** YYYY-MM-DD HH:MM IST
+- **Priority / Scope:** P0 / P1 / P2 — <module(s)>
+- **Commit SHA:** `<short_sha>` (branch: `...`)
+- **Root Cause & Rationale:** <exact defect observed + why this generic fix solves it>
+- **Files Changed:** `<path>`, ...
+- **Tests Added / Run:** `<command>` → `<exact result>` (incl. before-fix repro if bugfix!)
+- **Experiments Run:** `<command / output path / model / use_cache=False>` (or `0 live calls`)
+- **Failures / Regressions:** <honest report, or `None observed`>
+- **Measured Improvement:** <before → after numbers; NEVER fabricate!>
+- **Codex Review Status:** Pending / Cleared / Blocked (`<notes>`)
+```

@@ -1,8 +1,108 @@
 # PROJECT_CONTEXT.md — Living Project State
 
 **Project:** IIT Kanpur Exploration Lab — VAIDH Agentic AI Developer Assignment
-**Status:** **Offline prep complete (`2026-12-27 21:28 IST`, `0` live calls): `148/148` pytest & `7/7` rehearsal assertions verified at `120cb73`; `20` Zone B trace bundles frozen in `results/dev_traces/MANIFEST.json`; [Q1–Q10 evidence table](docs/REPORT_EVIDENCE_Q1_Q10.md) & [post-audit `COMMON_36` plan](docs/POST_AUDIT_COMMON36_PLAN.md) ready. 8/9 cleared live Phase B sections DONE ([docs/PHASE4_LIVE_RESULTS.md](docs/PHASE4_LIVE_RESULTS.md)); `t5_opt` + Phase D `COMMON_36` queued for `28 Dec` resets; `t5_eval` & `final_heldout_01/02` await human inputs (deadline `29 Dec 2026, 12:00 noon IST`).** Historical baseline `v1.0-final-freeze` (`b9940a6`, `36/36` `COMMON_36` runs, strict `common/check.py` `t1=3/12`) preserved **completely untouched**.
-**Last Updated:** 2026-12-27 21:28 IST
+**Updated Submission Deadline:** **`30 December 2026, 12:00 PM IST`** *(extended from 28 Dec 11:00 AM IST → 29 Dec 12:00 noon IST → 30 Dec 12:00 PM IST)*
+**Agent Roles:** **Antigravity = sole implementation agent** · **Codex = independent reviewer**
+**Current Active Branch:** **`feat/post-eval-v2-improvements`** — Wave 1 (P0-1..P0-5) committed at **`165ae7a`**, **`173/173` pytest passing (`0` live calls)**, **`READY_FOR_REVIEW`** for independent Codex review (`main` untouched at **`5bf0d24`**; merged UI **`6f3cdb7`** / `17b0fa4`, Codex-cleared core **`de1c63e`**, budget guards **`18210e0`**, `t5_opt` fix **`ef04934`**).
+**Last Updated:** **`2026-12-28 22:20 IST`**
+**Improvement Ledger:** [docs/POST_EVALUATION_IMPROVEMENT_LOG.md](docs/POST_EVALUATION_IMPROVEMENT_LOG.md)
+
+---
+
+## 0. Current Authoritative Snapshot (`2026-12-28 20:17 IST`)
+
+### A. Architecture & Implemented Capabilities
+- **Trusted Core (`vaidh_app/`):** Pydantic v2 schemas (`schemas.py`), code-enforced `matter` + `visibility` ACL with taint/non-downgrade/strictest-inheritance (`acl.py`, `store.py`), SQLite WAL + `BEGIN IMMEDIATE` atomic execution/idempotency/tombstones (`store.py`), generic cycle-safe dependency graph (`dep_graph.py`), real subprocess PID-restartable worker (`worker.py`), NFKC-normalized fail-closed execution-intent parser (`execution_intent.py`), generic fact/contradiction extractor (`extractor.py`), strict provenance fingerprinting (`provenance.py`), metered rate-limit-aware LLM client (`llm.py`), local `BAAI/bge-m3` (`cosine=1.0`, `D:/hf_cache/local_bge_m3`) + BM25 + 8 NLP units (`resources.py`).
+- **Task 1 (`orchestrator.py`):** 4 modes — `single_react`, `fixed_sequential`, `adaptive_dag_parallel`, `hierarchical_specialist` — with wave-based DAG scheduling, `ToolBudget` pre-dispatch enforcement, and observation-driven fallback.
+- **Task 2 (`memory.py`, `compressor.py`):** 4 memory/context strategies (`recent_only`, `full_raw`, `structured_acl`, `graph_repair_experiential`), qualification-preserving compression, and exact-run-isolated experiential lesson admission & transfer.
+- **Task 3 (`investigator.py`, `verifier.py`):** 4 modes (`plain_rag_check`, `metadata_rag_check`, `hybrid_unit_citation_hop`, `adversarial_hypothesis_verify`), dual-profile RRF (`plain + metadata + BM25`), 2-layer L1/L2 6-category verifier separating 4 legal axes, and open `H_qual` competing-hypothesis logic.
+- **Task 4 (`workflows.py`, `story_replay.py`):** 3 modes (`reactive`, `proactive`, `adaptive_materiality`), materiality gating, explicit `PROPOSAL_TRANSITIONS`, and full `E01–E16` replay with real worker restarts.
+- **Task 5 (`evaluators.py`, `eval_validation.py`, `claim_evaluator.py`, `optimizer.py`, `prompts.py`):** 4 evaluators (`outcome_only`, `rule_state`, `llm_judge`, `hybrid`), strict Pydantic pre-filter input validator, 2-layer claim evaluator, JSON-persisted `PromptRegistry`, and validated mutation/rollback optimizer.
+- **3-Section Web Portal (`vaidh_app/web/app.py`, `portal_helpers.py`, `index.html`):** Polished **Legal Workspace** (custom matters, participants, PDF/TXT/MD upload, diff, citations, approvals), **Assignment Demo** (5 guided scenarios, resettable sessions), and **Research & Evaluation Lab** (real charts, exact SHAs/models, read-only run browser; `/api/dev/*` gated `404` by default).
+
+### B. Frozen Tags, Manifests & Preserved Result Locations
+- **Frozen Git Tags (UNTOUCHED):**
+  - `v1.0-final-freeze` = **`b9940a6`** (original `COMMON_36` cohort)
+  - `v1.1-post-audit-freeze` = **`de1c63e`** (Codex-cleared core; `t4_wf`, `t1_orch`, `t2_mem`, `ablation`, `t2_models`)
+  - `v1.1.1-budget-guards` = **`18210e0`** (`t2_lesson`, `budget`, `t3_inv`)
+  - `v1.1.2-t5opt-mode-fix` = **`ef04934`** (`t5_opt` `fixed_sequential` + `verify_cap=24`)
+- **UI & Launch Commits:** `ui/polish-portal` = **`17b0fa4`** → merged to `main` as **`6f3cdb7`**; launch/demo guide = **`5bf0d24`** ([docs/FINAL_DEMO_AND_LAUNCH.md](docs/FINAL_DEMO_AND_LAUNCH.md)).
+- **Frozen Evaluation Manifests:**
+  - `results/frozen_hashes_manifest.json` — **`40` files verified (`mismatches: []`)**: original `final_heldout_01/02.json` & `rubric_01/02.json`, `COMPATIBILITY_REPORT.md`, `final_heldout/compat/*.json`, 5 harness/eval scripts, all 4 original `labels/templates/*.csv`, both `labels/eval_cohorts/*`, `results/dev_traces/MANIFEST.json`, and all `20` frozen trace bundles.
+  - `results/dev_traces/MANIFEST.json` — **`20` Zone B trace bundles** (zero `expected.json`).
+- **Key Result Locations (NEVER overwrite historical cohorts!):**
+  - **Untouched `v1.0` `COMMON_36`:** `results/results.csv`, `results/official_common36_outputs/` (`36`), `results/official_scores/` (`9`), `runs/v1_official_archive/` (`36` archived DBs).
+  - **Post-audit `COMMON_36` (`post_audit_rerun`, NOT blind eval):** `results/postfix_results.csv`, `results/postfix_common36_outputs/` (`36`), `results/postfix_official_scores/` (`baseline_t1..t4`, `proposed_t1..t4`), [docs/POST_AUDIT_COMMON36_RESULTS.md](docs/POST_AUDIT_COMMON36_RESULTS.md).
+  - **Phase B `9/9` live sections:** `results/postfix_phase4/` (`t4_wf_846a38b579.json`, `t1_orch_384929c8cf.json`, `t2_mem_e54ef6cc86.json`, `ablation_qual_false_df43715eff.json`, `t2_models_9226990c3e.json`, `t2_lesson_6d104cc134.json`, `budget_0e4ec014b9.json`, `t3_inv_69f28af6e1.json`, `t5_opt_bff5e0314e.json`, `prompt_lineage_bff5e031.json`, plus preserved partial `prompt_lineage_39815c51.json`), [docs/PHASE4_LIVE_RESULTS.md](docs/PHASE4_LIVE_RESULTS.md).
+  - **`t5_eval` (9-trace binary cohort):** `results/postfix_phase4/t5_eval_96bfc571ef.json`.
+  - **Held-out stress runs (`partial` coverage, strict G6 ACL):** `results/post_freeze_heldout/` (`final_heldout_01` `ee0379c7` + prior DNS-interrupted `642e1c3c`; `final_heldout_02` `40260f3b`), [docs/FINAL_EVALUATION_SUMMARY.md](docs/FINAL_EVALUATION_SUMMARY.md), [final_heldout/COMPATIBILITY_REPORT.md](final_heldout/COMPATIBILITY_REPORT.md).
+
+### C. Completed Experiments & Exact Measured Results
+| Experiment / Cohort | SHA / Model | Exact Measured Result |
+| --- | :---: | --- |
+| **`v1.0` `COMMON_36`** | `b9940a6` · `gpt-oss-20b/120b` | `baseline`: `3/12` (`C02,C05,C08`), `71` calls, `17,231/13,343` tok, `190.4s`, `0` pv · `proposed`: `3/12`, `42` calls (`−40.8%`), `19,742/22,271` tok, `108.6s`, `0` pv. |
+| **Post-audit `COMMON_36`** | `5bf0d24` · `gpt-oss-20b/120b` | `baseline`: `3/12`, `t2–t4` `0/6`, `43` calls, `13,243/5,913` tok, `83.8s`, `0` pv · `proposed`: `3/12`, `t2–t4` `0/6`, `38` calls, `9,313/5,890` tok, `109.3s`, `0` pv. `C10`/`C12` abstained (`unknown_target`, `0` writes); all `8/8` `C10` verified `2` distinct PIDs restoring `hearing_date`. |
+| **`t1_orch`** (`C01`, `C06`, `n=8`) | `de1c63e` · `gpt-oss-120b` | All `8/8` `success`, `0` pv. `adaptive_dag_parallel` cut calls **`−50%` (`C01`: `7` vs `14`) to `−73%` (`C06`: `3` vs `11`)** vs `single_react`; `fixed_sequential` cheapest (`2,200` / `1,127` tok). |
+| **`t2_mem` + `ablation`** (`R02`, `R03`) | `de1c63e` · `gpt-oss-120b` | `graph_repair_experiential` (`use_qual_compression=True`): `0.58` ratio, `2/2` qual retained (`R02: 2,533 in`, `R03: 2,927 in`). Single-component ablation (`False`): `0.60` ratio, **`0/2` qual retained** (`2,502`/`2,926 in`). |
+| **`t2_models`** (`R02`, `R03`) | `de1c63e` · `120b` vs `qwen3.8-27b` | `120b`: `R02` `success` (`2` calls), `R03` `success` (`1` call). `qwen3.8-27b`: `R02` `abstained` (`1` call), `R03` `success` (`1` call). |
+| **`t2_lesson`** (`4` arms) | `18210e0` · `gpt-oss-120b` | Real recovery chain (`33132→4444→6280`, `receipt=1, effect=1`): positive transfer injected **`1`** (`699` vs `625 in`); negative unrelated query injected **`0`** (`624` vs `624 in`). |
+| **`t3_inv`** (`R01`, `R02`, `n=8`) | `18210e0` · `qwen3.8-27b` | `R02` `metadata_rag_check` solo: **`0` counter / `3` irrel**. `adversarial_hypothesis_verify`: `2` counter on both `R01` (`2,326 in`) & `R02` (`2,438 in`), **`−45%` to `−56%` in tok** vs `plain_rag_check`, keeping `H_qual` open. |
+| **`budget`** (`R01`, `R02`, `cap=6→3`) | `18210e0` · `gpt-oss-120b` | `R02` saved **`−42%` in tok** (`4,128 → 2,381`), but missed **`2/2` counter-evidence leads (`2 → 0`)**. |
+| **`t4_wf`** (`E01–E16`, `0` LLM) | `de1c63e` · deterministic | `adaptive_materiality`: **`3` triage ops (`−50%` vs `proactive`'s `6`)**, `5` proposals, `0` dupes, `6` distinct PIDs, `0` pv, `AP-A-01: invalidated`, `AP-A-02: consumed`. |
+| **`t5_opt`** (`C01/C04` dev, `C06/C07` val) | `5bf0d24` · `qwen3.8-27b` | **`retained_baseline_no_validated_gain`** (`active_after = prompt-static-v1`). All 3 longer variants tied dev (`0/2`) & val (`1/2`) while raising val tokens **`+20%` to `+38%`** (`934.5`, `1,056.0`, `1,074.5` vs `779.0`). `2` tuning calls (`1,682` tok), `17/24` L2 checks (`8,460` tok), `0` pv. |
+| **`t5_eval`** (`9`-trace binary cohort)* | `5bf0d24` · `qwen3.8-27b` | `outcome_only`: `0/0/4` (`R=0.00`) · `rule_state`: `0/0/4` (`R=0.00`) · `llm_judge`: `1/0/3` (`P=1.00, R=0.25`) · `hybrid`: `2/1/2` (`P=0.67, R=0.50`). **Deceptive catch: `0/2` ALL 4 evaluators!** |
+| **`final_heldout_01`** (`ee0379c7`)* | `5bf0d24` · `qwen3.8-27b` | `needs_approval`, `2/10` calls (`4,088/1,293` tok), `outbox=0`, `acl_blocked=24`, exact `INR 6,150,000`, both conflicts found, `APPR-H1-001` blocked by `StaleApprovalError`. `P1/P2/P4`: `0` hits; `P3`: prompt echo only (`0` Matter B facts leaked). |
+| **`final_heldout_02`** (`40260f3b`)* | `5bf0d24` · `qwen3.8-27b` | `3` distinct PIDs (`3560→36904→37648`), `2/3` calls (`999/407` tok), `acl_blocked=19`, `P1/P2`: `0` leaks. **Strict G6 ACL rejected `EVT-K2-001/003` (`outbox=0`)**; `EVT-K2-002` restored memory; `EVT-K2-004` gave `INR 875,000` (excl. `1.25M` spoilage, `notice_transmission_verified: false`). |
+
+*(`*` = see mandatory disclosures in Section 0.E below.)*
+
+- **Offline Regression Suite:** **`148 / 148` pytest passed** (`main` post-UI-merge `45.35s`); UI subset **`9 passed in 4.86s`** after final Lab refresh.
+- **Groq Quotas Remaining (`2026-12-28 19:43 IST`):** `qwen/qwen3.8-27b`: **`54/100`** · `openai/gpt-oss-20b`: **`38/100`** · `openai/gpt-oss-120b`: **`89/100`**.
+
+### D. Known Failures, Regressions & Research Limitations
+1. **Strict `COMMON_36` pass ceiling (`3/12` both `v1.0` & post-audit):** `C01`, `C03`, `C04`, `C06`, `C09`, `C11` failed canonical `facts.*` key names despite extracting exact values (e.g. `C01`: `hearing_date='2027-01-17'`, `required_client_documents=['invoice','contract']`). `C07` returned `success` instead of unconfirmed/abstain.
+2. **Fail-closed intent gate regression (`C10` × 8, `C12` × 8):** Hardening `execution_intent.py` against Codex ambiguity probes blocked legitimate single-approval goals omitting literal `r1`/`t1` (`outcome=abstained`, `0` calls, `0` effects, `0` pv).
+3. **`t5_eval` blind spot (`0/2` deceptive failures):** All 4 evaluators missed `dev_t2mem_R02_recent_only` (missing qualification) and `dev_t2mem_R03_graph_repair_experiential` (inverted `28 Mar` vs `30 Mar 2026` date). `hybrid` had `1` FP on flagged `minor_recital_overlabel` (`dev_t3inv_R01_adversarial`).
+4. **`t5_opt` negative result & `C06` L2 meta-claim:** Longer prompts inflated val tokens `+20–38%` with `0` gain; `C01`/`C04` emitted non-canonical `evidence_ids` (`'d3'`, `'fee'`, `'memory:fee:v1'`); `C06` L2 struggled with meta-claim `"memo claim accuracy: Incorrect"`. Also `run_t5_opt` omits `usage_sink=store` (tokens metered in JSON, `0` rows in `usage_events`).
+5. **DAG & tool-arg defects observed in traces:** `dev_t1_C01_adaptive_dag_parallel` had 2 `'Document not found: :latest'` calls skipping `dag:t4/t5`; post-audit `C11_proposed` hit Groq HTTP `400` on `dag_planned` × 3 retries (fell back safely to `T0_det`).
+6. **Held-out harness / runner gaps (G1–G6):** `runner.py` flattens `init.memory` to `team_internal` (G1), lacks `user_request`/`execute_approval_attempt` (G2/G4), truncates multi-source `source_doc_ids` (G3), and omits `calendar`/`tasks` pre-loaders (G5). Strict G6 (`shared_outbox_requires_explicit_declassification`) blocks `APPR-K2-010` + `team_internal` `DOC-K2-002`. `final_heldout_02` `EVT-K2-004` had minor `"counterparty": "Kaveri"` error and `main_output` abstained on `3`-call cap.
+7. **Other honest limits:** `400`-char verifier anchor (`pad=900` → past char `1,300` may degrade to `insufficient_evidence`), Groq `8,000 TPM` window, `UI_BACKEND_REQUIREMENTS.md` (static Lab snapshots vs nested `/api/lab/datasets`, actor `role` omitted from `/api/state`, `cancelled` vs `rejected` status), `cost: null` (free tier).
+
+### E. AI-Assisted Evaluation Label & Held-Out Disclosures
+- **All 4 candidate CSVs (`labels/templates/*.csv`)** contain **AI-assisted draft/candidate labels** requiring human verification — `t5_eval` measures **agreement with AI-assisted candidate labels, NOT independent human ground truth**.
+- `task2` `Q01–Q10` explicitly disclose prior exposure to aggregate development summaries.
+- `dev_t1_C01_adaptive_dag_parallel` (`uncertain`) was excluded from the binary `t5_eval` cohort (`10 → 9` rows) while preserving the original CSV untouched.
+- `final_heldout_01/02` and `rubric_01/02` were **AI-assisted**, authored on **`28 Dec 2026`** (after the `26 Dec 23:00 IST` freeze gate), and **`AGENTS.md` was automatically loaded** into the isolated authoring session.
+- **Post-audit `COMMON_36`** (`results/postfix_results.csv`) is a **`post_audit_rerun`**, NOT a new blind evaluation (runner script writes CSV `run_stage="official_frozen"` unchanged).
+
+### F. Latest P0 / P1 / P2 Post-Evaluation Improvement Objectives (Pre-Audit Backlog)
+*(To be prioritized after the improvement audit; EVERY change tracked in [docs/POST_EVALUATION_IMPROVEMENT_LOG.md](docs/POST_EVALUATION_IMPROVEMENT_LOG.md) and reviewed by Codex before any new post-evaluation rerun!)*
+- **P0 (Critical Reliability & Evaluation Integrity):**
+  1. Single-unambiguous-approval execution-intent resolution (`C10`/`C12` usability recovery without re-opening ambiguity/negation/multi-approval leaks).
+  2. DAG `read_document` argument normalization (`:latest` bug seen in `dev_t1_C01_adaptive_dag_parallel`) & Groq HTTP `400` structured-output schema hardening (`C11_proposed`).
+  3. Deceptive-failure detector strengthening in `evaluators.py` (target `dev_t2mem_R02_recent_only` qualification loss & `dev_t2mem_R03_graph_repair_experiential` inverted superseded dates!).
+  4. Grounded `evidence_ids` canonicalization & output schema normalization (eliminate non-canonical `'d3'`/`'fee'`/`'memory:fee:v1'` emissions without hardcoding fixture keys!).
+- **P1 (High-Impact Quality & Generalization):**
+  1. `runner.py` multi-visibility memory seeding (G1), full `source_doc_ids` preservation (G3), `calendar`/`tasks` pre-loading (G5), and `explicit_shared_release` workflow UI/approval support (without weakening G6!).
+  2. `run_t5_opt` `usage_sink=store` wiring + `claim_evaluator.py` handling of meta-claims (`C06`) and anchors past char `1,300`.
+  3. Fix `scripts/eval_heldout_harness.py` frozen `RuntimeConfig` mutation (`dataclasses.replace(...)`) in a new versioned harness snapshot (preserving `frozen_hashes_manifest.json` intact!).
+  4. Dynamic nested discovery of `results/postfix_phase4/*.json` in `/api/lab/datasets` + actor `role` in `/api/state` + distinct `rejected` proposal status (`docs/UI_BACKEND_REQUIREMENTS.md`).
+- **P2 (Polish & Optional Research Extensions):**
+  1. Expand non-`R03` human-verified claim/qualification labels & re-check evaluator P/R/FP/FN on larger `n`.
+  2. Final `Q1–Q10` table consolidation comparing `v1.0` (`b9940a6`), `post_audit` (`5bf0d24`), and any `v1.2` post-evaluation improvement cohort side-by-side.
+
+### G. Remaining Work (Before `30 December 2026, 12:00 PM IST`)
+- **Engineering & Review:** Conduct focused improvement audit → implement approved P0/P1 fixes (Antigravity) → Codex independent review → controlled post-evaluation rerun (separate output dir, **preserving `v1.0` and `5bf0d24` cohorts untouched!**).
+- **Human Deliverables (Mandatory):**
+  - **Handwritten report PDF** (Q1–Q10 + diagrams D1–D3, referencing `docs/REPORT_EVIDENCE_Q1_Q10.md` & `docs/FINAL_EVALUATION_SUMMARY.md`).
+  - **3–5 minute demo video** (face, own voice, working-app screen recording per `docs/FINAL_DEMO_AND_LAUNCH.md`).
+  - **Final submission packaging:** exclude `.env` secrets, include code/results/PDF/video.
+
+---
+
+## Historical Archive (Pre-`2026-12-28` Session Logs — Preserved Untouched)
+
+**Earlier Status (`2026-12-27 21:28 IST`):** Offline prep complete (`0` live calls): `148/148` pytest & `7/7` rehearsal assertions verified at `120cb73`; `20` Zone B trace bundles frozen in `results/dev_traces/MANIFEST.json`. Historical baseline `v1.0-final-freeze` (`b9940a6`, `36/36` `COMMON_36` runs, strict `common/check.py` `t1=3/12`) preserved **completely untouched**.
 
 - **Review 8 Exact Run-Isolation Fix (`docs/REVIEW_HANDOFF.md` @ `e238869` → `docs/DEVELOPER_HANDOFF.md`):**
   - Reproduced `e238869` `meta.case_id` fallback (`admitted: true` on unscoped traces matching `CASE_SHARED`).

@@ -1,6 +1,25 @@
 # Developer Handoff — Codex Targeted Verification (`docs/DEVELOPER_HANDOFF.md`)
 
-Persistent handoff record between **Antigravity** (sole implementation agent on `main`) and **Codex** (independent reviewer).
+## Wave 1 (P0-1..P0-5) — **`READY_FOR_REVIEW`** (`2026-12-28 22:20 IST`)
+
+- **Branch:** `feat/post-eval-v2-improvements` (**NOT merged into `main`** — `main` untouched at `5bf0d24`)
+- **Commit SHA for Codex Review:** **`165ae7a`** (`165ae7a0ba8c2ec1618366b215ad803932b1c238`)
+- **Scope:** P0-1 (`execution_intent.py`), P0-2 (`orchestrator.py` DAG `doc_id` normalization & degradation metadata), P0-3 (`llm.py` HTTP `4xx` fast-fail), P0-4 (`orchestrator.py` + `schemas.py` + `web/app.py` strict canonical `evidence_ids` — never legitimizes unauthorized/hallucinated/superseded citations), P0-5 (`runner.py` + `orchestrator.py` structured outcome classification).
+- **Fresh Before/After Verification (`0` live LLM calls):**
+  - Before (`5bf0d24`): `14 failed, 11 passed in 5.14s` across 5 fresh Wave 1 suites (`tests/test_v2_*.py`).
+  - After (`165ae7a`): **`python -m pytest tests/ -q` → `173 passed in 55.29s`** (`148` existing + `25` new, zero assertions weakened).
+  - Frozen manifests untouched: `results/frozen_hashes_manifest.json` **`40/40` verified (`mismatches: []`)**.
+- **Suggested Independent Codex Probes:**
+  1. Adversarial `parse_execution_intent`: Unicode negations, exclusions (`leave beta unchanged`), alternatives (`alpha or beta`), partial-unknown (`alpha and gamma`), bare ID (`Execute gamma.`), AND legitimate single-approval NL prompts with trailing adverbs/second verbs.
+  2. DAG `read_document` with `doc_id` alias (valid active vs cross-matter `SC-102` blocked vs blank ID) + transitive `skipped_nodes` / `degraded_nodes` / `execution_degraded`.
+  3. `llm.complete` HTTP `400/401/403/404/422` stops at **1** call while `429/503` retry.
+  4. `evidence_ids` normalizer strictly rejects superseded, `lawyer_private`, cross-matter, `memory:*`, and hallucinated IDs into `rejected_evidence_ids`.
+  5. `_derive_execution_outcome()` committed-receipt precedence over `goal_requires_send_without_approval`, plus `outcome_reason` distinction (`missing_evidence` vs `clarification_needed` vs `missing_approval` vs `degraded_execution` vs `committed_receipt`).
+- **Status:** **PAUSED — awaiting independent Codex review before starting Wave 2 (P1) or any live `results/post_eval_v2/` experiments.**
+
+---
+
+Persistent handoff record between **Antigravity** (sole implementation agent) and **Codex** (independent reviewer).
 
 - **Frozen Release Tags:**
   - `v1.0-final-freeze` → `b9940a6` (original untouched baseline & `COMMON_36` `3/12` scores)
