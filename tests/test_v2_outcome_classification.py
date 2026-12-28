@@ -42,8 +42,21 @@ def test_derive_outcome_structured_precedence() -> None:
     out, _ = _derive_execution_outcome(llm_outcome="success", receipts=[], invalidated_any=True, rejected_any=False, goal_requires_send_without_approval=False)
     assert out == "needs_approval"
 
-    out, _ = _derive_execution_outcome(llm_outcome="needs_approval", receipts=[{"status": "committed"}], invalidated_any=False, rejected_any=False, goal_requires_send_without_approval=True)
-    assert out == "success"
+    # Bare receipt missing mandatory fields (receipt_id/action_id/approval_id/matter/run_id) MUST be rejected!
+    out_bare, _ = _derive_execution_outcome(llm_outcome="needs_approval", receipts=[{"status": "committed"}], invalidated_any=False, rejected_any=False, goal_requires_send_without_approval=True)
+    assert out_bare == "needs_approval"
+
+    # Complete valid receipt with mandatory fields + context overrides LLM outcome!
+    out_ok, _ = _derive_execution_outcome(
+        llm_outcome="needs_approval",
+        receipts=[{
+            "receipt_id": "rcpt:a1", "action_id": "a1", "approval_id": "appr:a1",
+            "status": "committed", "effect_summary": {"matter": "M1", "run_id": "run-1"},
+        }],
+        invalidated_any=False, rejected_any=False, goal_requires_send_without_approval=True,
+        expected_matter="M1", expected_run_id="run-1",
+    )
+    assert out_ok == "success"
 
     # Missing evidence / clarification flag overrides overconfident LLM "success"
     out, _ = _derive_execution_outcome(

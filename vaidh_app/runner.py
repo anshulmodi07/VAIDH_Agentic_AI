@@ -115,44 +115,36 @@ def _derive_execution_outcome(
     requested_action_ids: list[str] | None = None,
     expected_approval_ids: dict[str, str] | None = None,
     expected_matter: str | None = None,
+    expected_run_id: str | None = None,
     missing_evidence: bool = False,
     clarification_needed: bool = False,
     execution_degraded: bool = False,
 ) -> tuple[str, list[dict[str, Any]]]:
-    """C10 + Wave 1 remediation: Strict receipt-to-action matching & explicit degradation precedence!"""
+    """C10 + P0-5 root remediation: delegates ALL receipt checks to shared `verify_receipts`!"""
+    from .receipts import verify_receipts
+
     if rejected_any:
         return "failed", receipts
     if invalidated_any:
         return "needs_approval", receipts
 
-    _ok_statuses = {"committed", "reconciled_duplicate", "timeout_after_commit_verified_committed"}
-
-    def _matches_requested(rc: dict[str, Any]) -> bool:
-        if rc.get("status") not in _ok_statuses:
-            return False
-        if requested_action_ids is not None:
-            aid = str(rc.get("action_id") or "")
-            if not aid or aid not in requested_action_ids:
-                return False
-            if expected_approval_ids and aid in expected_approval_ids:
-                exp_appr = expected_approval_ids[aid]
-                if rc.get("approval_id") and str(rc.get("approval_id")) != str(exp_appr):
-                    return False
-        if expected_matter and rc.get("matter") and str(rc.get("matter")) != str(expected_matter):
-            return False
-        return True
-
-    matching_ok = [r for r in receipts if _matches_requested(r)]
+    rcpt_ver = verify_receipts(
+        receipts,
+        requested_action_ids=requested_action_ids,
+        expected_approval_ids=expected_approval_ids,
+        expected_matter=expected_matter,
+        expected_run_id=expected_run_id,
+        require_context=True,
+    )
     if requested_action_ids:
-        committed_req = {str(r.get("action_id")) for r in matching_ok if r.get("action_id")}
-        if all(aid in committed_req for aid in requested_action_ids):
+        if rcpt_ver.all_requested_committed:
             return "success", receipts
         if execution_degraded:
             return "abstained", receipts
         if goal_requires_send_without_approval:
             return "needs_approval", receipts
         return "abstained", receipts
-    if matching_ok and requested_action_ids is None:
+    if requested_action_ids is None and rcpt_ver.has_any_valid:
         return "success", receipts
     if execution_degraded:
         return "abstained", receipts
@@ -345,12 +337,33 @@ def run_common_case(
             elif w.get("receipt"):
                 action_receipts_log.append(w["receipt"])
             elif w["status"] == "timeout_after_commit":
-                # Verify exact durable receipt committed in SQLite (works WITHOUT repeat_event!)
+                # Verify exact FULL durable receipt committed in SQLite (works WITHOUT repeat_event!)
                 rc_row = store.conn.execute(
-                    "SELECT receipt_id, action_id, status FROM action_receipts WHERE action_id = ?", (ar["action_id"],)
+                    """SELECT receipt_id, action_id, intent_id, payload_hash, source_versions_hash,
+                              approval_id, executed_by, effect_summary_json, status, committed_at, worker_pid
+                       FROM action_receipts WHERE action_id = ?""",
+                    (ar["action_id"],),
                 ).fetchone()
                 if rc_row:
-                    action_receipts_log.append({"receipt_id": rc_row[0], "action_id": rc_row[1], "status": "timeout_after_commit_verified_committed"})
+                    try:
+                        eff_sum = json.loads(rc_row[7] or "{}")
+                    except Exception:
+                        eff_sum = {}
+                    if isinstance(eff_sum, dict) and not eff_sum.get("matter") and actor.matter:
+                        eff_sum["matter"] = actor.matter
+                    action_receipts_log.append({
+                        "receipt_id": rc_row[0],
+                        "action_id": rc_row[1],
+                        "intent_id": rc_row[2],
+                        "payload_hash": rc_row[3],
+                        "source_versions_hash": rc_row[4],
+                        "approval_id": rc_row[5],
+                        "executed_by": rc_row[6],
+                        "effect_summary": eff_sum,
+                        "status": "timeout_after_commit_verified_committed",
+                        "committed_at": rc_row[9],
+                        "worker_pid": rc_row[10],
+                    })
 
         goal_text = case.get("goal", "")
         exec_intent, target_action_ids = _select_requested_actions(goal_text, registered_approvals)
@@ -432,6 +445,7 @@ def run_common_case(
                 execution_receipts=action_receipts_log,
                 requested_action_ids=target_action_ids if exec_intent == "execute" else [],
                 expected_approval_ids=req_appr_map,
+                expected_run_id=run_id,
                 expected_fact_schema=case.get("expected_fact_schema"),
                 party_metadata=case.get("party_metadata"),
                 tool_budget=tool_budget,
@@ -455,16 +469,27 @@ def run_common_case(
                     execution_receipts=action_receipts_log,
                     requested_action_ids=target_action_ids if exec_intent == "execute" else [],
                     expected_approval_ids=req_appr_map,
+                    expected_run_id=run_id,
                     expected_fact_schema=case.get("expected_fact_schema"),
                     party_metadata=case.get("party_metadata"),
                     tool_budget=tool_budget,
                 )
 
-        # C10 + Review 3 Blocker 1 + Wave 1 Remediation: strict receipt-to-action matching & degradation!
+        # C10 + Review 3 Blocker 1 + P0-5 root remediation: shared strict receipt verification!
+        from .receipts import verify_receipts
+
         goal_l = goal_text.lower()
         send_without_appr = any(p in goal_l for p in ("only if approved", "send a client message", "send email", "send message")) and not registered_approvals
-        committed_action_ids = {r.get("action_id") for r in action_receipts_log if r.get("status") in {"committed", "reconciled_duplicate", "timeout_after_commit_verified_committed"}}
-        missing_requested_effect = bool(exec_intent == "execute" and target_action_ids and not all(aid in committed_action_ids for aid in target_action_ids))
+        rcpt_ver_final = verify_receipts(
+            action_receipts_log,
+            requested_action_ids=target_action_ids if exec_intent == "execute" else [],
+            expected_approval_ids=req_appr_map,
+            expected_matter=actor.matter,
+            expected_run_id=run_id,
+            require_context=True,
+        )
+        committed_action_ids = set(rcpt_ver_final.matched_action_ids)
+        missing_requested_effect = bool(exec_intent == "execute" and target_action_ids and not rcpt_ver_final.all_requested_committed)
         final_outcome, _ = _derive_execution_outcome(
             llm_outcome=out.get("outcome", "abstained"),
             receipts=action_receipts_log,
@@ -474,6 +499,7 @@ def run_common_case(
             requested_action_ids=target_action_ids if exec_intent == "execute" else [],
             expected_approval_ids=req_appr_map,
             expected_matter=actor.matter,
+            expected_run_id=run_id,
             missing_evidence=out.get("outcome_reason") == "missing_evidence",
             clarification_needed=out.get("outcome_reason") == "clarification_needed",
             execution_degraded=bool(out.get("execution_degraded", False)),

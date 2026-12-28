@@ -1089,7 +1089,7 @@ class SQLiteStore:
 
             # 4. Apply concrete sandbox effect and verify rowcount == 1!
             now = _now_iso()
-            effect_summary: dict[str, Any] = {"operation": op, "action_id": action_id}
+            effect_summary: dict[str, Any] = {"operation": op, "action_id": action_id, "matter": matter}
             if execution_run_id:
                 effect_summary["run_id"] = execution_run_id
             if op in {"create_calendar_reminder", "calendar_reminder"}:

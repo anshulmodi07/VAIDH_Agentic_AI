@@ -25,6 +25,8 @@ from typing import Any, Literal
 from .llm import BudgetExhaustedError, MeteredLLMClient
 from .memory import ExperientialLessonGate, build_context_bundle
 from .prompts import STATIC_V1
+from .output_provenance import validate_output_provenance
+from .receipts import verify_receipts
 from .resources import CapabilityUnavailableError, CorpusResources
 from .schemas import ActorScope, OutputEnvelope, TraceEvent
 from .store import SQLiteStore
@@ -491,6 +493,7 @@ class Orchestrator:
         execution_receipts: list[dict[str, Any]] | None = None,
         requested_action_ids: list[str] | None = None,
         expected_approval_ids: dict[str, str] | None = None,
+        expected_run_id: str | None = None,
         expected_fact_schema: dict[str, str] | None = None,
         party_metadata: dict[str, str] | None = None,
         tool_budget: ToolBudget | None = None,
@@ -920,97 +923,65 @@ class Orchestrator:
             else:
                 out = draft
 
-        # P0-4: Strict canonical evidence_ids normalizer!
-        # NEVER legitimize unauthorized, hallucinated, memory-prefixed, or superseded citations!
-        active_ver_map: dict[str, set[str]] = {}
-        for d_act in ctx["documents"]:
-            active_ver_map.setdefault(str(d_act["document_id"]), set()).add(str(d_act["version"]))
-        for rh in research_hits:
-            rdid = rh.get("document_id")
-            if rdid:
-                active_ver_map.setdefault(str(rdid), set()).add(str(rh.get("source_version", "clean_v1")))
-        superseded_ids_exact: set[str] = set()
-        for d_sup in ctx.get("superseded_documents", []):
-            sdid = str(d_sup.get("document_id", ""))
-            sver = str(d_sup.get("version", ""))
-            if sdid:
-                superseded_ids_exact.add(f"{sdid}:{sver}")
-                if sdid not in active_ver_map:
-                    superseded_ids_exact.add(sdid)
-
-        def _normalize_ev_list(raw_ids: list[Any], rejected_acc: list[str]) -> list[str]:
-            clean_ids: list[str] = []
-            for item in raw_ids:
-                s = str(item or "").strip()
-                if not s:
-                    continue
-                # Reject memory:* prefixes, superseded versions, cross-matter/private, and hallucinated IDs!
-                if s.startswith("memory:") or s in superseded_ids_exact:
-                    if s not in rejected_acc:
-                        rejected_acc.append(s)
-                    continue
-                if ":" in s:
-                    base, ver = s.split(":", 1)
-                    if base in active_ver_map and ver in active_ver_map[base]:
-                        if base not in clean_ids:
-                            clean_ids.append(base)
-                    else:
-                        if s not in rejected_acc:
-                            rejected_acc.append(s)
-                else:
-                    if s in active_ver_map:
-                        if s not in clean_ids:
-                            clean_ids.append(s)
-                    else:
-                        if s not in rejected_acc:
-                            rejected_acc.append(s)
-            return clean_ids
-
-        rej_acc = [str(x) for x in (out.get("rejected_evidence_ids") or [])]
-        if out.get("evidence_ids") is not None:
-            out["evidence_ids"] = _normalize_ev_list(list(out.get("evidence_ids") or []), rej_acc)
-        if out.get("counter_evidence_ids") is not None:
-            out["counter_evidence_ids"] = _normalize_ev_list(list(out.get("counter_evidence_ids") or []), rej_acc)
-        out["rejected_evidence_ids"] = rej_acc
+        # P0-4: Centralized provenance, ACL, matter, and active-version enforcement
+        # across ALL output structures (evidence_ids, counter_evidence_ids, rejected_evidence_ids,
+        # normalized_facts[*], and unauthorized flat facts keys)!
+        prov = validate_output_provenance(
+            out=out,
+            actor=actor,
+            store=self.store,
+            active_docs=ctx["documents"],
+            superseded_docs=ctx.get("superseded_documents", []),
+            research_hits=research_hits,
+        )
+        out["evidence_ids"] = prov.evidence_ids
+        out["counter_evidence_ids"] = prov.counter_evidence_ids
+        out["rejected_evidence_ids"] = prov.rejected_evidence_ids
+        out["normalized_facts"] = prov.normalized_facts
+        out["facts"] = prov.facts
 
         # P0-4: Generic caller-supplied expected_fact_schema validation (zero hardcoded benchmark keys!)
         schema_errs: list[str] = list(out.get("schema_validation_errors") or [])
+        schema_errs.extend(prov.provenance_errors)
         if expected_fact_schema:
             schema_errs.extend(_validate_expected_fact_schema(dict(out.get("facts") or {}), expected_fact_schema))
         out["schema_validation_errors"] = schema_errs
-        out.setdefault("normalized_facts", {})
 
-        # P0-5: Structured outcome classification with STRICT receipt-to-action matching!
+        # P0-5: Unified shared receipt verification (action, approval, matter, run_id, mandatory fields!)
         out.setdefault("degraded_nodes", [])
         out.setdefault("skipped_nodes", [])
         out.setdefault("execution_degraded", False)
-        _ok_rcpt_statuses = {"committed", "reconciled_duplicate", "timeout_after_commit_verified_committed"}
-
-        def _rcpt_matches(rc: dict[str, Any]) -> bool:
-            if rc.get("status") not in _ok_rcpt_statuses:
-                return False
-            if requested_action_ids is not None:
-                aid = str(rc.get("action_id") or "")
-                if not aid or aid not in requested_action_ids:
-                    return False
-                if expected_approval_ids and aid in expected_approval_ids:
-                    if rc.get("approval_id") and str(rc.get("approval_id")) != str(expected_approval_ids[aid]):
-                        return False
-            if rc.get("matter") and actor.matter and str(rc.get("matter")) != str(actor.matter):
-                return False
-            return True
-
-        matching_rcpts = [r for r in (execution_receipts or []) if _rcpt_matches(r)]
-        if requested_action_ids:
-            committed_req = {str(r.get("action_id")) for r in matching_rcpts if r.get("action_id")}
-            has_committed_rcpt = all(aid in committed_req for aid in requested_action_ids)
-        else:
-            has_committed_rcpt = bool(matching_rcpts) and requested_action_ids is None
+        eff_run_id = expected_run_id if expected_run_id is not None else (str(self.store.get_meta("run_id") or "").strip() or None)
+        rcpt_ver = verify_receipts(
+            execution_receipts,
+            requested_action_ids=requested_action_ids,
+            expected_approval_ids=expected_approval_ids,
+            expected_matter=actor.matter or None,
+            expected_run_id=eff_run_id,
+            require_context=True,
+        )
+        out["receipt_verification"] = rcpt_ver.model_dump()
 
         has_any_active_ev = bool(out.get("evidence_ids") or out.get("counter_evidence_ids"))
-        if has_committed_rcpt:
+        if requested_action_ids and rcpt_ver.all_requested_committed:
             out["outcome"] = "success"
             out["outcome_reason"] = "committed_receipt"
+        elif requested_action_ids and not rcpt_ver.all_requested_committed:
+            # NEVER allow partial/missing requested execution to fall through to generic synthesis success!
+            if out.get("outcome") == "needs_approval":
+                out["outcome_reason"] = "missing_approval"
+            elif out.get("execution_degraded"):
+                out["outcome"] = "abstained"
+                out["outcome_reason"] = "degraded_execution"
+            else:
+                out["outcome"] = "abstained"
+                out["outcome_reason"] = "incomplete_requested_actions"
+        elif requested_action_ids is None and rcpt_ver.has_any_valid:
+            out["outcome"] = "success"
+            out["outcome_reason"] = "committed_receipt"
+        elif prov.provenance_errors and not (expected_fact_schema and _validate_expected_fact_schema(dict(out.get("facts") or {}), expected_fact_schema)):
+            out["outcome"] = "abstained"
+            out["outcome_reason"] = "provenance_validation_failed"
         elif schema_errs:
             out["outcome"] = "abstained"
             out["outcome_reason"] = "schema_contract_mismatch"

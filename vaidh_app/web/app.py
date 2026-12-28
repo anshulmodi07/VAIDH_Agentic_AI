@@ -992,20 +992,33 @@ def workspace_ask(req: AskReq) -> dict[str, Any]:
             ev_ver = EvidenceVerifier(resources=res, store=store, llm=None)
             doc_sha_map = {(d.document_id, d.version): d.text_sha256 for d in active_docs_list}
             citations = []
+            from ..output_provenance import REDACTED_UNAUTHORIZED_SOURCE
             rejected_ids: list[str] = list(out.get("rejected_evidence_ids", []))
             rejection_reasons: dict[str, list[str]] = {}
             for pre_rej in list(rejected_ids):
                 rs = str(pre_rej)
+                if rs == REDACTED_UNAUTHORIZED_SOURCE:
+                    rejection_reasons.setdefault(rs, ["source_not_accessible"])
+                    continue
                 if ":" not in rs and not rs.startswith("memory:"):
                     if rs in active_doc_versions:
                         canon_rej = f"{rs}:{active_doc_versions[rs]}"
                     else:
-                        # Check if rs is a superseded matter doc before falling back to public clean_v1 label
-                        sup_row = store.conn.execute(
-                            "SELECT version FROM documents WHERE document_id = ? AND matter = ? ORDER BY version DESC LIMIT 1",
-                            (rs, actor.matter),
-                        ).fetchone()
-                        canon_rej = f"{rs}:{sup_row[0]}" if sup_row else f"{rs}:clean_v1"
+                        # Only resolve version for docs readable by THIS actor (never leak private/cross-matter versions!)
+                        sup_rows = store.conn.execute(
+                            "SELECT matter, visibility, version FROM documents WHERE document_id = ? ORDER BY version DESC",
+                            (rs,),
+                        ).fetchall()
+                        readable_ver = next((r[2] for r in sup_rows if can_read(actor, r[0], r[1])[0]), None)
+                        has_unauth = any(not can_read(actor, r[0], r[1])[0] for r in sup_rows)
+                        if readable_ver:
+                            canon_rej = f"{rs}:{readable_ver}"
+                        elif has_unauth:
+                            rejected_ids = [REDACTED_UNAUTHORIZED_SOURCE if x == rs else x for x in rejected_ids]
+                            rejection_reasons.setdefault(REDACTED_UNAUTHORIZED_SOURCE, ["source_not_accessible"])
+                            continue
+                        else:
+                            canon_rej = f"{rs}:clean_v1"
                     if canon_rej not in rejected_ids:
                         rejected_ids.append(canon_rej)
                     rejection_reasons.setdefault(canon_rej, ["source_not_found_or_inaccessible"])

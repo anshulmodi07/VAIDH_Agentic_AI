@@ -193,12 +193,16 @@ def test_p05_unrelated_receipt_never_hijacks_outcome_and_degraded_enforced(tmp_p
     )
     assert out2 == "needs_approval"
 
-    # Exact matching receipt succeeds!
+    # Exact matching receipt (with mandatory receipt_id, approval_id, matter, run_id) succeeds!
     out3, _ = _derive_execution_outcome(
         llm_outcome="needs_approval",
-        receipts=[{"action_id": "REQ_X", "approval_id": "APPR-X", "matter": "M1", "status": "committed"}],
+        receipts=[{
+            "receipt_id": "rcpt:REQ_X", "action_id": "REQ_X", "approval_id": "APPR-X",
+            "status": "committed", "effect_summary": {"matter": "M1", "run_id": "run-x"},
+        }],
         invalidated_any=False, rejected_any=False, goal_requires_send_without_approval=True,
-        requested_action_ids=["REQ_X"], expected_approval_ids={"REQ_X": "APPR-X"}, expected_matter="M1",
+        requested_action_ids=["REQ_X"], expected_approval_ids={"REQ_X": "APPR-X"},
+        expected_matter="M1", expected_run_id="run-x",
     )
     assert out3 == "success"
 
