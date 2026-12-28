@@ -54,13 +54,14 @@ def test_evidence_id_normalization_strips_active_version_and_rejects_bad_or_supe
         assert out["evidence_ids"] == ["DOC-2"]
         assert out["counter_evidence_ids"] == ["DOC-2"]
         rej = set(out["rejected_evidence_ids"])
-        # Permitted superseded, memory-prefix, and nonexistent IDs stay auditable in rejected_evidence_ids
-        for bad in ("DOC-1", "DOC-1:v1", "memory:term_days:v1", "HALLUC-99", "BAD-COUNTER"):
-            assert bad in rej, f"Expected {bad} in rejected_evidence_ids, got {rej}"
-        # Unauthorized (private / cross-matter) identifiers MUST NEVER leak in rejection metadata!
-        assert "redacted:unauthorized_source" in rej
-        for secret_id in ("DOC-PRIV", "DOC-M2"):
-            assert secret_id not in rej, f"Unauthorized identifier {secret_id} leaked in rejected_evidence_ids!"
-            assert secret_id not in str(out.get("schema_validation_errors", []))
+        # Allowlist provenance (P0-4): ONLY generic rejection categories — zero arbitrary ID echo or existence oracle!
+        assert rej == {
+            "rejected:superseded_source",
+            "rejected:memory_reference",
+            "rejected:unrecognized_or_unauthorized_source",
+        }
+        for raw_bad in ("DOC-1", "DOC-PRIV", "DOC-M2", "HALLUC-99", "BAD-COUNTER"):
+            assert raw_bad not in str(out["rejected_evidence_ids"])
+            assert raw_bad not in str(out.get("schema_validation_errors", []))
     finally:
         store.close()

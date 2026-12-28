@@ -1,19 +1,22 @@
-"""Shared durable execution receipt verification (P0-5 root remediation).
+"""Shared durable execution receipt verification with MANDATORY trusted context (P0-5).
 
 Single source of truth used by BOTH `vaidh_app/runner.py` and `vaidh_app/orchestrator.py`.
 
 Strict invariants:
+- NEVER infer `expected_run_id`, `expected_matter`, or `expected_approval_ids` from receipts!
+- When `require_context=True` (default):
+  * Blank/missing `expected_run_id` -> FAIL CLOSED (`missing_expected_run_context`).
+  * Blank/missing `expected_matter` -> FAIL CLOSED (`missing_expected_matter_context`).
+- When `requested_action_ids` is non-empty and `require_approval_binding=True` (default):
+  * `expected_approval_ids` MUST contain a non-empty entry for EVERY requested `action_id`
+    (otherwise FAIL CLOSED with `missing_expected_approval_binding`).
 - Mandatory non-empty fields on EVERY accepted receipt:
-  `receipt_id`, `action_id`, `status` (in `OK_RECEIPT_STATUSES`), `approval_id`.
-- `matter` (resolved from top-level `matter` or `effect_summary.matter`):
-  rejects conflicting values; rejects missing or mismatched value whenever `expected_matter` is supplied
-  (and rejects missing matter when `require_context=True`).
-- `run_id` (resolved from top-level `run_id` or `effect_summary.run_id`):
-  rejects conflicting values; rejects missing or mismatched value whenever `expected_run_id` is supplied
-  (and rejects missing run_id when `require_context=True`).
-- Prevents cross-run receipt replay while preserving legitimate same-run worker restart and
-  idempotent reconciliation (`reconciled_duplicate`, `timeout_after_commit_verified_committed`).
-- Requires valid committed receipts for EVERY requested action before `all_requested_committed=True`.
+  `receipt_id`, `action_id`, `status` (in `OK_RECEIPT_STATUSES`), `approval_id`, `matter`, `run_id`.
+- Rejects conflicts between top-level and `effect_summary` fields (`matter`, `run_id`).
+- Conflicting duplicate receipts for the SAME `action_id` (any invalid/mismatched receipt paired
+  with a valid receipt) FAIL CLOSED for that action (`conflicting_receipts_for_action`).
+- Preserves legitimate same-run restart & idempotent reconciliation
+  (`timeout_after_commit_verified_committed` + `reconciled_duplicate` with matching context).
 """
 
 from __future__ import annotations
@@ -39,7 +42,6 @@ class ReceiptVerificationResult(BaseModel):
 
 
 def _extract_context_field(rc: dict[str, Any], key: str) -> tuple[str, bool]:
-    """Read `key` from top-level receipt and `effect_summary`; returns `(value, has_conflict)`."""
     top_raw = rc.get(key)
     eff = rc.get("effect_summary") if isinstance(rc.get("effect_summary"), dict) else {}
     eff_raw = eff.get(key)
@@ -59,19 +61,67 @@ def verify_receipts(
     expected_run_id: str | None = None,
     expected_actor_id: str | None = None,
     require_context: bool = True,
+    require_approval_binding: bool = True,
 ) -> ReceiptVerificationResult:
-    """Validate execution receipts strictly against mandatory fields and authorized execution context."""
-    valid: list[dict[str, Any]] = []
-    rejected: list[dict[str, str]] = []
-    matched_ids: list[str] = []
-
+    """Validate execution receipts strictly against mandatory trusted authorization context."""
     req_list = [str(a).strip() for a in requested_action_ids if str(a).strip()] if requested_action_ids is not None else None
     req_set = set(req_list) if req_list is not None else None
     exp_matter = str(expected_matter).strip() if expected_matter is not None and str(expected_matter).strip() else ""
     exp_run = str(expected_run_id).strip() if expected_run_id is not None and str(expected_run_id).strip() else ""
     exp_actor = str(expected_actor_id).strip() if expected_actor_id is not None and str(expected_actor_id).strip() else ""
 
-    for rc in (receipts or []):
+    raw_receipts = list(receipts or [])
+    rejected: list[dict[str, str]] = []
+
+    # Fast-fail if there is nothing to verify and no requested actions
+    if not raw_receipts and not req_list:
+        return ReceiptVerificationResult(
+            valid_receipts=[], rejected_receipts=[], matched_action_ids=[],
+            missing_action_ids=[], all_requested_committed=False, has_any_valid=False,
+        )
+
+    # Mandatory trusted context check (NEVER infer expected context from receipts!)
+    if require_context and not exp_matter:
+        return ReceiptVerificationResult(
+            valid_receipts=[],
+            rejected_receipts=[{"action_id": a, "reason": "missing_expected_matter_context"} for a in (req_list or [""])],
+            matched_action_ids=[],
+            missing_action_ids=list(req_list or []),
+            all_requested_committed=False,
+            has_any_valid=False,
+        )
+    if require_context and not exp_run:
+        return ReceiptVerificationResult(
+            valid_receipts=[],
+            rejected_receipts=[{"action_id": a, "reason": "missing_expected_run_context"} for a in (req_list or [""])],
+            matched_action_ids=[],
+            missing_action_ids=list(req_list or []),
+            all_requested_committed=False,
+            has_any_valid=False,
+        )
+
+    # Mandatory approval binding for every requested action ID!
+    if req_list and require_approval_binding:
+        missing_bindings = [
+            a for a in req_list
+            if not expected_approval_ids or not str(expected_approval_ids.get(a) or "").strip()
+        ]
+        if missing_bindings:
+            return ReceiptVerificationResult(
+                valid_receipts=[],
+                rejected_receipts=[{"action_id": a, "reason": "missing_expected_approval_binding"} for a in missing_bindings],
+                matched_action_ids=[],
+                missing_action_ids=list(req_list),
+                all_requested_committed=False,
+                has_any_valid=False,
+            )
+
+    valid: list[dict[str, Any]] = []
+    matched_ids: list[str] = []
+    conflicted_aids: set[str] = set()
+    valid_fingerprints: dict[str, tuple[str, str, str, str]] = {}
+
+    for rc in raw_receipts:
         if not isinstance(rc, dict):
             rejected.append({"action_id": "", "reason": "malformed_receipt_not_dict"})
             continue
@@ -81,71 +131,93 @@ def verify_receipts(
         status = str(rc.get("status") or "").strip()
         appr = str(rc.get("approval_id") or "").strip()
 
+        def _rej(reason: str) -> None:
+            rejected.append({"action_id": aid, "reason": reason})
+            if aid and (req_set is None or aid in req_set):
+                conflicted_aids.add(aid)
+
         if not rid:
-            rejected.append({"action_id": aid, "reason": "missing_receipt_id"})
+            _rej("missing_receipt_id")
             continue
         if not aid:
-            rejected.append({"action_id": aid, "reason": "missing_action_id"})
+            _rej("missing_action_id")
             continue
         if status not in OK_RECEIPT_STATUSES:
-            rejected.append({"action_id": aid, "reason": f"invalid_receipt_status:{status or 'missing'}"})
+            _rej(f"invalid_receipt_status:{status or 'missing'}")
             continue
         if not appr:
-            rejected.append({"action_id": aid, "reason": "missing_approval_id"})
+            _rej("missing_approval_id")
             continue
 
-        # Action & approval binding
         if req_set is not None and aid not in req_set:
             rejected.append({"action_id": aid, "reason": "action_not_requested"})
             continue
-        if expected_approval_ids is not None and aid in expected_approval_ids:
-            exp_appr = str(expected_approval_ids[aid] or "").strip()
-            if not exp_appr or appr != exp_appr:
-                rejected.append({"action_id": aid, "reason": "approval_id_mismatch"})
+        if expected_approval_ids is not None:
+            exp_appr = str(expected_approval_ids.get(aid) or "").strip()
+            if require_approval_binding and not exp_appr:
+                _rej("missing_expected_approval_binding")
                 continue
+            if exp_appr and appr != exp_appr:
+                _rej("approval_id_mismatch")
+                continue
+        elif require_approval_binding and req_set is not None:
+            _rej("missing_expected_approval_binding")
+            continue
 
-        # Matter binding (fail closed on conflict, missing when required/expected, or mismatch!)
         rc_matter, matter_conflict = _extract_context_field(rc, "matter")
         if matter_conflict:
-            rejected.append({"action_id": aid, "reason": "conflicting_matter_fields"})
+            _rej("conflicting_matter_fields")
             continue
         if exp_matter:
             if not rc_matter:
-                rejected.append({"action_id": aid, "reason": "missing_matter"})
+                _rej("missing_matter")
                 continue
             if rc_matter != exp_matter:
-                rejected.append({"action_id": aid, "reason": "matter_mismatch"})
+                _rej("matter_mismatch")
                 continue
         elif require_context and not rc_matter:
-            rejected.append({"action_id": aid, "reason": "missing_matter"})
+            _rej("missing_matter")
             continue
 
-        # Run-ID binding (prevents cross-run replay while preserving same-run restart/reconcile!)
         rc_run, run_conflict = _extract_context_field(rc, "run_id")
         if run_conflict:
-            rejected.append({"action_id": aid, "reason": "conflicting_run_id_fields"})
+            _rej("conflicting_run_id_fields")
             continue
         if exp_run:
             if not rc_run:
-                rejected.append({"action_id": aid, "reason": "missing_run_id"})
+                _rej("missing_run_id")
                 continue
             if rc_run != exp_run:
-                rejected.append({"action_id": aid, "reason": "run_id_mismatch"})
+                _rej("run_id_mismatch")
                 continue
         elif require_context and not rc_run:
-            rejected.append({"action_id": aid, "reason": "missing_run_id"})
+            _rej("missing_run_id")
             continue
 
-        # Optional actor binding
         if exp_actor:
             exec_by = str(rc.get("executed_by") or "").strip()
             if not exec_by or exec_by != exp_actor:
-                rejected.append({"action_id": aid, "reason": "executed_by_mismatch"})
+                _rej("executed_by_mismatch")
                 continue
+
+        # Ensure multiple valid receipts for same action agree on exact identity (idempotent reconciliation!)
+        fp = (rid, appr, rc_matter, rc_run)
+        if aid in valid_fingerprints and valid_fingerprints[aid] != fp:
+            _rej("conflicting_receipts_for_action")
+            continue
+        valid_fingerprints[aid] = fp
 
         valid.append(rc)
         if aid not in matched_ids:
             matched_ids.append(aid)
+
+    # Remove any action_id that suffered a conflicting/invalid receipt in the same batch!
+    if conflicted_aids:
+        valid = [r for r in valid if str(r.get("action_id") or "").strip() not in conflicted_aids]
+        matched_ids = [a for a in matched_ids if a not in conflicted_aids]
+        for ca in sorted(conflicted_aids):
+            if not any(r["action_id"] == ca and r["reason"] == "conflicting_receipts_for_action" for r in rejected):
+                rejected.append({"action_id": ca, "reason": "conflicting_receipts_for_action"})
 
     missing_ids = [a for a in (req_list or []) if a not in matched_ids]
     all_req_ok = bool(req_list) and not missing_ids

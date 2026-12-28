@@ -124,7 +124,10 @@ def test_ordinary_brief_runs_l1_citation_check_and_exports_rejections(tmp_path: 
         })
     assert r.status_code == 200
     ans = r.json()["answer"]
-    assert "hallucinated-doc-xyz:clean_v1" in ans["rejected_evidence_ids"]
-    assert "hallucinated-doc-xyz:clean_v1" in ans["rejection_reasons"]
+    # Allowlist provenance (P0-4): never echo arbitrary rejected model-generated source identifiers!
+    assert "hallucinated-doc-xyz" not in str(ans["rejected_evidence_ids"])
+    assert "hallucinated-doc-xyz" not in str(ans["rejection_reasons"])
+    assert "rejected:unrecognized_or_unauthorized_source" in ans["rejected_evidence_ids"]
+    assert "rejected:unrecognized_or_unauthorized_source" in ans["rejection_reasons"]
     real_cit = next(x for x in ans["citations"] if x["document_id"] == "real-doc")
     assert real_cit["l1_passed"] is True

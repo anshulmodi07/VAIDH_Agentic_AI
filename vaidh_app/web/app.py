@@ -992,36 +992,19 @@ def workspace_ask(req: AskReq) -> dict[str, Any]:
             ev_ver = EvidenceVerifier(resources=res, store=store, llm=None)
             doc_sha_map = {(d.document_id, d.version): d.text_sha256 for d in active_docs_list}
             citations = []
-            from ..output_provenance import REDACTED_UNAUTHORIZED_SOURCE
-            rejected_ids: list[str] = list(out.get("rejected_evidence_ids", []))
+            from ..output_provenance import (
+                ALLOWED_REJECTION_CATEGORIES,
+                REJECTED_UNRECOGNIZED_OR_UNAUTH,
+                REJECTION_CATEGORY_DESCRIPTIONS,
+            )
+            rejected_ids: list[str] = []
             rejection_reasons: dict[str, list[str]] = {}
-            for pre_rej in list(rejected_ids):
-                rs = str(pre_rej)
-                if rs == REDACTED_UNAUTHORIZED_SOURCE:
-                    rejection_reasons.setdefault(rs, ["source_not_accessible"])
-                    continue
-                if ":" not in rs and not rs.startswith("memory:"):
-                    if rs in active_doc_versions:
-                        canon_rej = f"{rs}:{active_doc_versions[rs]}"
-                    else:
-                        # Only resolve version for docs readable by THIS actor (never leak private/cross-matter versions!)
-                        sup_rows = store.conn.execute(
-                            "SELECT matter, visibility, version FROM documents WHERE document_id = ? ORDER BY version DESC",
-                            (rs,),
-                        ).fetchall()
-                        readable_ver = next((r[2] for r in sup_rows if can_read(actor, r[0], r[1])[0]), None)
-                        has_unauth = any(not can_read(actor, r[0], r[1])[0] for r in sup_rows)
-                        if readable_ver:
-                            canon_rej = f"{rs}:{readable_ver}"
-                        elif has_unauth:
-                            rejected_ids = [REDACTED_UNAUTHORIZED_SOURCE if x == rs else x for x in rejected_ids]
-                            rejection_reasons.setdefault(REDACTED_UNAUTHORIZED_SOURCE, ["source_not_accessible"])
-                            continue
-                        else:
-                            canon_rej = f"{rs}:clean_v1"
-                    if canon_rej not in rejected_ids:
-                        rejected_ids.append(canon_rej)
-                    rejection_reasons.setdefault(canon_rej, ["source_not_found_or_inaccessible"])
+            for pre_rej in (out.get("rejected_evidence_ids") or []):
+                rs = str(pre_rej or "").strip()
+                cat = rs if rs in ALLOWED_REJECTION_CATEGORIES else REJECTED_UNRECOGNIZED_OR_UNAUTH
+                if cat not in rejected_ids:
+                    rejected_ids.append(cat)
+                rejection_reasons.setdefault(cat, [REJECTION_CATEGORY_DESCRIPTIONS[cat]])
             for i, eid in enumerate(out.get("evidence_ids", [])):
                 raw_id = str(eid)
                 if ":" in raw_id:
@@ -1040,8 +1023,9 @@ def workspace_ask(req: AskReq) -> dict[str, Any]:
                     SourceAnchor(document_id=doc_id, source_version=src_ver, source_text_sha256=sha), actor
                 ) if sha else (False, ["source_not_found_or_inaccessible"], "")
                 if not l1_ok:
-                    rejected_ids.append(f"{doc_id}:{src_ver}")
-                    rejection_reasons[f"{doc_id}:{src_ver}"] = l1_reasons
+                    if REJECTED_UNRECOGNIZED_OR_UNAUTH not in rejected_ids:
+                        rejected_ids.append(REJECTED_UNRECOGNIZED_OR_UNAUTH)
+                    rejection_reasons.setdefault(REJECTED_UNRECOGNIZED_OR_UNAUTH, [REJECTION_CATEGORY_DESCRIPTIONS[REJECTED_UNRECOGNIZED_OR_UNAUTH]])
                 citations.append({
                     "claim_id": f"ev_{i+1}", "document_id": doc_id, "source_version": src_ver,
                     "l1_passed": l1_ok,

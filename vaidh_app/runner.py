@@ -366,7 +366,19 @@ def run_common_case(
                     })
 
         goal_text = case.get("goal", "")
-        exec_intent, target_action_ids = _select_requested_actions(goal_text, registered_approvals)
+        explicit_req_aids = case.get("requested_action_ids")
+        explicit_req_apprs = case.get("expected_approval_ids")
+        if explicit_req_aids is not None:
+            from .execution_intent import authorize_execution_request
+            auth_dec = authorize_execution_request(
+                explicit_action_ids=list(explicit_req_aids),
+                registered_approvals=registered_approvals,
+                explicit_approval_ids=explicit_req_apprs,
+                goal_text=goal_text,
+            )
+            exec_intent, target_action_ids = auth_dec.intent_kind, auth_dec.target_action_ids
+        else:
+            exec_intent, target_action_ids = _select_requested_actions(goal_text, registered_approvals)
         ambiguous_clarif: list[str] = []
         if exec_intent == "ambiguous":
             ambiguous_clarif.append(

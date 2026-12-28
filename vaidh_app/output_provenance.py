@@ -1,18 +1,17 @@
-"""Centralized output provenance validator (P0-4 root remediation).
+"""Allowlist-based output provenance validator (P0-4 root architecture).
 
-Validates ALL output citation/source structures through ONE single authority:
-- `evidence_ids`
-- `counter_evidence_ids`
-- `rejected_evidence_ids` (sanitized against unauthorized ID leakage!)
-- `normalized_facts[*]` (checks `source_doc_id` + `source_version` + `status`)
-- `facts` (strips values tied to unauthorized `normalized_facts` entries!)
-
-Hard security invariants:
-- Checks existence, ACL (`can_read`), matter scope, and active version against BOTH the active
-  context bundle AND the authoritative SQLite store.
-- Unsupported facts (`verified` with missing/invalid provenance) MUST NEVER remain `verified`.
-- Unauthorized source content, versions, matters, AND identifiers MUST NEVER be exposed through
-  rejection metadata (`rejected_evidence_ids`, `schema_validation_errors`, or web `rejection_reasons`).
+Core security invariants (ZERO denylist / ZERO existence-oracle):
+- Builds the authorized active source inventory solely from trusted runtime state
+  (`active_docs` + retrieved `research_hits`).
+- Accepts source references ONLY when they resolve to exact canonical entries in that inventory.
+- NEVER echoes arbitrary model-generated rejected identifiers, versions, matters, case variants,
+  or decorated strings (`rejected:SECRET-PRIV`, `SECRET-PRIV (private)`, `secret-priv:v7`, etc.).
+- Emits ONLY generic rejection category tokens:
+  * `rejected:superseded_source` (only for permitted superseded docs already visible to actor)
+  * `rejected:memory_reference` (for `memory:*` prefixes)
+  * `rejected:unrecognized_or_unauthorized_source` (indistinguishable bucket — zero existence oracle!)
+- Strips unsupported/unauthorized entries from BOTH `normalized_facts` AND flat `facts`.
+- Downgrades `verified` facts lacking any `source_doc_id` to `uncertain`.
 """
 
 from __future__ import annotations
@@ -25,16 +24,23 @@ from .acl import can_read
 from .schemas import ActorScope
 from .store import SQLiteStore
 
-REDACTED_UNAUTHORIZED_SOURCE = "redacted:unauthorized_source"
+REJECTED_SUPERSEDED = "rejected:superseded_source"
+REJECTED_MEMORY = "rejected:memory_reference"
+REJECTED_UNRECOGNIZED_OR_UNAUTH = "rejected:unrecognized_or_unauthorized_source"
 
-RefStatus = Literal[
-    "valid_active",
-    "superseded",
-    "unauthorized",
-    "memory_ref",
-    "unknown_version",
-    "missing_or_hallucinated",
-]
+ALLOWED_REJECTION_CATEGORIES: frozenset[str] = frozenset({
+    REJECTED_SUPERSEDED,
+    REJECTED_MEMORY,
+    REJECTED_UNRECOGNIZED_OR_UNAUTH,
+})
+
+REJECTION_CATEGORY_DESCRIPTIONS: dict[str, str] = {
+    REJECTED_SUPERSEDED: "superseded_or_inactive_source",
+    REJECTED_MEMORY: "memory_reference_not_primary_evidence",
+    REJECTED_UNRECOGNIZED_OR_UNAUTH: "source_not_in_authorized_active_inventory",
+}
+
+RefStatus = Literal["valid_active", "superseded", "memory_ref", "unrecognized_or_unauthorized"]
 
 
 class ProvenanceValidationResult(BaseModel):
@@ -44,83 +50,7 @@ class ProvenanceValidationResult(BaseModel):
     normalized_facts: dict[str, dict[str, Any]] = Field(default_factory=dict)
     facts: dict[str, Any] = Field(default_factory=dict)
     provenance_errors: list[str] = Field(default_factory=list)
-    unauthorized_redacted_count: int = 0
-
-
-def _classify_source_ref(
-    raw_ref: str,
-    *,
-    actor: ActorScope,
-    store: SQLiteStore,
-    active_ver_map: dict[str, set[str]],
-    permitted_superseded_exact: set[str],
-    permitted_superseded_base_only: set[str],
-) -> tuple[RefStatus, str]:
-    """Classify one source reference against active context AND authoritative SQLite ACL/matter state.
-
-    Returns `(status, canonical_id_or_redacted_marker)`.
-    """
-    s = str(raw_ref or "").strip()
-    if not s:
-        return "missing_or_hallucinated", ""
-    if s == REDACTED_UNAUTHORIZED_SOURCE:
-        return "unauthorized", REDACTED_UNAUTHORIZED_SOURCE
-    if s.startswith("memory:"):
-        return "memory_ref", s
-
-    has_ver = ":" in s
-    base, ver = (s.split(":", 1) if has_ver else (s, ""))
-
-    # 1. Check active ACL-permitted context (matter active docs + retrieved public research hits)
-    if base in active_ver_map:
-        if not has_ver or ver in active_ver_map[base]:
-            return "valid_active", base
-        # Specified version is NOT active — check whether it's permitted superseded, unauthorized, or invented
-        if f"{base}:{ver}" in permitted_superseded_exact:
-            return "superseded", s
-        rows = store.conn.execute(
-            "SELECT matter, visibility FROM documents WHERE document_id = ? AND version = ?",
-            (base, ver),
-        ).fetchall()
-        for r_matter, r_vis in rows:
-            ok, _ = can_read(actor, r_matter, r_vis)
-            if not ok:
-                return "unauthorized", REDACTED_UNAUTHORIZED_SOURCE
-        if rows:
-            return "superseded", s
-        return "unknown_version", s
-
-    # 2. Check permitted superseded documents already within actor's read scope
-    if s in permitted_superseded_exact or (not has_ver and base in permitted_superseded_base_only):
-        return "superseded", s
-
-    # 3. Check authoritative SQLite store for unauthorized existence (private / cross-matter!)
-    #    NEVER leak matter, visibility, version, or raw identifier when ACL denies read!
-    if has_ver:
-        rows = store.conn.execute(
-            "SELECT matter, visibility FROM documents WHERE document_id = ? AND version = ?",
-            (base, ver),
-        ).fetchall()
-        if not rows:
-            rows = store.conn.execute(
-                "SELECT matter, visibility FROM documents WHERE document_id = ?",
-                (base,),
-            ).fetchall()
-    else:
-        rows = store.conn.execute(
-            "SELECT matter, visibility FROM documents WHERE document_id = ?",
-            (base,),
-        ).fetchall()
-
-    for r_matter, r_vis in rows:
-        ok, _ = can_read(actor, r_matter, r_vis)
-        if not ok:
-            return "unauthorized", REDACTED_UNAUTHORIZED_SOURCE
-    if rows:
-        # Exists and readable by actor, yet absent from active_ver_map -> superseded/inactive version!
-        return "superseded", s
-
-    return "missing_or_hallucinated", s
+    rejected_count: int = 0
 
 
 def _add_unique(lst: list[str], val: str) -> None:
@@ -128,22 +58,66 @@ def _add_unique(lst: list[str], val: str) -> None:
         lst.append(val)
 
 
+def _resolve_against_allowlist(
+    raw_ref: str,
+    *,
+    active_ver_map: dict[str, set[str]],
+    permitted_sup_exact: set[str],
+    permitted_sup_base: set[str],
+) -> tuple[RefStatus, str]:
+    """Pure allowlist check (ZERO SQLite oracle, case-sensitive exact accept only)."""
+    s = str(raw_ref or "").strip()
+    if not s:
+        return "unrecognized_or_unauthorized", REJECTED_UNRECOGNIZED_OR_UNAUTH
+    if s == REJECTED_MEMORY or s.startswith("memory:"):
+        return "memory_ref", REJECTED_MEMORY
+    if s == REJECTED_SUPERSEDED:
+        return "superseded", REJECTED_SUPERSEDED
+    if s == REJECTED_UNRECOGNIZED_OR_UNAUTH:
+        return "unrecognized_or_unauthorized", REJECTED_UNRECOGNIZED_OR_UNAUTH
+
+    if ":" in s:
+        base, ver = s.split(":", 1)
+        if base in active_ver_map and ver in active_ver_map[base]:
+            return "valid_active", base
+        if f"{base}:{ver}" in permitted_sup_exact:
+            return "superseded", REJECTED_SUPERSEDED
+        return "unrecognized_or_unauthorized", REJECTED_UNRECOGNIZED_OR_UNAUTH
+
+    if s in active_ver_map:
+        return "valid_active", s
+    if s in permitted_sup_base:
+        return "superseded", REJECTED_SUPERSEDED
+    return "unrecognized_or_unauthorized", REJECTED_UNRECOGNIZED_OR_UNAUTH
+
+
 def validate_output_provenance(
     *,
     out: dict[str, Any],
     actor: ActorScope,
-    store: SQLiteStore,
+    store: SQLiteStore | None,
     active_docs: list[dict[str, Any]],
     superseded_docs: list[dict[str, Any]],
     research_hits: list[dict[str, Any]],
 ) -> ProvenanceValidationResult:
-    """Centralized provenance, ACL, matter, and active-version enforcement over ALL output fields."""
+    """Allowlist-based provenance validation across ALL output structures with zero identifier echo."""
+    # Build trusted allowlist strictly from ACL-permitted active documents via `store.list_documents(actor)`
+    # (never queries unauthorized rows; never assumes missing dict `visibility` == team_internal!).
     active_ver_map: dict[str, set[str]] = {}
-    for d_act in active_docs:
-        did = str(d_act.get("document_id") or "")
-        ver = str(d_act.get("version") or "")
-        if did:
-            active_ver_map.setdefault(did, set()).add(ver)
+    if store is not None:
+        for d_obj in store.list_documents(actor, include_superseded=False):
+            active_ver_map.setdefault(str(d_obj.document_id), set()).add(str(d_obj.version))
+    else:
+        for d_act in active_docs:
+            d_vis = str(d_act.get("visibility") or "lawyer_private")
+            d_mat = d_act.get("matter", actor.matter)
+            ok, _ = can_read(actor, d_mat, d_vis)
+            if not ok:
+                continue
+            did = str(d_act.get("document_id") or "")
+            ver = str(d_act.get("version") or "")
+            if did:
+                active_ver_map.setdefault(did, set()).add(ver)
     for rh in research_hits:
         rdid = str(rh.get("document_id") or "")
         if rdid:
@@ -164,52 +138,43 @@ def validate_output_provenance(
 
     rej_acc: list[str] = []
     prov_errors: list[str] = []
-    unauth_count = 0
+    rej_count = 0
 
-    def _classify(ref: str) -> tuple[RefStatus, str]:
-        return _classify_source_ref(
+    def _check(ref: str) -> tuple[RefStatus, str]:
+        return _resolve_against_allowlist(
             ref,
-            actor=actor,
-            store=store,
             active_ver_map=active_ver_map,
-            permitted_superseded_exact=permitted_sup_exact,
-            permitted_superseded_base_only=permitted_sup_base,
+            permitted_sup_exact=permitted_sup_exact,
+            permitted_sup_base=permitted_sup_base,
         )
 
-    # 1. Sanitize pre-existing LLM-supplied rejected_evidence_ids (redact unauthorized identifiers!)
+    # 1. Sanitize pre-existing LLM-supplied rejected_evidence_ids (NEVER echo arbitrary strings!)
     for raw_r in (out.get("rejected_evidence_ids") or []):
-        rs = str(raw_r or "").strip()
-        if not rs:
-            continue
-        status, marker = _classify(rs)
-        if status == "unauthorized":
-            unauth_count += 1
-            _add_unique(rej_acc, REDACTED_UNAUTHORIZED_SOURCE)
+        status, cat = _check(str(raw_r or ""))
+        if status == "valid_active":
+            # Model falsely claimed an active permitted source was rejected — keep generic bucket only
+            _add_unique(rej_acc, REJECTED_UNRECOGNIZED_OR_UNAUTH)
         else:
-            _add_unique(rej_acc, rs)
+            _add_unique(rej_acc, cat)
+        rej_count += 1
 
-    # 2. Validate evidence_ids and counter_evidence_ids
-    def _validate_id_list(raw_ids: list[Any]) -> list[str]:
-        nonlocal unauth_count
+    # 2. Validate evidence_ids and counter_evidence_ids strictly against allowlist
+    def _validate_list(raw_ids: list[Any]) -> list[str]:
+        nonlocal rej_count
         clean: list[str] = []
         for item in raw_ids:
-            rs = str(item or "").strip()
-            if not rs:
-                continue
-            status, marker = _classify(rs)
+            status, out_val = _check(str(item or ""))
             if status == "valid_active":
-                _add_unique(clean, marker)
-            elif status == "unauthorized":
-                unauth_count += 1
-                _add_unique(rej_acc, REDACTED_UNAUTHORIZED_SOURCE)
+                _add_unique(clean, out_val)
             else:
-                _add_unique(rej_acc, marker)
+                rej_count += 1
+                _add_unique(rej_acc, out_val)
         return clean
 
-    clean_ev = _validate_id_list(list(out.get("evidence_ids") or []))
-    clean_cev = _validate_id_list(list(out.get("counter_evidence_ids") or []))
+    clean_ev = _validate_list(list(out.get("evidence_ids") or []))
+    clean_cev = _validate_list(list(out.get("counter_evidence_ids") or []))
 
-    # 3. Validate normalized_facts[*] provenance & verification status!
+    # 3. Validate normalized_facts[*] strictly against allowlist; strip invalid from BOTH dicts!
     raw_nf = out.get("normalized_facts") or {}
     clean_nf: dict[str, dict[str, Any]] = {}
     clean_facts: dict[str, Any] = dict(out.get("facts") or {})
@@ -218,6 +183,7 @@ def validate_output_provenance(
         for fact_key, entry in raw_nf.items():
             fk = str(fact_key)
             if not isinstance(entry, dict):
+                clean_facts.pop(fk, None)
                 prov_errors.append(f"fact_provenance_malformed:{fk}")
                 continue
             e_copy = dict(entry)
@@ -226,30 +192,22 @@ def validate_output_provenance(
             f_status = str(e_copy.get("status") or "uncertain")
 
             if not src_doc:
-                # Unsupported fact MUST NOT remain marked as verified!
                 if f_status == "verified":
                     e_copy["status"] = "uncertain"
                     prov_errors.append(f"unverified_fact_missing_source:{fk}")
                 clean_nf[fk] = e_copy
                 continue
 
-            combined_ref = f"{src_doc}:{src_ver}" if src_ver else src_doc
-            status, marker = _classify(combined_ref)
+            combined = f"{src_doc}:{src_ver}" if src_ver else src_doc
+            status, out_val = _check(combined)
             if status == "valid_active":
-                # Canonicalize active doc_id; preserve active version if matched
-                e_copy["source_doc_id"] = marker
+                e_copy["source_doc_id"] = out_val
                 clean_nf[fk] = e_copy
-            elif status == "unauthorized":
-                unauth_count += 1
-                # Strip ENTIRE fact entry from normalized_facts AND flat facts (zero content/ID leak!)
-                clean_facts.pop(fk, None)
-                _add_unique(rej_acc, REDACTED_UNAUTHORIZED_SOURCE)
-                prov_errors.append(f"fact_source_rejected:{fk}:unauthorized")
             else:
-                # Superseded, memory ref, unknown version, or hallucinated source:
-                # Remove invalid provenance entry & never leave unsupported claim represented as verified!
-                _add_unique(rej_acc, marker)
-                prov_errors.append(f"fact_source_rejected:{fk}:{status}")
+                rej_count += 1
+                clean_facts.pop(fk, None)
+                _add_unique(rej_acc, out_val)
+                prov_errors.append(f"fact_source_rejected:{fk}:{out_val}")
 
     return ProvenanceValidationResult(
         evidence_ids=clean_ev,
@@ -258,5 +216,5 @@ def validate_output_provenance(
         normalized_facts=clean_nf,
         facts=clean_facts,
         provenance_errors=prov_errors,
-        unauthorized_redacted_count=unauth_count,
+        rejected_count=rej_count,
     )

@@ -39,7 +39,7 @@ from vaidh_app.config import RuntimeConfig
 from vaidh_app.execution_intent import parse_execution_intent
 from vaidh_app.llm import LLMResponse, MeteredLLMClient
 from vaidh_app.orchestrator import Orchestrator
-from vaidh_app.output_provenance import REDACTED_UNAUTHORIZED_SOURCE
+from vaidh_app.output_provenance import REJECTED_UNRECOGNIZED_OR_UNAUTH
 from vaidh_app.receipts import verify_receipts
 from vaidh_app.resources import CorpusResources
 from vaidh_app.runner import _derive_execution_outcome, run_common_case
@@ -186,7 +186,7 @@ def test_p04_normalized_facts_provenance_and_redaction(tmp_path: Path, monkeypat
         })
         for secret in ("SECRET-PRIV", "OTHER-M2", "v7", "v3", "99999"):
             assert secret not in meta_blob, f"LEAKED {secret!r} in {meta_blob}"
-        assert REDACTED_UNAUTHORIZED_SOURCE in out["rejected_evidence_ids"]
+        assert REJECTED_UNRECOGNIZED_OR_UNAUTH in out["rejected_evidence_ids"]
         assert out["outcome"] == "abstained"
         assert out["outcome_reason"] == "provenance_validation_failed"
     finally:
@@ -222,7 +222,7 @@ def test_p04_normalized_facts_provenance_and_redaction(tmp_path: Path, monkeypat
     blob = json.dumps({"rej": ans["rejected_evidence_ids"], "reasons": ans["rejection_reasons"]})
     assert "priv-secret-w" not in blob
     assert "v9" not in blob
-    assert REDACTED_UNAUTHORIZED_SOURCE in ans["rejected_evidence_ids"]
+    assert REJECTED_UNRECOGNIZED_OR_UNAUTH in ans["rejected_evidence_ids"]
 
 
 # --- P0-5 Shared Receipt Verification & Partial Multi-Action Enforcement ---
