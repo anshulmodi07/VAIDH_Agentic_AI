@@ -1,6 +1,23 @@
 # Developer Handoff — Codex Targeted Verification (`docs/DEVELOPER_HANDOFF.md`)
 
-## Wave 1 (P0-1..P0-5) — **`READY_FOR_REVIEW`** (`2026-12-28 22:20 IST`)
+## Wave 1 Remediation (`P0-1..P0-5`) — **`READY_FOR_REVIEW`** (`2026-12-28 22:37 IST`)
+
+- **Branch:** `feat/post-eval-v2-improvements` (**NOT merged into `main`** — `main` untouched at `5bf0d24`)
+- **Remediation Commit SHA:** **`f26f183`** (`f26f18340219020f9f2c15f522820e7f4256ddbf`) *(follows `165ae7a` / docs `0503653`)*
+- **Every `REVIEW_HANDOFF.md` `NO-GO` Finding Addressed:**
+  - **P0-1 (`execution_intent.py`):** Coordinated second execution-verb clause split (`and also submit omega` → `unknown_target`); secondary-verb cut disabled when tail contains registered ID or ID-shaped token (`and report beta` → `ambiguous`; `and report item-42` → `unknown_target`); generic `id_shaped` scan; mixed-script/homoglyph detection (`\u0430lpha` → `unknown_target`).
+  - **P0-2 (`orchestrator.py`):** Shared `_resolve_doc_id_arg()` rejects conflicting `document_id`/`doc_id` before `main_ready`/`pure_ready` split AND inside `read_document`; `pure_ready` appends `nid` to `degraded_nodes` on `skipped_tool_budget`, exception, and `u_res is None`.
+  - **P0-3 (`llm.py`):** HTTP `413` and `414` added to `non_retryable_http`.
+  - **P0-4 (`schemas.py`, `orchestrator.py`, `web/app.py`):** Implemented `NormalizedFactEntry`, `normalized_facts`, `schema_validation_errors`, generic `expected_fact_schema` validator (`_validate_expected_fact_schema`), explicit `party_metadata` forwarding across all 5 `_synthesize()` sites, and accurate matter-doc rejected version lookup in `web/app.py`. Zero benchmark keys hardcoded.
+  - **P0-5 (`runner.py`, `orchestrator.py`):** Strict receipt-to-action matching (`requested_action_ids`, `expected_approval_ids`, `matter`) — unrelated receipts NEVER establish `success`; `execution_degraded=True` actively downgrades unreceipted synthesis to `outcome="abstained", outcome_reason="degraded_execution"`.
+- **Verification (`0` live LLM calls):**
+  - `python -m pytest tests/ -q` → **`188 passed in 40.02s`** (incl. new `tests/test_v2_wave1_remediation.py`).
+  - `results/frozen_hashes_manifest.json` → **`40 / 40` verified (`mismatches: []`)**.
+- **Status:** **PAUSED — awaiting Codex re-review of `f26f183` before starting Wave 2 (P1) or any live runs.**
+
+---
+
+## Prior Wave 1 (P0-1..P0-5) — **`165ae7a`** (`NO-GO` findings resolved in `f26f183` above)
 
 - **Branch:** `feat/post-eval-v2-improvements` (**NOT merged into `main`** — `main` untouched at `5bf0d24`)
 - **Commit SHA for Codex Review:** **`165ae7a`** (`165ae7a0ba8c2ec1618366b215ad803932b1c238`)

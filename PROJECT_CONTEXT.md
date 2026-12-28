@@ -3,8 +3,8 @@
 **Project:** IIT Kanpur Exploration Lab — VAIDH Agentic AI Developer Assignment
 **Updated Submission Deadline:** **`30 December 2026, 12:00 PM IST`** *(extended from 28 Dec 11:00 AM IST → 29 Dec 12:00 noon IST → 30 Dec 12:00 PM IST)*
 **Agent Roles:** **Antigravity = sole implementation agent** · **Codex = independent reviewer**
-**Current Active Branch:** **`feat/post-eval-v2-improvements`** — Wave 1 (P0-1..P0-5) committed at **`165ae7a`**, **`173/173` pytest passing (`0` live calls)**, **`READY_FOR_REVIEW`** for independent Codex review (`main` untouched at **`5bf0d24`**; merged UI **`6f3cdb7`** / `17b0fa4`, Codex-cleared core **`de1c63e`**, budget guards **`18210e0`**, `t5_opt` fix **`ef04934`**).
-**Last Updated:** **`2026-12-28 22:20 IST`**
+**Current Active Branch:** **`feat/post-eval-v2-improvements`** — Wave 1 remediation committed at **`f26f183`** (resolving all 4 `NO-GO` findings from `REVIEW_HANDOFF.md` on `165ae7a`), **`188/188` pytest passing (`0` live calls)**, **`READY_FOR_REVIEW`** for Codex re-review (`main` untouched at **`5bf0d24`**; merged UI **`6f3cdb7`** / `17b0fa4`, Codex-cleared core **`de1c63e`**, budget guards **`18210e0`**, `t5_opt` fix **`ef04934`**).
+**Last Updated:** **`2026-12-28 22:37 IST`**
 **Improvement Ledger:** [docs/POST_EVALUATION_IMPROVEMENT_LOG.md](docs/POST_EVALUATION_IMPROVEMENT_LOG.md)
 
 ---

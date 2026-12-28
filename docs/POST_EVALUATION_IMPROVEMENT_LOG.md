@@ -30,6 +30,22 @@
 
 ## Change Entries (Append Newest Below)
 
+### Entry 002 — Wave 1 Remediation (`165ae7a` NO-GO Review Findings)
+- **Date / Time (IST):** `2026-12-28 22:37 IST`
+- **Priority / Scope:** **P0-1..P0-5 remediation** (`execution_intent.py`, `orchestrator.py`, `llm.py`, `schemas.py`, `runner.py`, `web/app.py`)
+- **Commit SHA:** **`f26f183`** (`f26f18340219020f9f2c15f522820e7f4256ddbf`) on `feat/post-eval-v2-improvements` (`main` untouched at `5bf0d24`)
+- **Root Causes Remediated:**
+  - `P0-1`: Split clauses before coordinated second execution verbs (`and (also )?<exec_verb>`); prevented secondary-verb cut when tail contains registered ID or ID-shaped token; scanned `id_shaped` tokens (`item-42`, `omega-99`) anywhere in command object; added mixed-script/homoglyph detection (`unknown_target`, `0` writes).
+  - `P0-2`: Added shared `_resolve_doc_id_arg()` rejecting conflicting `document_id` vs `doc_id` before `main_ready`/`pure_ready` split AND inside `read_document`; tracked `degraded_nodes` on ALL `pure_ready` failure branches (`skipped_tool_budget`, exception, `u_res is None`).
+  - `P0-3`: Added HTTP **`413`** and **`414`** to `non_retryable_http`.
+  - `P0-4`: Added `NormalizedFactEntry`, `normalized_facts`, `schema_validation_errors`, generic caller-supplied `expected_fact_schema` validator (`_validate_expected_fact_schema`), and explicit `party_metadata` forwarding across all 5 `_synthesize()` call sites via scoped instance attributes. Fixed `web/app.py` rejected matter-doc version resolution (no false `:clean_v1` on superseded matter docs).
+  - `P0-5`: Strict receipt matching against `requested_action_ids`, `expected_approval_ids`, and `matter` in both `_derive_execution_outcome()` and `Orchestrator.run()` — unrelated receipts NEVER establish `success`! `execution_degraded=True` actively downgrades unreceipted synthesis to `outcome="abstained", outcome_reason="degraded_execution"`.
+- **Tests Added / Run:** Added `tests/test_v2_wave1_remediation.py` (`15` tests covering every reviewer counterexample + generic edge cases). `python -m pytest tests/ -q` → **`188 passed in 40.02s`** (`40/40` frozen manifest SHA-256 hashes verified intact).
+- **Experiments Run:** `0` live LLM calls (no Wave 2, no merge to `main`).
+- **Failures / Regressions:** Initial remediation run hit `1 failed` (`Execute alpha and report item-42.`) → fixed via generic `id_shaped` token scan; full rerun `188/188` green.
+- **Measured Improvement:** Closed all 4 `NO-GO` findings + `P0-3` HTTP `413` nit; offline suite expanded `173 → 188`.
+- **Codex Review Status:** **`READY_FOR_REVIEW`** (`f26f183`)
+
 ### Entry 001 — Wave 1 (P0-1 through P0-5): Intent, DAG Args, 4xx Fast-Fail, Canonical Evidence IDs & Outcome Classification
 - **Date / Time (IST):** `2026-12-28 22:20 IST`
 - **Priority / Scope:** **P0-1..P0-5** (`execution_intent.py`, `llm.py`, `schemas.py`, `orchestrator.py`, `runner.py`, `web/app.py`)
