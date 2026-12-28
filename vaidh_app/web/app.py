@@ -994,6 +994,13 @@ def workspace_ask(req: AskReq) -> dict[str, Any]:
             citations = []
             rejected_ids: list[str] = list(out.get("rejected_evidence_ids", []))
             rejection_reasons: dict[str, list[str]] = {}
+            for pre_rej in list(rejected_ids):
+                rs = str(pre_rej)
+                if ":" not in rs and not rs.startswith("memory:"):
+                    canon_rej = f"{rs}:{active_doc_versions.get(rs, 'clean_v1')}"
+                    if canon_rej not in rejected_ids:
+                        rejected_ids.append(canon_rej)
+                    rejection_reasons.setdefault(canon_rej, ["source_not_found_or_inaccessible"])
             for i, eid in enumerate(out.get("evidence_ids", [])):
                 raw_id = str(eid)
                 if ":" in raw_id:

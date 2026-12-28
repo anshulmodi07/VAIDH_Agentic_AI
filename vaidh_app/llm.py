@@ -247,11 +247,17 @@ class MeteredLLMClient:
                 elapsed = round(time.monotonic() - t0, 4)
                 self._last_call_ts = time.monotonic()
                 # Failed calls MUST be counted per EVALUATION_GUIDE.md
+                http_status = exc.response.status_code if isinstance(exc, httpx.HTTPStatusError) else None
+                non_retryable_http = http_status in {400, 401, 403, 404, 422}
+                err_tag = f"{kind}_http_{http_status}" if http_status is not None else f"{kind}_error"
                 self._record_usage(
-                    f"{kind}_error",
+                    err_tag,
                     LLMResponse(text="", model=tier_cfg.model, tier=tier, input_tokens=0, output_tokens=0, elapsed_seconds=elapsed, cache_hit=False, cost=None),
                 )
                 last_err = exc
+                if non_retryable_http:
+                    # Fail fast on deterministic 4xx errors instead of burning retry/synthesis budget!
+                    break
                 if attempt < self.config.llm_max_retries:
                     wait_s = min(2.0 ** attempt, 8.0)
                     if isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code == 429:

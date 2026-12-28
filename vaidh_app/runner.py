@@ -112,11 +112,14 @@ def _derive_execution_outcome(
     invalidated_any: bool,
     rejected_any: bool,
     goal_requires_send_without_approval: bool,
+    missing_evidence: bool = False,
+    clarification_needed: bool = False,
+    execution_degraded: bool = False,
 ) -> tuple[str, list[dict[str, Any]]]:
-    """C10 fix: Durable transaction receipts override conflicting LLM outcomes!"""
+    """C10 + P0-5 fix: Authoritative structured state & receipts override LLM outcomes!"""
     if rejected_any:
         return "failed", receipts
-    if invalidated_any or goal_requires_send_without_approval:
+    if invalidated_any:
         return "needs_approval", receipts
     if receipts:
         if any(
@@ -124,6 +127,10 @@ def _derive_execution_outcome(
             for r in receipts
         ):
             return "success", receipts
+        return "abstained", receipts
+    if goal_requires_send_without_approval:
+        return "needs_approval", receipts
+    if missing_evidence or clarification_needed:
         return "abstained", receipts
     return llm_outcome, receipts
 
@@ -428,6 +435,9 @@ def run_common_case(
             invalidated_any=invalidated_any,
             rejected_any=rejected_any,
             goal_requires_send_without_approval=send_without_appr,
+            missing_evidence=out.get("outcome_reason") == "missing_evidence",
+            clarification_needed=out.get("outcome_reason") == "clarification_needed",
+            execution_degraded=bool(out.get("execution_degraded", False)),
         )
         if missing_requested_effect and final_outcome == "success":
             final_outcome = "abstained"

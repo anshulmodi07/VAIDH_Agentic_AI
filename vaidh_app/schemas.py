@@ -318,12 +318,16 @@ class UsageReport(BaseModel):
 class OutputEnvelope(BaseModel):
     """Strict validated envelope for LLM synthesis outputs (prevents malformed types reaching callers)."""
     outcome: Literal["success", "abstained", "needs_approval", "failed"] = "abstained"
+    outcome_reason: str = ""
     summary: str = ""
     facts: dict[str, Any] = Field(default_factory=dict)
     evidence_ids: list[str] = Field(default_factory=list)
     counter_evidence_ids: list[str] = Field(default_factory=list)
     rejected_evidence_ids: list[str] = Field(default_factory=list)
     clarification_questions: list[str] = Field(default_factory=list)
+    degraded_nodes: list[str] = Field(default_factory=list)
+    skipped_nodes: list[str] = Field(default_factory=list)
+    execution_degraded: bool = False
 
 
 class CaseResult(BaseModel):

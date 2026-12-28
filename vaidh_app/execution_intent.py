@@ -42,14 +42,29 @@ _ALTERNATIVE_RE = re.compile(r"\b(?:either|or|one\s+of|whichever|maybe|perhaps|i
 _READ_ONLY_RE = re.compile(r"\b(?:review|summarize|list|check|explain|inspect|audit|compare|read-only|read\s+only|status)\b", re.I)
 _PROPOSE_RE = re.compile(r"\b(?:propose|draft|recommend|suggest|prepare\s+a?\s*draft)\b", re.I)
 _CLAUSE_SPLIT_RE = re.compile(r"[.;\n]+|,\s*(?=(?:but|however|while|except|leave|skip|ignore|do\s+not|don't|never|must\s+not|should\s+not|won't|can't|cannot)\b)", re.I)
+_EXEC_NOUN_RE = re.compile(
+    r"\b(?:approved|reminder|reminders|task|tasks|action|actions|message|messages|email|emails|filing|filings|notice|notices|entry|entries|invoice|invoices)\b",
+    re.I,
+)
+_SECONDARY_VERB_CUT_RE = re.compile(
+    r"(?:,\s*then\b|\band\s+(?:report|summarize|confirm|log|verify|display|return|tell|list|show|check|recover|reconcile|state|explain|note|include|preserve|retain)\b)",
+    re.I,
+)
 _TOKEN_STOPWORDS = frozenset({
     "the", "a", "an", "and", "or", "both", "all", "each", "every", "any", "only", "now", "please",
     "approved", "pending", "current", "existing", "reminder", "reminders", "task", "tasks",
-    "action", "actions", "message", "messages", "email", "emails", "new", "one", "two",
+    "action", "actions", "message", "messages", "email", "emails", "filing", "filings", "notice", "notices",
+    "entry", "entries", "invoice", "invoices", "follow-up", "new", "one", "two",
     "that", "this", "these", "those", "it", "them", "to", "for", "from", "with", "on", "in", "at", "by",
-    "safely", "once", "immediately", "already", "done", "scheduled", "completed", "unchanged",
-    "if", "unless", "valid", "still", "because", "before", "after", "no", "not", "is", "are", "be", "was", "were",
-    "calendar", "sandbox", "pending", "review", "update", "updates", "hearing", "date", "dates",
+    "safely", "once", "twice", "exactly", "strictly", "immediately", "right", "away", "already", "done",
+    "scheduled", "completed", "unchanged", "if", "unless", "valid", "still", "because", "before", "after",
+    "no", "not", "is", "are", "be", "was", "were", "calendar", "sandbox", "review", "update", "updates",
+    "hearing", "date", "dates", "owner", "due", "deadline", "receipt", "outcome", "status", "report",
+    "summarize", "log", "check", "confirm", "recover", "reconcile", "its", "their", "then", "also",
+    "leave", "skip", "ignore", "exclude", "excluding", "except", "either", "whichever",
+    "maybe", "perhaps", "appropriate", "none", "nothing", "neither", "both",
+    "first", "second", "third", "single", "only", "remaining", "other", "rest", "instead",
+    "using", "about", "into", "over", "under", "via", "from", "without", "while",
 })
 _ID_TOKEN_RE = re.compile(r"\b[a-z][a-z0-9_-]{1,31}\b", re.I)
 
@@ -73,9 +88,32 @@ def split_clauses(normalized: str) -> list[str]:
 
 
 def _extract_command_object_tokens(clause: str) -> str:
-    """Return text strictly AFTER the first execution verb in a command clause."""
+    """Return object phrase strictly AFTER the first execution verb and BEFORE secondary reporting verbs."""
     m = _EXEC_VERB_RE.search(clause)
-    return clause[m.end():].strip() if m else ""
+    if not m:
+        return ""
+    tail = clause[m.end():].strip()
+    cut = _SECONDARY_VERB_CUT_RE.search(tail)
+    return tail[:cut.start()].strip(" ,") if cut else tail
+
+
+def _is_bare_exec_clause(clause: str, reg_list: list[str]) -> bool:
+    """Detect bare commands like 'Execute alpha.', 'Execute gamma.', or 'Execute alpha and leave beta unchanged.'"""
+    if not _EXEC_VERB_RE.search(clause):
+        return False
+    if _EXEC_NOUN_RE.search(clause):
+        return True
+    obj = _extract_command_object_tokens(clause)
+    if not obj:
+        return False
+    for aid in reg_list:
+        if re.search(rf"(?<![A-Za-z0-9_-]){re.escape(aid.lower())}(?![A-Za-z0-9_-])", obj, re.I):
+            return True
+    # Bare direct target token right after verb (e.g. "Execute gamma.") that isn't a stopword or pure phrase
+    m_bare = re.match(r"^(?:the\s+|only\s+)?([a-z][a-z0-9_-]{1,31})\b", obj, re.I)
+    if m_bare and m_bare.group(1).lower() not in _TOKEN_STOPWORDS:
+        return True
+    return False
 
 
 def parse_execution_intent(goal: str, registered_action_ids: list[str]) -> ExecutionIntentDecision:
@@ -99,7 +137,10 @@ def parse_execution_intent(goal: str, registered_action_ids: list[str]) -> Execu
             prohibit_clauses.append(cl)
         elif _EXCLUSION_CLAUSE_RE.search(cl):
             exclusion_clauses.append(cl)
-        elif _EXEC_VERB_RE.search(cl) and re.search(r"\b(?:approved|reminder|reminders|task|tasks|action|actions|message|messages|email|emails)\b", cl, re.I):
+            # Also track execution command in the same clause (e.g. "Execute alpha and leave beta unchanged.")
+            if _EXEC_VERB_RE.search(cl):
+                exec_clauses.append(cl)
+        elif _is_bare_exec_clause(cl, reg_list):
             exec_clauses.append(cl)
         elif _PROPOSE_RE.search(cl):
             propose_clauses.append(cl)
@@ -156,11 +197,17 @@ def parse_execution_intent(goal: str, registered_action_ids: list[str]) -> Execu
             if aid not in matched_ids:
                 matched_ids.append(aid)
 
-        # Find explicit non-stopword candidate identifiers inside command object (e.g., `gamma` in `alpha and gamma`!)
-        # Focus on identifiers after noun markers OR joined by `and` alongside a matched ID or noun marker.
-        noun_anchored = re.findall(r"\b(?:reminder|reminders|task|tasks|action|actions|message|messages|email|emails)\s+([a-z0-9][a-z0-9_-]*)", obj, re.I)
-        and_anchored = re.findall(r"\band\s+([a-z0-9][a-z0-9_-]*)", obj, re.I) if (noun_anchored or cl_matched) else []
-        for cand in [*noun_anchored, *and_anchored]:
+        # Find explicit non-stopword candidate identifiers inside command object:
+        # 1) After domain nouns ("task omega-99")
+        # 2) Coordinated with `and` alongside a matched ID or noun anchor ("alpha and gamma")
+        # 3) Direct bare first token after verb ("Execute gamma.")
+        noun_anchored = re.findall(
+            r"\b(?:reminder|reminders|task|tasks|action|actions|message|messages|email|emails|filing|filings|notice|notices|entry|entries|invoice|invoices)\s+([a-z0-9][a-z0-9_-]*)",
+            obj, re.I,
+        )
+        direct_bare = re.findall(r"^(?:only\s+|both\s+|the\s+)?([a-z][a-z0-9_-]{1,31})\b", obj, re.I)
+        and_anchored = re.findall(r"\band\s+([a-z0-9][a-z0-9_-]*)", obj, re.I) if (noun_anchored or cl_matched or direct_bare) else []
+        for cand in [*noun_anchored, *direct_bare, *and_anchored]:
             cl_c = cand.lower()
             if cl_c in _TOKEN_STOPWORDS or cl_c in reg_lower:
                 continue

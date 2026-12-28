@@ -314,8 +314,19 @@ class Orchestrator:
                 hits = [d for d in docs if not q or any(tok in d.text.lower() or tok in d.document_id.lower() for tok in q.split()[:6])]
                 data = {"hits": [{"document_id": d.document_id, "version": d.version, "snippet": d.text[:260]} for d in hits[:5]]}
             elif chosen == "read_document":
-                d = self.store.get_document(actor, str(args.get("document_id", "")), args.get("version"))
-                data = {"document_id": d.document_id, "version": d.version, "text": d.text[:1500]}
+                raw_did = args.get("document_id")
+                alias_used = False
+                if not raw_did and args.get("doc_id"):
+                    raw_did = args.get("doc_id")
+                    alias_used = True
+                did_clean = str(raw_did or "").strip()
+                if not did_clean:
+                    data = {"error": "missing_document_id_argument"}
+                else:
+                    d = self.store.get_document(actor, did_clean, args.get("version"))
+                    data = {"document_id": d.document_id, "version": d.version, "text": d.text[:1500]}
+                    if alias_used:
+                        data["arg_alias_normalized"] = "doc_id->document_id"
             elif chosen == "read_memory":
                 mems = self.store.read_memories(actor, include_inactive=False)
                 data = {"memories": [{"key": m.key, "value": m.value, "source": f"{m.source_doc_id}:{m.source_version}"} for m in mems]}
@@ -584,6 +595,8 @@ class Orchestrator:
                 # ThreadPoolExecutor runs ONLY pure read-only corpus/unit calls (bm25 w/ top_k kwarg, unit:*).
                 # Failed parents BLOCK downstream children (`skipped_failed_dependency`); cycles abort explicitly!
                 dag_observations: list[dict[str, Any]] = []
+                degraded_nodes: list[str] = []
+                skipped_nodes: list[str] = []
                 raw_subtasks = plan.get("subtasks") or []
                 structured_nodes = [st for st in raw_subtasks if isinstance(st, dict) and st.get("id") and st.get("capability")]
                 if structured_nodes:
@@ -605,6 +618,7 @@ class Orchestrator:
                             for nid in blocked_now:
                                 node = pending.pop(nid)
                                 failed_nodes.add(nid)
+                                skipped_nodes.append(nid)
                                 self._trace(actor, "dag_node_executed", f"dag:{nid}", "skipped_failed_dependency", {"capability": node["capability"], "wave": wave_num}, {"deps": list(node.get("depends_on") or [])})
                         if not pending:
                             break
@@ -630,11 +644,13 @@ class Orchestrator:
                             spec = self.resources.registry.get(cap_id)
                             if spec is None:
                                 failed_nodes.add(nid)
+                                degraded_nodes.append(nid)
                                 dag_observations.append({"node": nid, "wave": wave_num, "deps": list(node.get("depends_on") or []), "ok": False, "output": f"unknown_capability:{cap_id}"})
                                 self._trace(actor, "dag_node_executed", f"dag:{nid}", "failed", {"capability": cap_id, "wave": wave_num}, {"error": "unknown_capability"})
                                 continue
                             if spec.scope == "public_research" and not include_public_research:
                                 failed_nodes.add(nid)
+                                degraded_nodes.append(nid)
                                 dag_observations.append({"node": nid, "wave": wave_num, "deps": list(node.get("depends_on") or []), "ok": False, "output": "public_research_disabled"})
                                 self._trace(actor, "dag_node_executed", f"dag:{nid}", "failed", {"capability": cap_id, "wave": wave_num}, {"error": "public_research_disabled"})
                                 continue
@@ -654,6 +670,7 @@ class Orchestrator:
                                 status_n = "ok"
                             else:
                                 failed_nodes.add(nid)
+                                degraded_nodes.append(nid)
                                 status_n = "failed"
                             dag_observations.append({"node": nid, "wave": wave_num, "deps": list(node.get("depends_on") or []), "ok": ok_n, "output": str(obs_n)[:400]})
                             self._trace(actor, "dag_node_executed", f"dag:{nid}", status_n, {"capability": cap_id, "wave": wave_num}, {"deps": list(node.get("depends_on") or [])})
@@ -754,6 +771,9 @@ class Orchestrator:
                 )
                 out["planner_mode"] = plan["planner_mode"]
                 out["replanned"] = replanned
+                out["degraded_nodes"] = sorted(set(degraded_nodes))
+                out["skipped_nodes"] = sorted(set(skipped_nodes))
+                out["execution_degraded"] = bool(degraded_nodes or skipped_nodes)
 
         else:  # hierarchical_specialist: genuine Coordinator -> Researcher -> Critic with evidence package (A6!)
             rem0 = max(0, max_model_calls - self.llm.model_calls)
@@ -827,6 +847,91 @@ class Orchestrator:
                 )
             else:
                 out = draft
+
+        # P0-4: Strict canonical evidence_ids normalizer!
+        # NEVER legitimize unauthorized, hallucinated, memory-prefixed, or superseded citations!
+        active_ver_map: dict[str, set[str]] = {}
+        for d_act in ctx["documents"]:
+            active_ver_map.setdefault(str(d_act["document_id"]), set()).add(str(d_act["version"]))
+        for rh in research_hits:
+            rdid = rh.get("document_id")
+            if rdid:
+                active_ver_map.setdefault(str(rdid), set()).add(str(rh.get("source_version", "clean_v1")))
+        superseded_ids_exact: set[str] = set()
+        for d_sup in ctx.get("superseded_documents", []):
+            sdid = str(d_sup.get("document_id", ""))
+            sver = str(d_sup.get("version", ""))
+            if sdid:
+                superseded_ids_exact.add(f"{sdid}:{sver}")
+                if sdid not in active_ver_map:
+                    superseded_ids_exact.add(sdid)
+
+        def _normalize_ev_list(raw_ids: list[Any], rejected_acc: list[str]) -> list[str]:
+            clean_ids: list[str] = []
+            for item in raw_ids:
+                s = str(item or "").strip()
+                if not s:
+                    continue
+                # Reject memory:* prefixes, superseded versions, cross-matter/private, and hallucinated IDs!
+                if s.startswith("memory:") or s in superseded_ids_exact:
+                    if s not in rejected_acc:
+                        rejected_acc.append(s)
+                    continue
+                if ":" in s:
+                    base, ver = s.split(":", 1)
+                    if base in active_ver_map and ver in active_ver_map[base]:
+                        if base not in clean_ids:
+                            clean_ids.append(base)
+                    else:
+                        if s not in rejected_acc:
+                            rejected_acc.append(s)
+                else:
+                    if s in active_ver_map:
+                        if s not in clean_ids:
+                            clean_ids.append(s)
+                    else:
+                        if s not in rejected_acc:
+                            rejected_acc.append(s)
+            return clean_ids
+
+        rej_acc = [str(x) for x in (out.get("rejected_evidence_ids") or [])]
+        if out.get("evidence_ids") is not None:
+            out["evidence_ids"] = _normalize_ev_list(list(out.get("evidence_ids") or []), rej_acc)
+        if out.get("counter_evidence_ids") is not None:
+            out["counter_evidence_ids"] = _normalize_ev_list(list(out.get("counter_evidence_ids") or []), rej_acc)
+        out["rejected_evidence_ids"] = rej_acc
+
+        # P0-5: Structured outcome classification & explicit outcome_reason!
+        out.setdefault("degraded_nodes", [])
+        out.setdefault("skipped_nodes", [])
+        out.setdefault("execution_degraded", False)
+        has_committed_rcpt = any(
+            r.get("status") in {"committed", "reconciled_duplicate", "timeout_after_commit_verified_committed"}
+            for r in (execution_receipts or [])
+        )
+        has_any_active_ev = bool(out.get("evidence_ids") or out.get("counter_evidence_ids"))
+        if has_committed_rcpt:
+            out["outcome"] = "success"
+            out["outcome_reason"] = "committed_receipt"
+        elif out.get("outcome") == "needs_approval":
+            out["outcome_reason"] = "missing_approval"
+        elif out.get("outcome") == "abstained":
+            out["outcome_reason"] = "clarification_needed" if out.get("clarification_questions") else "missing_evidence"
+        elif out.get("outcome") == "success" and not has_any_active_ev:
+            if out.get("clarification_questions"):
+                out["outcome"] = "abstained"
+                out["outcome_reason"] = "clarification_needed"
+            elif not ctx["documents"] and not research_hits:
+                out["outcome"] = "abstained"
+                out["outcome_reason"] = "missing_evidence"
+            elif out.get("execution_degraded"):
+                out["outcome_reason"] = "degraded_execution"
+            else:
+                out["outcome_reason"] = "supported_synthesis_uncited"
+        elif out.get("execution_degraded"):
+            out["outcome_reason"] = "degraded_execution"
+        else:
+            out["outcome_reason"] = "supported_synthesis"
 
         out["elapsed_seconds"] = round(time.monotonic() - t_start, 3)
         out["mode"] = self.mode
