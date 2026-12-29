@@ -1,6 +1,21 @@
 # Developer Handoff — Codex Targeted Verification (`docs/DEVELOPER_HANDOFF.md`)
 
-## Wave 2 Round-3 (P1 Remediation + Frozen Runner Restored) — **`READY_FOR_REVIEW`** (`2026-12-29 12:25 IST`)
+## Final P1-3 Remediation (Independent Pre-Output Expectations) — **`READY_FOR_REVIEW`** (`2026-12-29 12:41 IST`)
+
+- **Branch:** `feat/post-eval-v2-improvements` (**NOT merged into `main`** — `main` untouched at `5bf0d24`)
+- **Code Commit SHA:** **`5e1b086`** (`5e1b0861810d6d332273d5bdb293ca899542ba5b`) *(follows `209071b` / `714cf3e`; P0-1..P0-5, P1-1, P1-2 remain `GO` and untouched)*
+- **Summary (`209071b` → `5e1b086`):**
+  - **`vaidh_app/evaluators.py`:** Added `IndependentExpectations` + `build_independent_expectations(case_input=..., manifest_entry=...)` deriving `requested_action_ids`, `expected_approval_ids`, `expected_effects`, `required_subtasks`, and `requires_external_actions` strictly **before** inspecting agent outputs (using `authorize_execution_request` over authorized `case_input` or explicit dev experiment manifest; never reading `result`, `expected.json`, `reference_evidence.json`, held-out rubrics, or scored labels). Distinguishes `no_external_actions_required` (`False`) from `unavailable` (`None`). `eval_hybrid_evidence_state(..., require_expectations=True)` returns **`insufficient_evidence`** (`missing_independent_expectations`) when expectations are unavailable.
+  - **`scripts/run_phase4_matrix_v2.py`:** `run_t5_eval(...)` computes `build_independent_expectations(...)` before `_attach_independent_eval_context(...)` or inspecting `b["result"]`, recording `expectation_status` and `expectation_source` per row. `eval_outcome_only` and `eval_rule_state` remain **100% unchanged**. Original frozen `scripts/run_phase4_matrix.py` untouched.
+  - **`tests/test_v2_wave2_r3_summary_and_runner.py`:** Updated `test_p13_r3_run_t5_eval_wires_independent_sqlite_context` (separate pre-output manifest) and added `test_p13_r4_v2_runner_four_expectation_modes` covering **partial completion** (`fail`), **complete execution** (`pass`), **missing expectations** (`insufficient_evidence` even with clean DB!), and **legitimate read-only task** (`pass`, `no_external_actions_required`) through the actual v2 runner.
+- **Verification (`0` live LLM calls, `0` protected-answer inspection):**
+  - `python -m pytest tests/ -q` → **`287 passed in 68.70s (0:01:08)`**.
+  - Raw-byte SHA-256 check (`results/frozen_hashes_manifest.json`): **`RAW_SHA256_OK=40 MISMATCH=0 TOTAL=40`**.
+- **Status:** **PAUSED — awaiting Codex targeted P1-3 clearance of `5e1b086` before live evaluation (`results/post_eval_v2/`).**
+
+---
+
+## Prior Wave 2 Round-3 (P1 Remediation + Frozen Runner Restored) — **`209071b`** / **`714cf3e`** (`P1-1`/`P1-2` `GO`; `P1-3` resolved in `5e1b086` above)
 
 - **Branch:** `feat/post-eval-v2-improvements` (**NOT merged into `main`** — `main` untouched at `5bf0d24`)
 - **Commit SHAs:**

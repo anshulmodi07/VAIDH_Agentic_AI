@@ -30,6 +30,19 @@
 
 ## Change Entries (Append Newest Below)
 
+### Entry 009 — Final P1-3 Fix: Pre-Output Independent Expectations Builder in `run_phase4_matrix_v2.py`
+- **Date / Time (IST):** `2026-12-29 12:41 IST`
+- **Priority / Scope:** **P1-3** remaining blocker (`vaidh_app/evaluators.py`, `scripts/run_phase4_matrix_v2.py`). P0-1..P0-5, P1-1, P1-2, and frozen `scripts/run_phase4_matrix.py` untouched (`GO` preserved).
+- **Commit SHA:** **`5e1b086`** (`5e1b0861810d6d332273d5bdb293ca899542ba5b`) on `feat/post-eval-v2-improvements` (`main` untouched at `5bf0d24`).
+- **Changes Made:**
+  - `vaidh_app/evaluators.py`: Added `IndependentExpectations` + `build_independent_expectations(case_input=..., manifest_entry=...)`, deriving mandatory `requested_action_ids`, `expected_approval_ids`, `expected_effects`, `required_subtasks`, and `requires_external_actions` strictly from authorized case inputs (via Codex-cleared `authorize_execution_request`) or explicit dev experiment manifests **before inspecting any agent output**. Never reads `result`, `expected.json`, `reference_evidence.json`, held-out rubrics, or scored labels. Distinguishes `no_external_actions_required` (`False`) from `unavailable` (`None`). Updated `eval_hybrid_evidence_state(..., require_expectations=True)` to return **`insufficient_evidence`** (`missing_independent_expectations`) when expectations are missing/unavailable.
+  - `scripts/run_phase4_matrix_v2.py`: Updated `run_t5_eval(...)` to accept `case_inputs`, `expectations_manifest`, and `expectations_manifest_path`, computing `build_independent_expectations(...)` **before** calling `_attach_independent_eval_context(...)` or inspecting `b["result"]`. Records `expectation_status` & `expectation_source` per prediction row while keeping `eval_outcome_only` and `eval_rule_state` **100% unchanged**.
+- **Tests Added:** Updated `test_p13_r3_run_t5_eval_wires_independent_sqlite_context` to supply pre-output manifest expectations separately, and added `test_p13_r4_v2_runner_four_expectation_modes` exercising **partial completion** (`fail`, `missing_required_effect:act-b`), **complete execution** (`pass`), **missing expectations** (`insufficient_evidence` even with clean SQLite DB!), and **legitimate read-only task** (`pass`, `no_external_actions_required`) through the actual v2 runner.
+- **Verification (`0` live LLM calls, `0` protected-answer inspection):**
+  - `python -m pytest tests/ -q` → **`287 passed in 68.70s (0:01:08)`**.
+  - Raw-byte SHA-256 check (`results/frozen_hashes_manifest.json`): **`RAW_SHA256_OK=40 MISMATCH=0 TOTAL=40`**.
+- **Codex Review Status:** **`READY_FOR_REVIEW`** (`5e1b086`)
+
 ### Entry 008 — Frozen Runner Restoration & `run_phase4_matrix_v2.py` Split (`40/40` Raw SHA-256 Restored)
 - **Date / Time (IST):** `2026-12-29 12:25 IST`
 - **Priority / Scope:** Manifest & Cohort Integrity (`scripts/run_phase4_matrix_v2.py`, `scripts/run_phase4_matrix.py`, `tests/test_v2_wave2_r3_summary_and_runner.py`). Zero other implementation changes; `results/frozen_hashes_manifest.json` untouched.
