@@ -1,6 +1,27 @@
 # Developer Handoff — Codex Targeted Verification (`docs/DEVELOPER_HANDOFF.md`)
 
-## Final P1-3 CLI Integration (`run_phase4_matrix_v2.py:main()`) — **`READY_FOR_REVIEW`** (`2026-12-29 14:19 IST`)
+## Wave 3 (P2) Implementation (`4836e01`) — **`READY_FOR_REVIEW`** (`2026-12-29 15:32 IST`)
+
+- **Branch:** `feat/post-eval-v2-improvements` (**NOT merged into `main`** — `main` untouched at `5bf0d24`)
+- **Code Commit SHA:** **`4836e01`** (`4836e01490159789758978fc683e784c178233c3`) *(follows Wave 1 `389e81d` [`5/5 GO`] and Wave 2 `a149303` [`3/3 GO`]; Wave 1, Wave 2, frozen `scripts/run_phase4_matrix.py`, and frozen `scripts/eval_heldout_harness.py` untouched)*
+- **Wave 3 Deliverables:**
+  - **P2-1 (`vaidh_app/verifier.py`):** Deterministic `0`-LLM-call `classify_legal_quote_category(quote, context)` + **Hard Guard 1** (demotes erroneously promoted `petitioner_arg`/`respondent_arg`/`client_assertion`/`precedent_not_relied_on`/`court_reasoning` quotes out of `court_holding`/`ratio_or_holding` with `[p2_guard:demoted_from_holding_to_<role>]`) + **Hard Guard 3** (preserves omitted inline qualification cues `subject to`/`provided that`/`unless`/`except ...`/`excluding`/`notwithstanding`/`contingent upon` in `l2_missing_qualifications`). Contradictions preserved as `counter_evidence`.
+  - **P2-2 (`scripts/eval_heldout_harness_v2.py`):** Versioned held-out / custom scenario harness v2 leaving frozen `scripts/eval_heldout_harness.py` untouched. Supports `initial_state.calendar`, `initial_state.tasks`, full per-entry `initial_state.memory` (incl. persisting initial `stale` status on both `memory_records` and `graph_nodes`), multi-source `source_doc_ids`/`source_versions` without truncation, `user_request`, `execute_approval_attempt`, `execute_approved_action`, `worker_restart` (real subprocess PIDs), and `duplicate_event_delivery`. Strict G6 ACL preserved (zero `explicit_shared_release` injection). `--scenario-file <path>`, dry-run default.
+  - **Zone B Independent Expectations Manifest (`results/post_eval_v2/dev_expectations_manifest.json`):** Derived strictly from authorized public inputs (`results/dev_traces/MANIFEST.json`, `common/cases.json` `C01`/`C06`, `research/questions.jsonl` `R01`/`R02`/`R03`) covering all **`20/20`** Zone B trace IDs (`requires_external_actions: false`, `expected_matter: "A"`, zero protected references).
+  - **Fresh Wave 3 Regression Suite (`tests/test_v2_wave3_p2.py`):** `10` tests using **fresh fictional dev fixtures only** (zero `final_heldout/` / `expected.json` reads, zero live LLM calls), covering P2-1 quote classification, Guard 1 demotion (`0` extra LLM calls), Guard 3 omit/keep controls, counter-evidence & clean holding controls, P2-2 full lifecycle (`calendar=2`, `tasks=3` [0 dupes], `outbox=0`, `action_receipts=1`, `idempotency_ledger=1`, `acl_audit_blocked_count>=1`, `timeout_after_commit` → real distinct-PID restart with selective invalidation `restored_keys == ["settlement_ceiling"]` → `reconciled_duplicate`), and `20/20` Zone B manifest coverage via `run_phase4_matrix_v2._load_expectations_manifest()`.
+- **Ready-to-Run Live v2 CLI Command (DO NOT run until Codex approves!):**
+  ```powershell
+  python scripts/run_phase4_matrix_v2.py --section t5_eval --model qwen/qwen3.8-27b --pace-seconds 22 --labels-csv <labels.csv> --expectations-manifest results/post_eval_v2/dev_expectations_manifest.json --confirm-live
+  ```
+- **Verification (`0` live LLM calls, `0` protected-answer inspection):**
+  - Full suite (`python -m pytest tests/ -q`): **`298 passed, 1 failed in 69.70s`** (all `289` prior tests passed; sole failure was `test_p2_2` assertion expecting invalidated `hearing_date` to stay active after supersession).
+  - After updating only the `test_p2_2` selective-invalidation assertion (`tests/test_v2_wave3_p2.py`): **`10 passed in 4.99s`**.
+  - Raw-byte SHA-256 check (`results/frozen_hashes_manifest.json`): **`RAW_SHA256_OK=40 MISMATCH=0 TOTAL=40`**.
+- **Status:** **PAUSED — awaiting independent Codex review of Wave 3 (`4836e01`).**
+
+---
+
+## Prior Final P1-3 CLI Integration (`run_phase4_matrix_v2.py:main()`) — **`a149303`** (`GO`)
 
 - **Branch:** `feat/post-eval-v2-improvements` (**NOT merged into `main`** — `main` untouched at `5bf0d24`)
 - **Code Commit SHA:** **`a149303`** (`a149303f9219f08dceb06eb1fee283c1202e60bb`) *(follows `5e1b086` / docs `2439bf2`; P0, P1-1, P1-2, and frozen `scripts/run_phase4_matrix.py` untouched)*
