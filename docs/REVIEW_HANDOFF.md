@@ -1,33 +1,25 @@
-# Independent Wave 3 review of `4836e01` (docs checkpoint `5f5a687`)
+# Focused review of `70019cc` (handoff docs `232fc00`)
 
-## Verification
+## Verdict
 
-Full offline suite: **299 passed in 60.31 seconds**. Raw-byte frozen manifest check: **40/40 matched, zero mismatches**. No live calls or protected-answer content inspection were performed.
+**GO for Phase 3 live evaluation, with zero critical blockers found in the reviewed scope.** The review covered P2-1 adoption classification, semantic expectations, recovery intent parsing, evaluator lookup, and the isolated COMMON_36 runner. Focused P2 regression tests passed **13/13**. Frozen manifest raw-byte SHA-256 and lengths matched **40/40**. No protected answer contents were opened and no live API calls were made.
 
-## Component clearance
+## P2-1 adoption-aware quote classification
 
-| Component | Verdict | Evidence |
-|---|---|---|
-| P2-1 quote-level classification | NO-GO | Deterministic role guards add no LLM calls and cover quoted arguments, caveats and counter-evidence. A genuine holding that quotes and then expressly adopts counsel?s argument can still be demoted because the quoted-argument regex takes precedence anywhere in the quote. The required genuine holding positive is not covered strongly enough. |
-| P2-2 scenario harness | GO | Fresh scenario tests cover calendar/tasks, multi-source provenance, memory visibility and stale state, user request, approval attempts, ACL denial, real worker restart, durable receipt/idempotency and exactly-once effect. |
-| Development expectations manifest | NO-GO | All 20 trace IDs are present, but the two lesson-transfer entries declare `requires_external_actions=false` and only require `llm_synthesize`. Recovery/lesson transfer is not a user-requested external write, so false is reasonable there. However, required subtasks are implementation-specific and don?t express the independent lesson-transfer/recovery criteria. Other research rows also use empty subtask lists. |
+The paired tests distinguish express adoption from rejection/distinguishing of counsel arguments. Adopted composites classify as `court_holding`, remain ratio-level, and produce supporting status. Rejected and distinguished arguments remain non-holding. Guard 3 keeps inline qualifications and counter-evidence remains represented as counter-evidence. Deterministic guards use zero additional LLM calls. The previous adopted-holding demotion blocker is resolved.
 
-## P2-1 probe
+## Semantic expectations
 
-Reviewed `classify_legal_quote_category` and Guard 1 in `vaidh_app/verifier.py`. It classifies the exact quote, gives explicit party/quoted-submission patterns precedence over court-holding cues, preserves inline qualification cues, and keeps counter-evidence status. The guard is deterministic and uses zero additional model calls.
+The dev manifest contains 20 trace IDs and uses implementation-agnostic `required_outcomes`. Lesson recovery/transfer traces require `recovery_chain_verified` plus either relevant or no-irrelevant lesson transfer. They set `requires_external_actions=false`, which is appropriate because these expectations describe learning/recovery checks, not a user-authorized external write. `required_subtasks` is empty rather than asserting tool names such as `llm_synthesize`. The evaluator checks required outcomes against supplied evidence and fails missing criteria. This resolves the prior manifest blocker.
 
-Positive controls cover a clean `We hold that ...` holding and a clean judicial reasoning quote. A quoted counsel submission inside general court context is also correctly kept as a party argument. But the classifier returns a party role if a quote contains a party-argument marker anywhere, even when a later sentence states that the court expressly adopts that argument and holds it to be the rule. This is a plausible composite quote-level passage and is not resolved by the current patterns. The P2-1 tests do not establish that genuine holdings containing quoted arguments remain holdings when adoption is explicit. Since the guard can demote ratio status, classify this as a correctness blocker for P2-1. Add paired tests for quoted-but-rejected arguments and expressly adopted arguments, and preserve holding status only when the holding applies to the claim?s proposition.
+## Execution-intent and evaluator changes
 
-Qualification and counter-evidence handling are tested, including omitted inline caveats and contradiction status. A residual limitation is that deterministic cues cannot fully resolve all legal discourse without context. That is acceptable if ambiguous cases remain qualified and live accuracy is measured.
+Recovery metadata stopwords now allow timeout/repeated-delivery descriptions without treating those nouns as unknown action targets. Tests retain negative controls for unknown `omega` and explicit prohibitions. Nested evaluator lookup finds expectation and completion fields at root or result levels. These changes preserve the previously tested fail-closed paths.
 
-## P2-2 probe
+## Isolated COMMON_36 runner and evaluation isolation
 
-The Wave 3 test initializes multiple calendar and task rows, a memory item with provenance/visibility/stale status, and multi-source facts. It drives user request and approval execution attempts through the harness, checks ACL blocks, performs a real subprocess worker restart with changed PID and memory restoration, and verifies timeout then duplicate delivery against one receipt, one idempotency record and one committed effect. The corrected supersession assertion expects `hearing_date` to become stale after a newer source supersedes it. That matches the intended invalidation semantics and doesn?t mask a defect. No weakened correctness assertion was found in the relevant P2-2 test changes. P2-2 is GO.
+`scripts/run_v2_common36.py` writes its runs to `runs/post_eval_v2_common36/` and outputs to `results/post_eval_v2/`, labels rows as post-evaluation reruns, and does not overwrite frozen official outputs/results. Its `--score` option is separate and invokes the unchanged checker only when explicitly requested. I did not run that option. No official score or protected answer was inspected. No critical evaluation-isolation blocker was found in the default run path.
 
-## Manifest findings
+## Remaining limitations
 
-There are exactly 20 IDs and each matches the corresponding Zone B dev-trace ID. The manifest?s `requires_external_actions=false` for the positive and negative lesson-transfer traces is justified because lesson admission/injection itself has no external action. It still needs explicit expected behavior for recovery evidence, successful transfer/injection and the negative control. `required_subtasks=["llm_synthesize"]` names an implementation operation instead of an independent task requirement. Empty subtask lists on investigation and budget rows also mean the evaluator can?t assess those mandatory task-specific steps from this manifest. The CLI command accepts the manifest path, so input plumbing is present, but a complete authorized manifest needs generic semantic requirements rather than observed agent behavior or tool names. Manifest readiness is NO-GO until these expectations are stated and validated.
-
-## Final decision
-
-P2-1 NO-GO, P2-2 GO, manifest readiness NO-GO. The blockers are quote-level demotion of adopted holdings and incomplete independent task expectations. Harness semantic generalization and live model behavior are measurement limitations, not requests for perfect offline semantic accuracy. No implementation changes were made.
+The role classifier is deterministic and cannot guarantee perfect interpretation of every legal passage. The paired express-adoption/rejection controls now cover the formerly blocking case. Any residual performance errors belong in live measurement and qualitative error analysis. No other critical blocker was found in this focused scope.
