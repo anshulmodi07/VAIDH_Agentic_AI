@@ -1,6 +1,30 @@
 # Developer Handoff — Codex Targeted Verification (`docs/DEVELOPER_HANDOFF.md`)
 
-## Wave 1 Round-3 Architectural Pivot (`P0-1`, `P0-4`, `P0-5`) — **`READY_FOR_REVIEW`** (`2026-12-29 00:05 IST`)
+## Wave 2 (P1) + 3 Focused Wave 1 Follow-Up Fixes — **`READY_FOR_REVIEW`** (`2026-12-29 11:36 IST`)
+
+- **Branch:** `feat/post-eval-v2-improvements` (**NOT merged into `main`** — `main` untouched at `5bf0d24`)
+- **Code Commit SHA:** **`6f48dc5`** (`6f48dc548dac8011044dadfa6cd2977caebb2080`) *(follows Codex-cleared Wave 1 `389e81d` / docs `9611dbe` — `5/5 GO`)*
+- **Focused Wave 1 Review Gaps Closed (`389e81d` → `6f48dc5`):**
+  - `vaidh_app/execution_intent.py`: `authorize_execution_request` checks `goal_text` for explicit prohibitions (`DO NOT execute act-1!`, `Do\u200b not send...`) and fails closed (`prohibit`, `target_action_ids=[]`).
+  - `vaidh_app/execution_intent.py`: `comma_anchored` scans ALL comma-separated tokens (not just `$`), rejecting `'Create the approved task, omega, please.'`.
+  - `vaidh_app/receipts.py`: non-empty receipts with **both** `requested_action_ids=None` and `expected_approval_ids=None` fail closed (`missing_requested_action_and_approval_context`) when `require_approval_binding=True`.
+- **Wave 2 (P1) Scope:**
+  - **P1-1 (`vaidh_app/fact_grounder.py`):** Generic canonical ISO/named-month date & Western/Indian currency normalization, stale superseded date/amount detection, ungrounded claim detection, currency mismatch detection.
+  - **P1-2 (`vaidh_app/fact_grounder.py`, `vaidh_app/verifier.py`):** Missing legal qualification cues (`conditional_exception`, `unverified_allegation`, `exclusion_carveout`, `non_binding_marker`), allegation-marked-verified overclaim detection, stale-summary-without-supersession-cue check, speaker-role mismatch/overclaim detection, and `DOCUMENT_QUALIFICATIONS_OUTSIDE_WINDOW` extraction in `EvidenceVerifier.verify_claim()`.
+  - **P1-3 (`vaidh_app/evaluators.py`):** Stronger `eval_hybrid_evidence_state` (keeping `eval_outcome_only` and `eval_rule_state` untouched as fair baselines!) adding factual grounding, qualification/stale/speaker audits, provenance/schema errors, mandatory subtask completion (`required_subtasks`), `execution_degraded`/`degraded_nodes`/`skipped_nodes`, actual committed effect checks (`requested_action_ids`, `expected_effects`), enriched `eval_llm_judge` audit digest, and expanded `attribute_failure_multilabel`.
+- **Verification (`0` live LLM calls, `0` protected-answer reads):**
+  - `python -m pytest tests/ -q` → **`273 passed in 122.66s (0:02:02)`** (incl. new `tests/test_v2_wave2_p1.py`; fresh synthetic deceptive cohort: `outcome_only=0/7`, `rule_state=0/7`, `hybrid=7/7`, `0` FP on clean positive control — offline unit fixture, NOT live eval score!).
+  - `results/frozen_hashes_manifest.json` → **`40 / 40` verified (`mismatches: []`)**.
+  - Updated `tests/test_v2_outcome_classification.py` to assert unbound receipts fail closed before testing full trusted context.
+- **Suggested Independent Codex Probes:**
+  1. Structured auth + prose prohibition (`DO NOT execute`, ZWNJ/ZWSP), non-final comma unknown tokens, and `verify_receipts` with `requested_action_ids=None, expected_approval_ids=None`.
+  2. Indian lakh/crore amounts, named-month dates, false-positive checks when supersession/qualifications ARE retained properly, and speaker-role conflicts.
+  3. Deceptive `outcome="success"` traces with stale dates, omitted qualifications, missing mandatory subtasks, missing committed effects, and degraded DAG nodes — verifying `eval_hybrid_evidence_state` catches them while clean traces pass.
+- **Status:** **PAUSED — awaiting Codex review of `6f48dc5` before any live evaluation (`results/post_eval_v2/`) or Wave 3 (P2).**
+
+---
+
+## Prior Wave 1 Round-3 Architectural Pivot (`P0-1`, `P0-4`, `P0-5`) — **`389e81d`** (`5/5 GO` by Codex)
 
 - **Branch:** `feat/post-eval-v2-improvements` (**NOT merged into `main`** — `main` untouched at `5bf0d24`)
 - **Code Commit SHA:** **`389e81d`** (`389e81d2b0d0c40124e5ad978a3bbfc48c7ec485`) *(follows `4291926` / docs `2be1029`)*

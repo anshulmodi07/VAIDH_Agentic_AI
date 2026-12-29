@@ -3,8 +3,8 @@
 **Project:** IIT Kanpur Exploration Lab — VAIDH Agentic AI Developer Assignment
 **Updated Submission Deadline:** **`30 December 2026, 12:00 PM IST`** *(extended from 28 Dec 11:00 AM IST → 29 Dec 12:00 noon IST → 30 Dec 12:00 PM IST)*
 **Agent Roles:** **Antigravity = sole implementation agent** · **Codex = independent reviewer**
-**Current Active Branch:** **`feat/post-eval-v2-improvements`** — Wave 1 Round-3 architectural pivot committed at **`389e81d`** (structured exec auth + Unicode `Cf` & parenthetical defense + normal-request acceptance, pure allowlist output provenance with zero ID echo, mandatory trusted receipt verification context; `vaidh_app/provenance.py` restored clean; preserving GO-approved P0-2 & P0-3), **`264/264` pytest passing (`0` live calls)**, **`READY_FOR_REVIEW`** for Codex re-review (`main` untouched at **`5bf0d24`**; merged UI **`6f3cdb7`** / `17b0fa4`, Codex-cleared core **`de1c63e`**, budget guards **`18210e0`**, `t5_opt` fix **`ef04934`**).
-**Last Updated:** **`2026-12-29 00:05 IST`**
+**Current Active Branch:** **`feat/post-eval-v2-improvements`** — Wave 1 (`389e81d`, **`5/5 GO`** by Codex) + Wave 2 (P1) committed at **`6f48dc5`** (P1-1 source-grounded fact verifier, P1-2 qualification/stale/speaker detection + late-doc verifier hint, P1-3 stronger hybrid evaluator & mandatory subtask/effect checks, plus 3 focused Wave 1 review-gap closures), **`273/273` pytest passing (`0` live calls)**, **`READY_FOR_REVIEW`** for Codex review before live evaluation (`main` untouched at **`5bf0d24`**; merged UI **`6f3cdb7`** / `17b0fa4`, Codex-cleared core **`de1c63e`**, budget guards **`18210e0`**, `t5_opt` fix **`ef04934`**).
+**Last Updated:** **`2026-12-29 11:36 IST`**
 **Improvement Ledger:** [docs/POST_EVALUATION_IMPROVEMENT_LOG.md](docs/POST_EVALUATION_IMPROVEMENT_LOG.md)
 
 ---
