@@ -1,6 +1,27 @@
 # Developer Handoff — Codex Targeted Verification (`docs/DEVELOPER_HANDOFF.md`)
 
-## Final P1-3 Remediation (Independent Pre-Output Expectations) — **`READY_FOR_REVIEW`** (`2026-12-29 12:41 IST`)
+## Final P1-3 CLI Integration (`run_phase4_matrix_v2.py:main()`) — **`READY_FOR_REVIEW`** (`2026-12-29 14:19 IST`)
+
+- **Branch:** `feat/post-eval-v2-improvements` (**NOT merged into `main`** — `main` untouched at `5bf0d24`)
+- **Code Commit SHA:** **`a149303`** (`a149303f9219f08dceb06eb1fee283c1202e60bb`) *(follows `5e1b086` / docs `2439bf2`; P0, P1-1, P1-2, and frozen `scripts/run_phase4_matrix.py` untouched)*
+- **CLI Integration Changes (`5e1b086` → `a149303`):**
+  - Added `--case-inputs`, `--expectations-manifest`, `--labels-csv`, `--trace-dir`, `--db-allow-root`, `--out-root`, `--runs-root`, and `--allow-missing-expectations` to `scripts/run_phase4_matrix_v2.py:main()` and forwarded them explicitly via `_dispatch()` → `run_t5_eval()`.
+  - Added `_load_case_inputs()` + `_reject_protected_input_path()` rejecting `expected.json`, `reference_evidence.json`, and `final_heldout/`.
+  - Added **pre-LLM expectation coverage gate** in `run_t5_eval()`: validates independent expectations for every label row **before** creating `MeteredLLMClient` or making any API call; exits `2` (`status="missing_independent_expectations"`, `model_calls=0`, no output JSON) unless `--allow-missing-expectations` is explicitly passed.
+  - Added offline end-to-end CLI test **`tests/test_v2_wave2_p1_3_cli.py`** invoking `v2.main()` directly with real `argparse` flags covering missing-expectation exit `2` (`0` LLM calls), protected-path rejection, write-required complete (`pass`), write-required partial (`fail`), and legitimate read-only (`pass`, `no_external_actions_required`).
+- **Updated Documented Live Command (DO NOT run until Codex approves!):**
+  ```powershell
+  python scripts/run_phase4_matrix_v2.py --section t5_eval --model qwen/qwen3.8-27b --pace-seconds 22 --labels-csv <labels.csv> --expectations-manifest <dev_expectations_manifest.json> --confirm-live
+  ```
+  *(or pass `--case-inputs <authorized_case_inputs.json>` instead of `--expectations-manifest`!)*
+- **Verification (`0` live LLM calls, `0` protected-answer inspection):**
+  - `python -m pytest tests/ -q` → **`289 passed in 67.02s (0:01:07)`**.
+  - Raw-byte SHA-256 check (`results/frozen_hashes_manifest.json`): **`RAW_SHA256_OK=40 MISMATCH=0 TOTAL=40`**.
+- **Status:** **PAUSED — awaiting Codex final P1-3 CLI clearance of `a149303`.**
+
+---
+
+## Prior P1-3 Remediation (Independent Pre-Output Expectations) — **`5e1b086`** (CLI launch path fixed in `a149303` above)
 
 - **Branch:** `feat/post-eval-v2-improvements` (**NOT merged into `main`** — `main` untouched at `5bf0d24`)
 - **Code Commit SHA:** **`5e1b086`** (`5e1b0861810d6d332273d5bdb293ca899542ba5b`) *(follows `209071b` / `714cf3e`; P0-1..P0-5, P1-1, P1-2 remain `GO` and untouched)*

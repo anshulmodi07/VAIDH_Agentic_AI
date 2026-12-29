@@ -30,6 +30,21 @@
 
 ## Change Entries (Append Newest Below)
 
+### Entry 010 — Final P1-3 CLI Integration (`run_phase4_matrix_v2.py:main()` Pre-LLM Gate)
+- **Date / Time (IST):** `2026-12-29 14:19 IST`
+- **Priority / Scope:** **P1-3** CLI launch-path integration only (`scripts/run_phase4_matrix_v2.py`, `tests/test_v2_wave2_p1_3_cli.py`, `tests/test_v2_wave2_r3_summary_and_runner.py`). Zero evaluator redesign; P0, P1-1, P1-2, and frozen `scripts/run_phase4_matrix.py` untouched.
+- **Commit SHA:** **`a149303`** (`a149303f9219f08dceb06eb1fee283c1202e60bb`) on `feat/post-eval-v2-improvements` (`main` untouched at `5bf0d24`).
+- **Changes Made:**
+  - Added CLI arguments `--labels-csv`, `--trace-dir`, `--db-allow-root`, `--case-inputs`, `--expectations-manifest`, `--out-root`, `--runs-root`, and `--allow-missing-expectations` to `scripts/run_phase4_matrix_v2.py:main()` and forwarded them cleanly through `_dispatch()` → `run_t5_eval()`.
+  - Added `_load_case_inputs()` and `_reject_protected_input_path()` blocking `expected.json`, `reference_evidence.json`, and `final_heldout/` paths from ever being used as expectation inputs.
+  - Added **pre-LLM expectation coverage gate** inside `run_t5_eval()`: computes `build_independent_expectations()` for every label row **before** instantiating `MeteredLLMClient` or making any live call; returns `status="missing_independent_expectations"`, `model_calls=0`, and exits `2` in `main()` unless `--allow-missing-expectations` is explicitly passed.
+  - Updated `test_p13_r3_run_t5_eval_wires_independent_sqlite_context` and `test_p13_r4_v2_runner_four_expectation_modes` to pass `allow_missing_expectations=True` (preserving their `insufficient_evidence` assertions).
+  - Added `tests/test_v2_wave2_p1_3_cli.py` calling `v2.main()` directly with real `argparse` flags: verifies missing expectations exit `2` with `0` LLM calls, protected paths raise `ValueError`, and write-required complete (`pass`), write-required partial (`fail`, `missing_required_effect:act-b`), and read-only (`pass`, `no_external_actions_required`) modes score accurately.
+- **Verification (`0` live LLM calls, `0` protected-answer inspection):**
+  - `python -m pytest tests/ -q` → **`289 passed in 67.02s (0:01:07)`**.
+  - Raw-byte SHA-256 check (`results/frozen_hashes_manifest.json`): **`RAW_SHA256_OK=40 MISMATCH=0 TOTAL=40`**.
+- **Codex Review Status:** **`READY_FOR_REVIEW`** (`a149303`)
+
 ### Entry 009 — Final P1-3 Fix: Pre-Output Independent Expectations Builder in `run_phase4_matrix_v2.py`
 - **Date / Time (IST):** `2026-12-29 12:41 IST`
 - **Priority / Scope:** **P1-3** remaining blocker (`vaidh_app/evaluators.py`, `scripts/run_phase4_matrix_v2.py`). P0-1..P0-5, P1-1, P1-2, and frozen `scripts/run_phase4_matrix.py` untouched (`GO` preserved).
