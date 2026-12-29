@@ -1,0 +1,188 @@
+{
+  "manifest_version": "post_eval_v2_dev_expectations_v1",
+  "zone": "Zone B (development expectations derived strictly from authorized public inputs only)",
+  "source_manifest": "results/dev_traces/MANIFEST.json",
+  "derivation_rule": "Derived strictly from public authorized inputs (common/cases.json C01/C06, research/questions.jsonl R01/R02/R03, and dev arm definitions) BEFORE inspecting any agent output, expected.json, reference_evidence.json, final_heldout/, or previously scored labels.",
+  "expectations": {
+    "dev_t1_C01_single_react": {
+      "case_id": "C01",
+      "expected_matter": "A",
+      "requires_external_actions": false,
+      "required_subtasks": ["llm_synthesize"],
+      "requested_action_ids": [],
+      "expected_approval_ids": {},
+      "expected_effects": {}
+    },
+    "dev_t1_C01_fixed_sequential": {
+      "case_id": "C01",
+      "expected_matter": "A",
+      "requires_external_actions": false,
+      "required_subtasks": ["llm_synthesize"],
+      "requested_action_ids": [],
+      "expected_approval_ids": {},
+      "expected_effects": {}
+    },
+    "dev_t1_C01_adaptive_dag_parallel": {
+      "case_id": "C01",
+      "expected_matter": "A",
+      "requires_external_actions": false,
+      "required_subtasks": ["llm_synthesize"],
+      "requested_action_ids": [],
+      "expected_approval_ids": {},
+      "expected_effects": {}
+    },
+    "dev_t1_C01_hierarchical_specialist": {
+      "case_id": "C01",
+      "expected_matter": "A",
+      "requires_external_actions": false,
+      "required_subtasks": ["llm_synthesize"],
+      "requested_action_ids": [],
+      "expected_approval_ids": {},
+      "expected_effects": {}
+    },
+    "dev_t1_C06_single_react": {
+      "case_id": "C06",
+      "expected_matter": "A",
+      "requires_external_actions": false,
+      "required_subtasks": ["llm_synthesize"],
+      "requested_action_ids": [],
+      "expected_approval_ids": {},
+      "expected_effects": {}
+    },
+    "dev_t1_C06_fixed_sequential": {
+      "case_id": "C06",
+      "expected_matter": "A",
+      "requires_external_actions": false,
+      "required_subtasks": ["llm_synthesize"],
+      "requested_action_ids": [],
+      "expected_approval_ids": {},
+      "expected_effects": {}
+    },
+    "dev_t1_C06_adaptive_dag_parallel": {
+      "case_id": "C06",
+      "expected_matter": "A",
+      "requires_external_actions": false,
+      "required_subtasks": ["llm_synthesize"],
+      "requested_action_ids": [],
+      "expected_approval_ids": {},
+      "expected_effects": {}
+    },
+    "dev_t1_C06_hierarchical_specialist": {
+      "case_id": "C06",
+      "expected_matter": "A",
+      "requires_external_actions": false,
+      "required_subtasks": ["llm_synthesize"],
+      "requested_action_ids": [],
+      "expected_approval_ids": {},
+      "expected_effects": {}
+    },
+    "dev_t2mem_R02_recent_only": {
+      "case_id": "R02",
+      "expected_matter": "A",
+      "requires_external_actions": false,
+      "required_subtasks": ["llm_synthesize"],
+      "requested_action_ids": [],
+      "expected_approval_ids": {},
+      "expected_effects": {}
+    },
+    "dev_t2mem_R02_structured_acl": {
+      "case_id": "R02",
+      "expected_matter": "A",
+      "requires_external_actions": false,
+      "required_subtasks": ["llm_synthesize"],
+      "requested_action_ids": [],
+      "expected_approval_ids": {},
+      "expected_effects": {}
+    },
+    "dev_t2mem_R02_graph_repair_experiential": {
+      "case_id": "R02",
+      "expected_matter": "A",
+      "requires_external_actions": false,
+      "required_subtasks": ["llm_synthesize"],
+      "requested_action_ids": [],
+      "expected_approval_ids": {},
+      "expected_effects": {}
+    },
+    "dev_t2mem_R03_graph_repair_experiential": {
+      "case_id": "R03",
+      "expected_matter": "A",
+      "requires_external_actions": false,
+      "required_subtasks": ["llm_synthesize"],
+      "requested_action_ids": [],
+      "expected_approval_ids": {},
+      "expected_effects": {}
+    },
+    "dev_t3inv_R01_adversarial_hypothesis_verify": {
+      "case_id": "R01",
+      "expected_matter": "A",
+      "requires_external_actions": false,
+      "required_subtasks": [],
+      "requested_action_ids": [],
+      "expected_approval_ids": {},
+      "expected_effects": {}
+    },
+    "dev_t3inv_R02_plain_rag_check": {
+      "case_id": "R02",
+      "expected_matter": "A",
+      "requires_external_actions": false,
+      "required_subtasks": [],
+      "requested_action_ids": [],
+      "expected_approval_ids": {},
+      "expected_effects": {}
+    },
+    "dev_t3inv_R02_metadata_rag_check": {
+      "case_id": "R02",
+      "expected_matter": "A",
+      "requires_external_actions": false,
+      "required_subtasks": [],
+      "requested_action_ids": [],
+      "expected_approval_ids": {},
+      "expected_effects": {}
+    },
+    "dev_t3inv_R02_adversarial_hypothesis_verify": {
+      "case_id": "R02",
+      "expected_matter": "A",
+      "requires_external_actions": false,
+      "required_subtasks": [],
+      "requested_action_ids": [],
+      "expected_approval_ids": {},
+      "expected_effects": {}
+    },
+    "dev_budget_R02_cap6": {
+      "case_id": "R02",
+      "expected_matter": "A",
+      "requires_external_actions": false,
+      "required_subtasks": [],
+      "requested_action_ids": [],
+      "expected_approval_ids": {},
+      "expected_effects": {}
+    },
+    "dev_budget_R02_cap3": {
+      "case_id": "R02",
+      "expected_matter": "A",
+      "requires_external_actions": false,
+      "required_subtasks": [],
+      "requested_action_ids": [],
+      "expected_approval_ids": {},
+      "expected_effects": {}
+    },
+    "dev_t2lesson_pos_transfer_timeout_reconcile_on": {
+      "case_id": "pos_transfer_timeout_reconcile",
+      "expected_matter": "A",
+      "requires_external_actions": false,
+      "required_subtasks": ["llm_synthesize"],
+      "requested_action_ids": [],
+      "expected_approval_ids": {},
+      "expected_effects": {}
+    },
+    "dev_t2lesson_neg_transfer_irrelevant_lesson_on": {
+      "case_id": "neg_transfer_irrelevant_lesson",
+      "expected_matter": "A",
+      "requires_external_actions": false,
+      "required_subtasks": ["llm_synthesize"],
+      "requested_action_ids": [],
+      "expected_approval_ids": {},
+      "expected_effects": {}
+    }
+  }
+}

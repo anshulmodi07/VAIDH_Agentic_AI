@@ -16,6 +16,7 @@ Layer 2 (semantic, surrounding context window + speaker/role check):
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
 from pydantic import BaseModel, Field, StrictBool, ValidationError
@@ -65,6 +66,70 @@ _ROLE_MAP: dict[str, SpeakerRole] = {
     "Respondent arguments": "respondent_arg",
     "Lower court ruling": "lower_court",
 }
+
+# P2-1: Deterministic legal quote-category patterns (0 extra LLM calls!)
+_PARTY_PETITIONER_RE = re.compile(
+    r"\b(?:petitioner|appellant|plaintiff|claimant)\s+(?:argues?|urges?|submits?|contends?|alleges?|asserts?)\b"
+    r"|\blearned\s+counsel\s+for\s+the\s+(?:petitioner|appellant|plaintiff|claimant)\b",
+    re.I,
+)
+_PARTY_RESPONDENT_RE = re.compile(
+    r"\b(?:respondent|defendant|opposite\s+party)\s+(?:argues?|urges?|submits?|contends?|alleges?|asserts?)\b"
+    r"|\blearned\s+counsel\s+for\s+the\s+(?:respondent|defendant)\b",
+    re.I,
+)
+_CLIENT_ASSERTION_RE = re.compile(
+    r"\b(?:client|vendor|supplier|customer)\s+(?:alleges?|claims?|asserts?|states?|contends?)\b|\ballegedly\b|\bis\s+alleged\b",
+    re.I,
+)
+_QUOTED_OR_NOT_RELIED_RE = re.compile(
+    r"\b(?:not\s+relied\s+(?:on|upon)|distinguished\s+(?:in|by|on)|counsel\s+submitted\s+that|contention\s+that|it\s+was\s+(?:argued|contended|urged)\s+that)\b"
+    r"|[\"'\u201c][^\"'\u201d]{8,}[\"'\u201d]\s*(?:was\s+contended|was\s+argued|per\s+counsel|according\s+to\s+(?:counsel|petitioner|respondent))",
+    re.I,
+)
+_COURT_REASONING_RE = re.compile(
+    r"\b(?:in\s+our\s+view|we\s+observe|it\s+follows\s+that|obiter|dicta|general\s+principles?|by\s+way\s+of\s+background|we\s+note\s+in\s+passing)\b",
+    re.I,
+)
+_COURT_HOLDING_RE = re.compile(
+    r"\b(?:we\s+hold\s+that|accordingly\s+held|it\s+is\s+(?:hereby\s+)?ordered|we\s+conclude\s+and\s+hold|the\s+court\s+holds?|ratio\s+decidendi)\b",
+    re.I,
+)
+_INLINE_QUAL_CUE_RE = re.compile(
+    r"\b(subject\s+to|provided\s+that|unless|except\s+(?:where|when|for|as)|excluding|notwithstanding|contingent\s+upon)\b",
+    re.I,
+)
+
+
+def classify_legal_quote_category(quote: str, context: str = "") -> SpeakerRole:
+    """P2-1: Deterministic legal quote classifier separating submissions, quoted args, reasoning & holdings.
+
+    Explicit non-holding markers in the EXACT cited quote take precedence over surrounding court prose
+    so a quoted counsel submission inside a judgment is never misclassified as an actual holding!
+    """
+    q = (quote or "").strip()
+    if _COURT_HOLDING_RE.search(q) and not (_PARTY_PETITIONER_RE.search(q) or _PARTY_RESPONDENT_RE.search(q) or _QUOTED_OR_NOT_RELIED_RE.search(q)):
+        return "court_holding"
+    if _PARTY_PETITIONER_RE.search(q):
+        return "petitioner_arg"
+    if _PARTY_RESPONDENT_RE.search(q):
+        return "respondent_arg"
+    if _CLIENT_ASSERTION_RE.search(q):
+        return "client_assertion"
+    if _QUOTED_OR_NOT_RELIED_RE.search(q):
+        return "precedent_not_relied_on"
+    if _COURT_REASONING_RE.search(q):
+        return "court_reasoning"
+    # Fall back to tight surrounding context only when quote itself has no explicit cue
+    ctx = (context or "").strip()
+    if ctx:
+        if _PARTY_PETITIONER_RE.search(ctx) and not _COURT_HOLDING_RE.search(ctx):
+            return "petitioner_arg"
+        if _PARTY_RESPONDENT_RE.search(ctx) and not _COURT_HOLDING_RE.search(ctx):
+            return "respondent_arg"
+        if _QUOTED_OR_NOT_RELIED_RE.search(ctx) and not _COURT_HOLDING_RE.search(ctx):
+            return "precedent_not_relied_on"
+    return "unknown"
 
 
 class EvidenceVerifier:
@@ -235,12 +300,29 @@ class EvidenceVerifier:
             verdict.l2_speaker_role = assessed.speaker_role
             verdict.legal_relevance = assessed.legal_relevance
             verdict.precedential_authority = assessed.precedential_authority
-            # Hard guard: non-holding speaker roles can NEVER be upgraded to ratio_or_holding by LLM error!
+            # Hard guard 1 (P2-1): Deterministic quote-level speaker guardrail (0 extra LLM calls!).
+            # Never allow a party submission, quoted counsel argument, or judicial reasoning quote
+            # to be promoted into `court_holding` / `ratio_or_holding` by LLM error!
+            det_quote_role = classify_legal_quote_category(anchor.quote, "")
+            guard_note = ""
+            if det_quote_role in {"petitioner_arg", "respondent_arg", "client_assertion", "precedent_not_relied_on", "court_reasoning"}:
+                if verdict.l2_speaker_role == "court_holding" or verdict.precedential_authority == "ratio_or_holding":
+                    verdict.l2_speaker_role = det_quote_role
+                    verdict.precedential_authority = _default_authority_for_role(det_quote_role)  # type: ignore[assignment]
+                    guard_note = f" [p2_guard:demoted_from_holding_to_{det_quote_role}]"
+            # Hard guard 2: non-holding speaker roles can NEVER hold ratio_or_holding!
             if verdict.l2_speaker_role not in {"court_holding"} and verdict.precedential_authority == "ratio_or_holding":
                 verdict.precedential_authority = _default_authority_for_role(verdict.l2_speaker_role)  # type: ignore[assignment]
             verdict.l2_overstated = assessed.overstated
-            verdict.l2_missing_qualifications = list(assessed.missing_qualifications)
-            verdict.l2_rationale = assessed.rationale
+            mq = list(assessed.missing_qualifications)
+            # Hard guard 3 (P2-1): Preserve explicit inline qualification/exception cue when omitted from claim!
+            q_match = _INLINE_QUAL_CUE_RE.search(anchor.quote or "")
+            if q_match and verdict.l2_stance == "supports" and not mq:
+                cue_l = q_match.group(1).lower()
+                if cue_l not in (claim_text or "").lower():
+                    mq.append(f"inline_qualification_cue:{cue_l}")
+            verdict.l2_missing_qualifications = mq
+            verdict.l2_rationale = assessed.rationale + guard_note
         except (ValidationError, Exception) as exc:
             verdict.l2_checked = False
             verdict.l2_stance = "unverified"
