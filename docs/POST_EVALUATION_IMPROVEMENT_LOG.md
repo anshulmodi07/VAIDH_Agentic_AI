@@ -30,6 +30,20 @@
 
 ## Change Entries (Append Newest Below)
 
+### Entry 007 — Wave 2 Round-3 (P1): Flat-Fact Allegations, Grounded NL Summary Rewriting, Event-Scoped Binding & `run_t5_eval` Independent Context (`8d95e0d` Blockers)
+- **Date / Time (IST):** `2026-12-29 12:14 IST`
+- **Priority / Scope:** **P1-1, P1-2, P1-3** focused blocker remediation (`fact_grounder.py`, `orchestrator.py`, `eval_validation.py`, `scripts/run_phase4_matrix.py`).
+- **Commit SHA:** **`714cf3e`** (`714cf3e627cc0434126b36c6028b650849966a30`) on `feat/post-eval-v2-improvements` (`main` untouched at `5bf0d24`).
+- **Blockers Remediated:**
+  - `P1-1` (`vaidh_app/fact_grounder.py`, `vaidh_app/orchestrator.py`): Extended allegation/speaker validation identically to **flat `facts`** (`allegation_unqualified_in_fact:<key>` unless hedged inline or in `normalized_facts`) as well as `normalized_facts`. Added `sanitize_summary_against_grounding(...)` called inside `Orchestrator.run()` **before** final return: removes stale/ungrounded/wrong-entity/overclaimed sentences from the user-visible `summary` while retaining validated prose sentences (even when sharing a numeric value with a different removed fact key!), or constructs a grounded partial summary from validated retained facts with an explicit uncertainty notice.
+  - `P1-2` (`vaidh_app/fact_grounder.py`): Added `extract_event_discriminators(...)` + `_events_conflict(...)` supporting single-letter labels (`Order A` vs `Order B`), numeric IDs (`tranche 1` vs `tranche 2`), and ordinals (`first` vs `second`). Prevents Order B's allegation/exception or speaker role from binding to Order A; flags ambiguous conflicting speaker classes (`speaker_attribution_ambiguous:<key>`). Broadened `unverified_allegation` to match standalone `alleged` (e.g. `, alleged and subject to inspection`).
+  - `P1-3` (`scripts/run_phase4_matrix.py`, `vaidh_app/eval_validation.py`): Wired `_attach_independent_eval_context(...)` → `build_independent_eval_context(...)` directly into `run_t5_eval(...)` using allowlisted SQLite run DBs (`db_allow_roots`, path-traversal checked) while forwarding optional evaluator expectation fields (`required_subtasks`, `requested_action_ids`, `expected_approval_ids`, `expected_matter`, `expected_run_id`, `expected_effects`, `actor`) in `resolve_and_validate_trace_bundles(...)`. Historical bundles lacking durable DB/source context return **`insufficient_evidence`** (`bundle_only_no_db`, zero invented context!). Preserved `eval_outcome_only` and `eval_rule_state` **100% unchanged** as fair baselines.
+- **Tests Added:** `tests/test_v2_wave2_r3_summary_and_runner.py` (`5` tests covering flat-fact allegation rejection + inline-hedge acceptance, `Orchestrator.run()` contradictory prose removal + retained validated sentence, partial-summary construction when all LLM sentences are removed, same-entity separate-event `Order A` vs `Order B` isolation + quoted-submission vs court-holding roles, and end-to-end `run_t5_eval(...)` over deceptive DB-backed, historical no-DB, and clean DB-backed traces).
+- **Verification (`0` live LLM calls, `0` protected-answer inspection):**
+  - `python -m pytest tests/ -q` → **`286 passed in 109.05s (0:01:49)`**.
+  - Raw-byte SHA-256 check against `results/frozen_hashes_manifest.json` (no parsing/display/semantic inspection of held-out files): **`RAW_SHA256_OK=39 MISMATCH=1 TOTAL=40`** — sole mismatch is **`scripts/run_phase4_matrix.py`**, intentionally updated here as directed for P1-3 (frozen original preserved in git at `main` / `5bf0d24`; manifest file left untouched!).
+- **Codex Review Status:** **`READY_FOR_REVIEW`** (`714cf3e`)
+
 ### Entry 006 — Wave 2 Round-2 (P1): Proposition-Scoped Grounding, Pipeline Enforcement & Independent Fail-Closed Evaluator (`6f48dc5` Blockers)
 - **Date / Time (IST):** `2026-12-29 11:59 IST`
 - **Priority / Scope:** **P1-1, P1-2, P1-3** blocker remediation (`fact_grounder.py`, `orchestrator.py`, `verifier.py`, `evaluators.py`). All 3 Wave 1 safety fixes remain `GO` and untouched.

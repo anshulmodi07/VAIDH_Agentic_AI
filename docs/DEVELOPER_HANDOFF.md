@@ -1,6 +1,21 @@
 # Developer Handoff — Codex Targeted Verification (`docs/DEVELOPER_HANDOFF.md`)
 
-## Wave 2 Round-2 (P1 Blockers Remediated) — **`READY_FOR_REVIEW`** (`2026-12-29 11:59 IST`)
+## Wave 2 Round-3 (Focused P1 Remediation) — **`READY_FOR_REVIEW`** (`2026-12-29 12:14 IST`)
+
+- **Branch:** `feat/post-eval-v2-improvements` (**NOT merged into `main`** — `main` untouched at `5bf0d24`)
+- **Code Commit SHA:** **`714cf3e`** (`714cf3e627cc0434126b36c6028b650849966a30`) *(follows `8d95e0d` / docs `9258784`; Wave 1 safety fixes remain `GO`)*
+- **Summary of Fixes (`8d95e0d` → `714cf3e`):**
+  - **P1-1 (`vaidh_app/fact_grounder.py`, `vaidh_app/orchestrator.py`):** Allegation vs confirmed-fact validation now applies consistently to **flat `facts`** (`allegation_unqualified_in_fact:<key>`) AND `normalized_facts`. Added `sanitize_summary_against_grounding(...)` called inside `Orchestrator.run()` **before** returning to the consumer: removes stale/ungrounded/wrong-entity/overclaimed sentences from user-visible `summary`, preserves validated sentences (even sharing a numeric value with a removed wrong fact!), or constructs a grounded partial summary from validated retained facts with an explicit uncertainty notice.
+  - **P1-2 (`vaidh_app/fact_grounder.py`):** Added `extract_event_discriminators(...)` + `_events_conflict(...)` supporting single-letter labels (`Order A` vs `Order B`), numeric IDs, and ordinals so separate events on the same entity/predicate never cross-contaminate caveats or speaker roles. Flags ambiguous conflicting speakers (`speaker_attribution_ambiguous:<key>`). Broadened `unverified_allegation` to match standalone `alleged`.
+  - **P1-3 (`scripts/run_phase4_matrix.py`, `vaidh_app/eval_validation.py`):** Wired `_attach_independent_eval_context(...)` → `build_independent_eval_context(...)` directly into `run_t5_eval(...)` using allowlisted durable SQLite DBs (`db_allow_roots`, path-traversal checked), forwarding optional evaluator metadata in `resolve_and_validate_trace_bundles(...)`. Historical bundles lacking DB/source context report **`insufficient_evidence`** (`bundle_only_no_db`, never inventing context). `eval_outcome_only` and `eval_rule_state` preserved **100% unchanged**.
+- **Verification (`0` live LLM calls, `0` protected-answer inspection):**
+  - `python -m pytest tests/ -q` → **`286 passed in 109.05s (0:01:49)`** (incl. new `tests/test_v2_wave2_r3_summary_and_runner.py` with end-to-end `run_t5_eval(...)` test over deceptive DB-backed, historical no-DB, and clean DB-backed traces).
+  - **Raw-byte SHA-256 check** against `results/frozen_hashes_manifest.json` (no parsing/display/semantic inspection of held-out files): **`RAW_SHA256_OK=39 MISMATCH=1 TOTAL=40`**. Sole mismatch is **`scripts/run_phase4_matrix.py`**, intentionally modified here to wire `build_independent_eval_context` into `run_t5_eval(...)` as directed (original frozen copy preserved at `main` / `5bf0d24`; manifest file untouched).
+- **Status:** **PAUSED — awaiting Codex review of `714cf3e` before live evaluation (`results/post_eval_v2/`) or Wave 3 (P2).**
+
+---
+
+## Prior Wave 2 Round-2 (P1 Blockers Remediated) — **`8d95e0d`** (`NO-GO` resolved in `714cf3e` above)
 
 - **Branch:** `feat/post-eval-v2-improvements` (**NOT merged into `main`** — `main` untouched at `5bf0d24`)
 - **Code Commit SHA:** **`8d95e0d`** (`8d95e0d261179eceda231f953a963f2d0bf68eb7`) *(follows `6f48dc5` / docs `b60802c`; Wave 1 safety fixes remain `GO`)*
