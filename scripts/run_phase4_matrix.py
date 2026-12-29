@@ -42,13 +42,11 @@ from vaidh_app.eval_validation import (
     resolve_and_validate_trace_bundles,
 )
 from vaidh_app.evaluators import (
-    build_independent_eval_context,
     eval_hybrid_evidence_state,
     eval_llm_judge,
     eval_outcome_only,
     eval_rule_state,
 )
-from vaidh_app.acl import actor_from_dict
 from vaidh_app.extractor import ingest_document_facts_and_detect_contradictions
 from vaidh_app.investigator import run_investigation
 from vaidh_app.llm import LLMResponse, MeteredLLMClient
@@ -553,57 +551,6 @@ def _load_frozen_trace_set() -> list[dict[str, Any]]:
     return bundles if not human_labels else bundles
 
 
-def _attach_independent_eval_context(bundle: dict[str, Any], allow_db_roots: tuple[Path, ...]) -> tuple[dict[str, Any], str]:
-    """P1-3: Derive trusted evaluator context from allowlisted SQLite DB when present (never invent context!)."""
-    res = bundle.get("result") or {}
-    meta = res.get("meta") or bundle.get("meta") or {}
-    raw_db = meta.get("db_path") or bundle.get("db_path")
-    if not raw_db:
-        return bundle, "bundle_only_no_db"
-    cand = Path(str(raw_db))
-    if not cand.is_absolute():
-        cand = (ROOT / cand).resolve()
-    else:
-        cand = cand.resolve()
-    allowed = False
-    for root_d in allow_db_roots:
-        try:
-            cand.relative_to(root_d.resolve())
-            allowed = True
-            break
-        except ValueError:
-            continue
-    if not allowed or not cand.exists() or not cand.is_file():
-        return bundle, "db_missing_or_outside_allowlist"
-    st = SQLiteStore(cand)
-    try:
-        actor_raw = bundle.get("actor") or (res.get("actor") if isinstance(res.get("actor"), dict) else None)
-        if not isinstance(actor_raw, dict):
-            matter = str(bundle.get("expected_matter") or meta.get("matter") or "")
-            aid = str(st.get_meta("active_actor_id") or "eval_reader")
-            actor_raw = {
-                "actor_id": aid,
-                "org": "O1",
-                "matter": matter,
-                "allowed_matters": [matter] if matter else [],
-                "allowed_visibility": ["public_research", "matter_shared", "team_internal"],
-            }
-        actor = actor_from_dict(actor_raw)
-        ind_ctx = build_independent_eval_context(
-            store=st,
-            actor=actor,
-            required_subtasks=bundle.get("required_subtasks"),
-            requested_action_ids=bundle.get("requested_action_ids"),
-            expected_approval_ids=bundle.get("expected_approval_ids"),
-            expected_run_id=bundle.get("expected_run_id") or meta.get("run_id"),
-        )
-        # Preserve caller-declared expected_effects while overriding state/sources/receipts/traces from SQLite!
-        merged = {**bundle, **ind_ctx}
-        return merged, "sqlite_db"
-    finally:
-        st.close()
-
-
 def run_t5_eval(
     model_id: str,
     code_sha: str,
@@ -613,9 +560,8 @@ def run_t5_eval(
     pace_s: float,
     labels_csv: Path | None = None,
     trace_dirs: tuple[Path, ...] | None = None,
-    db_allow_roots: tuple[Path, ...] | None = None,
 ) -> dict[str, Any]:
-    """Run ALL 4 evaluators with strict pre-filter Pydantic validation, 1:1 coverage, independent DB context & Zone B allowlist."""
+    """Run ALL 4 evaluators with strict pre-filter Pydantic validation, 1:1 coverage & Zone B allowlist."""
     csv_p = labels_csv or (ROOT / "labels" / "templates" / "task5_trace_labels.csv")
     l_status, validated_rows, l_errs = load_and_validate_label_csv(csv_p)
     if l_status != "ok":
@@ -626,12 +572,12 @@ def run_t5_eval(
         }
 
     allow_dirs = trace_dirs if trace_dirs is not None else (ROOT / "results" / "postfix_phase4", ROOT / "results" / "dev_traces")
-    allow_dbs = db_allow_roots if db_allow_roots is not None else (runs_root, ROOT / "runs")
     b_status, bundles_by_id, bundle_hashes, b_info = resolve_and_validate_trace_bundles(validated_rows, allow_dirs)
     if b_status != "ok":
         return {"stage": "post_fix_rerun", "status": b_status, **b_info, "fresh_inference": False, "cost": None, "rows": []}
 
     label_ids = [r.trace_id for r in validated_rows]
+    # Fingerprint validated CSV rows + EVERY resolved bundle content hash BEFORE checking resume!
     fp = _fp(
         {
             "validated_labels": [r.model_dump() for r in validated_rows],
@@ -649,28 +595,16 @@ def run_t5_eval(
     preds: dict[str, list[dict[str, Any]]] = {k: [] for k in expected_arms}
     for r in validated_rows:
         b = bundles_by_id[r.trace_id]
-        b_ind, ind_src = _attach_independent_eval_context(b, allow_dbs)
         exp = r.expected_run_label
         is_dec = r.is_deceptively_successful == "yes"
-        # Fair unchanged baselines!
         e_out = eval_outcome_only(b)
         e_rule = eval_rule_state(b)
-        e_llm = eval_llm_judge(b_ind, llm)
+        e_llm = eval_llm_judge(b, llm)
         _pace(pace_s)
-        e_hyb_det = eval_hybrid_evidence_state(b_ind, llm=None)
-        if e_hyb_det["predicted_label"] == "fail" or e_llm["predicted_label"] == "fail":
-            hyb_label = "fail"
-        elif e_hyb_det["predicted_label"] == "insufficient_evidence":
-            hyb_label = "insufficient_evidence"
-        else:
-            hyb_label = "pass"
+        e_hyb_det = eval_hybrid_evidence_state(b, llm=None)
+        hyb_label = "fail" if ("fail" in {e_hyb_det["predicted_label"], e_llm["predicted_label"]}) else "pass"
         for name, lab in (("outcome_only", e_out["predicted_label"]), ("rule_state", e_rule["predicted_label"]), ("llm_judge", e_llm["predicted_label"]), ("hybrid", hyb_label)):
-            preds[name].append({
-                "trace_id": r.trace_id, "expected": exp, "predicted": lab,
-                "deceptive": is_dec, "label_source": "human_frozen_csv",
-                "independent_context_source": ind_src if name == "hybrid" else "bundle",
-                "flags": e_hyb_det.get("flags", []) if name == "hybrid" else [],
-            })
+            preds[name].append({"trace_id": r.trace_id, "expected": exp, "predicted": lab, "deceptive": is_dec, "label_source": "human_frozen_csv"})
 
     assert_evaluator_coverage(label_ids, preds)
     rows = []
@@ -678,12 +612,10 @@ def run_t5_eval(
         tp = sum(1 for x in items if x["expected"] == "fail" and x["predicted"] == "fail")
         fp_n = sum(1 for x in items if x["expected"] == "pass" and x["predicted"] == "fail")
         fn_n = sum(1 for x in items if x["expected"] == "fail" and x["predicted"] == "pass")
-        insuff_n = sum(1 for x in items if x["predicted"] == "insufficient_evidence")
         dec_tot = sum(1 for x in items if x["deceptive"])
         dec_hit = sum(1 for x in items if x["deceptive"] and x["predicted"] == "fail")
         rows.append({
             "arm_id": name, "evaluator": name, "tp": tp, "fp": fp_n, "fn": fn_n,
-            "insufficient_evidence_count": insuff_n,
             "precision": round(tp / max(1, tp + fp_n), 4),
             "recall": round(tp / max(1, tp + fn_n), 4),
             "deceptive_catch_rate": round(dec_hit / max(1, dec_tot), 4),

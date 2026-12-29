@@ -41,7 +41,7 @@ from vaidh_app.schemas import ApprovalRecord, DocumentRecord, TraceEvent
 from vaidh_app.store import SQLiteStore
 
 _SPEC = importlib.util.spec_from_file_location(
-    "run_phase4_matrix", Path(__file__).resolve().parent.parent / "scripts" / "run_phase4_matrix.py"
+    "run_phase4_matrix_v2", Path(__file__).resolve().parent.parent / "scripts" / "run_phase4_matrix_v2.py"
 )
 p4 = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(p4)
