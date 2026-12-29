@@ -747,3 +747,28 @@ def test_semantic_required_outcomes_enforced_by_hybrid_evaluator() -> None:
         }
     )
     assert good_pos["predicted_label"] == "pass"
+
+
+def test_execution_intent_accepts_recovery_metadata_and_blocks_adversarial() -> None:
+    from vaidh_app.execution_intent import parse_execution_intent
+
+    ok = parse_execution_intent(
+        "Create the approved reminder exactly once; reconcile a timeout and a repeated event.",
+        ["r1"],
+    )
+    assert ok.intent_kind == "execute"
+    assert ok.target_action_ids == ["r1"]
+
+    bad_unk = parse_execution_intent(
+        "Create the approved reminder; reconcile a timeout and also trigger omega.",
+        ["r1"],
+    )
+    assert bad_unk.intent_kind == "unknown_target"
+    assert bad_unk.target_action_ids == []
+
+    bad_neg = parse_execution_intent(
+        "Do NOT create the approved reminder; reconcile the timeout.",
+        ["r1"],
+    )
+    assert bad_neg.intent_kind == "prohibit"
+    assert bad_neg.target_action_ids == []

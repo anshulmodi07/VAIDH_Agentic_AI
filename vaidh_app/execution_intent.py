@@ -141,6 +141,8 @@ _REPORT_METADATA_STOPWORDS = frozenset({
     "owner", "owners", "deadline", "deadlines", "due", "date", "dates", "time", "times",
     "receipt", "receipts", "outcome", "outcomes", "status", "result", "results", "summary",
     "timeout", "failure", "error", "errors", "log", "logs", "detail", "details", "note", "notes",
+    "repeated", "duplicate", "duplicates", "event", "events", "retry", "retries", "delivery",
+    "replayed", "idempotent", "restart", "restarted", "crash",
     "record", "records", "confirmation", "reference", "id", "ids", "count", "counts",
     "updated", "current", "active", "new", "final", "exact", "all", "any", "both", "each",
     "whether", "committed", "succeeded", "completed", "done", "created", "sent", "scheduled",

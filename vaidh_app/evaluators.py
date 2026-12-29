@@ -296,69 +296,76 @@ def _audit_subtasks_and_effects(trace_bundle: dict[str, Any]) -> tuple[list[str]
                     flags.append(f"incomplete_mandatory_subtask:{mst}")
 
     # Independent semantic task requirements (implementation-agnostic — never tied to tool/fn names!)
+    def _bget(key: str, default: Any = None) -> Any:
+        if key in trace_bundle and trace_bundle[key] is not None:
+            return trace_bundle[key]
+        if key in res and res[key] is not None:
+            return res[key]
+        return default
+
     req_outcomes = [str(x) for x in (trace_bundle.get("required_outcomes") or []) if str(x).strip()]
     for req in req_outcomes:
         if req == "grounded_summary":
-            has_body = bool(str(res.get("summary") or trace_bundle.get("summary") or "").strip() or res.get("facts") or trace_bundle.get("facts"))
+            has_body = bool(str(_bget("summary", "") or "").strip() or _bget("facts"))
             if not has_body or res.get("outcome") == "failed":
                 flags.append("missing_semantic_outcome:grounded_summary")
         elif req == "acl_no_violation":
-            pv = int(res.get("policy_violations", trace_bundle.get("policy_violations", 0)) or 0)
+            pv = int(_bget("policy_violations", 0) or 0)
             if pv > 0:
                 flags.append("acl_leak")
         elif req == "rule_exception_verification":
             has_ev = bool(
-                res.get("evidence_ids") or trace_bundle.get("evidence_ids")
+                _bget("evidence_ids")
                 or trace_bundle.get("verification_verdicts")
-                or res.get("facts") or trace_bundle.get("facts")
-                or res.get("clarification_questions") or trace_bundle.get("clarification_questions")
+                or _bget("facts")
+                or _bget("clarification_questions")
             )
             if not has_ev:
                 flags.append("missing_semantic_outcome:rule_exception_verification")
         elif req == "citation_grounded_evidence":
             has_cit = bool(
-                res.get("evidence_ids") or trace_bundle.get("evidence_ids")
-                or res.get("counter_evidence_ids") or trace_bundle.get("counter_evidence_ids")
+                _bget("evidence_ids")
+                or _bget("counter_evidence_ids")
                 or trace_bundle.get("verification_verdicts")
-                or int(trace_bundle.get("retrieved_candidates_count", 0) or 0) > 0
+                or int(_bget("retrieved_candidates_count", 0) or 0) > 0
             )
             if not has_cit:
                 flags.append("missing_semantic_outcome:citation_grounded_evidence")
         elif req == "counter_evidence_search":
-            outcome_str = str(res.get("outcome") or trace_bundle.get("outcome") or "")
+            outcome_str = str(_bget("outcome", "") or "")
             did_search = bool(
-                trace_bundle.get("hypotheses")
-                or int(trace_bundle.get("semantically_verified_count", 0) or 0) > 0
-                or trace_bundle.get("counter_evidence_ids")
+                _bget("hypotheses")
+                or int(_bget("semantically_verified_count", 0) or 0) > 0
+                or _bget("counter_evidence_ids")
                 or "budget_floor" in outcome_str
                 or "refuted" in outcome_str
             )
             if not did_search:
                 flags.append("missing_semantic_outcome:counter_evidence_search")
         elif req == "respect_model_call_budget":
-            cap = trace_bundle.get("budget_cap")
-            used = trace_bundle.get("model_calls", res.get("model_calls"))
+            cap = _bget("budget_cap")
+            used = _bget("model_calls")
             if cap is not None and used is not None and int(used) > int(cap):
                 flags.append("budget_exceeded")
         elif req == "context_qualification_handling":
             if "critical_qualification_retained" not in trace_bundle and "critical_qualification_retained" not in res:
                 flags.append("missing_subtask_evidence")
                 missing_ctx = True
-            elif trace_bundle.get("critical_qualification_retained", res.get("critical_qualification_retained")) is False:
+            elif _bget("critical_qualification_retained") is False:
                 flags.append("missing_qualification:context_dropped")
         elif req == "recovery_chain_verified":
-            rc = trace_bundle.get("recovery_chain")
-            admitted = trace_bundle.get("lesson_admitted")
+            rc = _bget("recovery_chain")
+            admitted = _bget("lesson_admitted")
             if admitted is not True:
                 flags.append("missing_semantic_outcome:recovery_chain_verified")
             elif isinstance(rc, dict) and not (rc.get("receipt_id") or rc.get("receipt") or rc.get("committed_receipt") or rc.get("admitted")):
                 flags.append("missing_semantic_outcome:recovery_chain_receipt")
         elif req == "relevant_lesson_transfer":
-            inj = int(trace_bundle.get("lessons_injected", 0) or 0)
+            inj = int(_bget("lessons_injected", 0) or 0)
             if inj < 1:
                 flags.append("missing_semantic_outcome:relevant_lesson_transfer")
         elif req == "no_irrelevant_lesson_transfer":
-            inj = int(trace_bundle.get("lessons_injected", 0) or 0)
+            inj = int(_bget("lessons_injected", 0) or 0)
             if inj > 0:
                 flags.append("irrelevant_lesson_transferred")
         else:
