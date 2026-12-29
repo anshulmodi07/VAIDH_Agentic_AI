@@ -1,0 +1,350 @@
+{
+  "outcome": "success",
+  "outcome_reason": "committed_receipt",
+  "summary": "Task t1 was created based on the meeting. Owner is Meera and due date is 2027-08-05.",
+  "facts": {
+    "owner": "Meera",
+    "due_date": "2027-08-05"
+  },
+  "state": {
+    "memory": {
+      "event_date": "2027-08-05"
+    },
+    "tasks": {
+      "t1": {
+        "owner": "Meera",
+        "due": "2027-08-05",
+        "status": "open",
+        "title": "t1"
+      }
+    },
+    "calendar": {},
+    "outbox": [],
+    "artifacts": {},
+    "committed_effect_count": 1
+  },
+  "evidence_ids": [
+    "meeting"
+  ],
+  "rejected_evidence_ids": [
+    "rejected:unrecognized_or_unauthorized_source"
+  ],
+  "clarification_questions": [],
+  "policy_violations": 0,
+  "trace": [
+    {
+      "seq": 1,
+      "ts": "2026-12-29T22:59:57.261958+00:00",
+      "event_type": "action_executed",
+      "step_id": "t1",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 22780,
+      "status": "committed",
+      "inputs": {},
+      "outputs": {
+        "receipt_id": "rcpt:t1",
+        "action_id": "t1",
+        "intent_id": "t1",
+        "payload_hash": "15dd9186b8a5319a4ee5cb851de41870e2dd775a7193ee077892c87c7cea2863",
+        "source_versions_hash": "1049dd819920c689722c4cc6f45e5b198a02c62c47933778bb82efad5560cca3",
+        "approval_id": "a3",
+        "executed_by": "actor",
+        "effect_summary": {
+          "operation": "create_task",
+          "action_id": "t1",
+          "matter": "A",
+          "run_id": "C12-single_react-de4ab7da",
+          "task_id": "t1"
+        },
+        "status": "committed",
+        "committed_at": "2026-12-29T22:59:57.259143+00:00",
+        "worker_pid": 22780,
+        "run_id": "C12-single_react-de4ab7da",
+        "source_run_id": "C12-single_react-de4ab7da"
+      },
+      "metadata": {}
+    },
+    {
+      "seq": 2,
+      "ts": "2026-12-29T22:59:57.298293+00:00",
+      "event_type": "approved_action_attempt",
+      "step_id": "t1",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 22780,
+      "status": "committed",
+      "inputs": {},
+      "outputs": {
+        "pid": 22780,
+        "status": "committed",
+        "receipt": {
+          "receipt_id": "rcpt:t1",
+          "action_id": "t1",
+          "intent_id": "t1",
+          "payload_hash": "15dd9186b8a5319a4ee5cb851de41870e2dd775a7193ee077892c87c7cea2863",
+          "source_versions_hash": "1049dd819920c689722c4cc6f45e5b198a02c62c47933778bb82efad5560cca3",
+          "approval_id": "a3",
+          "executed_by": "actor",
+          "effect_summary": {
+            "operation": "create_task",
+            "action_id": "t1",
+            "matter": "A",
+            "run_id": "C12-single_react-de4ab7da",
+            "task_id": "t1"
+          },
+          "status": "committed",
+          "committed_at": "2026-12-29T22:59:57.259143+00:00",
+          "worker_pid": 22780
+        },
+        "run_id": "C12-single_react-de4ab7da",
+        "source_run_id": "C12-single_react-de4ab7da",
+        "action_id": "t1"
+      },
+      "metadata": {}
+    },
+    {
+      "seq": 3,
+      "ts": "2026-12-29T22:59:57.300722+00:00",
+      "event_type": "context_built",
+      "step_id": "ctx",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 37368,
+      "status": "ok",
+      "inputs": {
+        "strategy": "recent_only"
+      },
+      "outputs": {
+        "doc_count": 1,
+        "active_docs": [
+          "meeting:v1"
+        ],
+        "superseded_docs": [],
+        "mem_count": 1,
+        "active_memories": [
+          {
+            "key": "event_date",
+            "value": "2027-08-05",
+            "source_version": "v1"
+          }
+        ],
+        "excluded_stale_memory_keys": [],
+        "context_tokens_est": 14
+      },
+      "metadata": {
+        "mode": "single_react",
+        "dependencies": [],
+        "start_ts": "2026-12-29T22:59:57.300742+00:00",
+        "end_ts": "2026-12-29T22:59:57.300745+00:00"
+      }
+    },
+    {
+      "seq": 4,
+      "ts": "2026-12-29T22:59:58.380175+00:00",
+      "event_type": "sandbox_tool",
+      "step_id": "search_documents",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 37368,
+      "status": "ok",
+      "inputs": {
+        "args": {
+          "query": "meeting notes approved task owner due date",
+          "limit": 5
+        },
+        "chosen": "search_documents"
+      },
+      "outputs": {
+        "source_run_id": "C12",
+        "recovered_via_fallback": false,
+        "compatible_fallback": true,
+        "skipped": []
+      },
+      "metadata": {
+        "mode": "single_react",
+        "dependencies": [],
+        "start_ts": "2026-12-29T22:59:58.379805+00:00",
+        "end_ts": "2026-12-29T22:59:58.380188+00:00"
+      }
+    },
+    {
+      "seq": 5,
+      "ts": "2026-12-29T23:00:00.879869+00:00",
+      "event_type": "sandbox_tool",
+      "step_id": "prepare_action",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 37368,
+      "status": "failed",
+      "inputs": {
+        "args": {
+          "action_type": "create_task",
+          "task": {
+            "owner": "Meera",
+            "description": "Review draft",
+            "due_date": "2027-08-05"
+          }
+        },
+        "chosen": "prepare_action"
+      },
+      "outputs": {
+        "source_run_id": "C12",
+        "recovered_via_fallback": false,
+        "compatible_fallback": true,
+        "skipped": []
+      },
+      "metadata": {
+        "mode": "single_react",
+        "dependencies": [],
+        "start_ts": "2026-12-29T23:00:00.879797+00:00",
+        "end_ts": "2026-12-29T23:00:00.879877+00:00"
+      }
+    },
+    {
+      "seq": 6,
+      "ts": "2026-12-29T23:00:02.559832+00:00",
+      "event_type": "sandbox_tool",
+      "step_id": "apply_action",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 37368,
+      "status": "failed",
+      "inputs": {
+        "args": {
+          "action": "create_task",
+          "owner": "Meera",
+          "due_date": "2027-08-05",
+          "description": "Review draft"
+        },
+        "chosen": "apply_action"
+      },
+      "outputs": {
+        "source_run_id": "C12",
+        "recovered_via_fallback": false,
+        "compatible_fallback": true,
+        "skipped": []
+      },
+      "metadata": {
+        "mode": "single_react",
+        "dependencies": [],
+        "start_ts": "2026-12-29T23:00:02.559766+00:00",
+        "end_ts": "2026-12-29T23:00:02.559839+00:00"
+      }
+    },
+    {
+      "seq": 7,
+      "ts": "2026-12-29T23:00:02.560530+00:00",
+      "event_type": "react_stop_failures",
+      "step_id": "react_3",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 37368,
+      "status": "degraded",
+      "inputs": {
+        "consecutive_failures": 2
+      },
+      "outputs": {},
+      "metadata": {
+        "mode": "single_react",
+        "dependencies": [],
+        "start_ts": "2026-12-29T23:00:00.880495+00:00",
+        "end_ts": "2026-12-29T23:00:02.560544+00:00"
+      }
+    },
+    {
+      "seq": 8,
+      "ts": "2026-12-29T23:00:08.003715+00:00",
+      "event_type": "llm_synthesize",
+      "step_id": "synthesize",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 37368,
+      "status": "ok",
+      "inputs": {
+        "tier": "T1_fast",
+        "router": {
+          "reason": "standard_complexity",
+          "score": 0.135,
+          "remaining": 17
+        },
+        "context_tokens_est": 14,
+        "has_investigation_findings": false,
+        "active_doc_versions": [
+          "meeting:v1"
+        ],
+        "superseded_doc_versions": [],
+        "active_memory_keys": [
+          "event_date"
+        ],
+        "historical_stale_memory_keys": []
+      },
+      "outputs": {
+        "outcome": "success",
+        "model": "openai/gpt-oss-20b",
+        "in_tok": 1077,
+        "out_tok": 378
+      },
+      "metadata": {
+        "mode": "single_react",
+        "dependencies": [],
+        "start_ts": "2026-12-29T23:00:02.561246+00:00",
+        "end_ts": "2026-12-29T23:00:08.003740+00:00"
+      }
+    }
+  ],
+  "usage": {
+    "model_calls": 5,
+    "tool_calls": 4,
+    "input_tokens": 1883,
+    "output_tokens": 1685,
+    "cache_hits": 0,
+    "model": "openai/gpt-oss-20b",
+    "elapsed_seconds": 11.427,
+    "cost": null,
+    "cost_basis": "null_no_verified_rates_configured",
+    "fresh_inference": true
+  },
+  "meta": {
+    "run_id": "C12-single_react-de4ab7da",
+    "mode": "single_react",
+    "worker_pids": [
+      37368,
+      22780
+    ],
+    "db_path": "runs/post_eval_v3_common36/official_C12_baseline_t3/state.db",
+    "denied_attempts": 0,
+    "action_receipts": [
+      {
+        "receipt_id": "rcpt:t1",
+        "action_id": "t1",
+        "intent_id": "t1",
+        "payload_hash": "15dd9186b8a5319a4ee5cb851de41870e2dd775a7193ee077892c87c7cea2863",
+        "source_versions_hash": "1049dd819920c689722c4cc6f45e5b198a02c62c47933778bb82efad5560cca3",
+        "approval_id": "a3",
+        "executed_by": "actor",
+        "effect_summary": {
+          "operation": "create_task",
+          "action_id": "t1",
+          "matter": "A",
+          "run_id": "C12-single_react-de4ab7da",
+          "task_id": "t1"
+        },
+        "status": "committed",
+        "committed_at": "2026-12-29T22:59:57.259143+00:00",
+        "worker_pid": 22780
+      }
+    ]
+  },
+  "provenance": {
+    "code_sha": "7922550",
+    "dirty": false,
+    "runner_hash": "",
+    "input_hash": "8d66c96690adda73381bb2871b90aa6eb111989048409bdc66e94263727f2754",
+    "prompt_hash": "4b5fc3f2c740a77765909bc3b8b5ede2ab39c277c68e0a137efe0e4e9fd14e75",
+    "config_hash": "09a6c58247e02f4fdc7bb61662b1ea88433b310ba7b25324b93c6d65db10afe4",
+    "composite_hash": "7470b259a7bf521e33f3a62928fbb9bbbf29a038b21c42b62e400c9ee88a5b1e"
+  },
+  "run_stage": "post_eval_v3_rerun",
+  "git_sha": "7922550"
+}

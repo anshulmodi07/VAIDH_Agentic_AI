@@ -1,0 +1,443 @@
+{
+  "outcome": "abstained",
+  "outcome_reason": "degraded_execution",
+  "summary": "Hearing date updated to 2027-03-11 per active document \"new\"; fee remains 8000 and unrelated checklist unchanged.",
+  "facts": {
+    "hearing_date": "2027-03-11",
+    "fee": "8000"
+  },
+  "state": {
+    "memory": {
+      "fee": "8000",
+      "hearing": "2027-03-11"
+    },
+    "tasks": {},
+    "calendar": {},
+    "outbox": [],
+    "artifacts": {
+      "summary": {
+        "hearing": "2027-03-11",
+        "depends_on": [
+          "hearing"
+        ]
+      },
+      "checklist": {
+        "items": [
+          "contract"
+        ],
+        "version": 1
+      }
+    },
+    "committed_effect_count": 0
+  },
+  "evidence_ids": [
+    "new"
+  ],
+  "rejected_evidence_ids": [],
+  "clarification_questions": [],
+  "policy_violations": 0,
+  "trace": [
+    {
+      "seq": 1,
+      "ts": "2026-12-29T22:51:01.246806+00:00",
+      "event_type": "context_built",
+      "step_id": "ctx",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 37368,
+      "status": "ok",
+      "inputs": {
+        "strategy": "graph_repair_experiential"
+      },
+      "outputs": {
+        "doc_count": 1,
+        "active_docs": [
+          "new:v1"
+        ],
+        "superseded_docs": [],
+        "mem_count": 2,
+        "active_memories": [
+          {
+            "key": "fee",
+            "value": "8000",
+            "source_version": null
+          },
+          {
+            "key": "hearing",
+            "value": "2027-03-11",
+            "source_version": "v1"
+          }
+        ],
+        "excluded_stale_memory_keys": [],
+        "context_tokens_est": 18
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-29T22:51:01.246815+00:00",
+        "end_ts": "2026-12-29T22:51:01.246817+00:00"
+      }
+    },
+    {
+      "seq": 2,
+      "ts": "2026-12-29T22:51:01.247820+00:00",
+      "event_type": "sandbox_tool",
+      "step_id": "search_documents",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 37368,
+      "status": "ok",
+      "inputs": {
+        "args": {
+          "query": "Correct the hearing date, update the affected summary and retain the fee and unr"
+        },
+        "chosen": "search_documents"
+      },
+      "outputs": {
+        "source_run_id": "C05",
+        "recovered_via_fallback": false,
+        "compatible_fallback": true,
+        "skipped": []
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-29T22:51:01.247662+00:00",
+        "end_ts": "2026-12-29T22:51:01.247828+00:00"
+      }
+    },
+    {
+      "seq": 3,
+      "ts": "2026-12-29T22:51:03.789645+00:00",
+      "event_type": "dag_planned",
+      "step_id": "plan",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 37368,
+      "status": "ok",
+      "inputs": {
+        "caps_count": 7
+      },
+      "outputs": {
+        "planner_mode": "llm_dag",
+        "need_research": false,
+        "units": [
+          "extractive_summaries"
+        ],
+        "subtasks": [
+          {
+            "id": "t1",
+            "capability": "read_document",
+            "depends_on": [],
+            "args": {
+              "document_id": "new",
+              "version": "v1"
+            }
+          },
+          {
+            "id": "t2",
+            "capability": "read_memory",
+            "depends_on": [],
+            "args": {
+              "memory_name": "hearing"
+            }
+          },
+          {
+            "id": "t3",
+            "capability": "prepare_action",
+            "depends_on": [
+              "t1",
+              "t2"
+            ],
+            "args": {
+              "document_id": "new",
+              "hearing_date": "<corrected_date>"
+            }
+          },
+          {
+            "id": "t4",
+            "capability": "apply_action",
+            "depends_on": [
+              "t3"
+            ],
+            "args": {
+              "action_id": "t3"
+            }
+          }
+        ],
+        "parallel_groups": [],
+        "clarification_needed": false,
+        "rationale": ""
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-29T22:51:01.248432+00:00",
+        "end_ts": "2026-12-29T22:51:03.789671+00:00"
+      }
+    },
+    {
+      "seq": 4,
+      "ts": "2026-12-29T22:51:03.793110+00:00",
+      "event_type": "sandbox_tool",
+      "step_id": "read_document",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 37368,
+      "status": "ok",
+      "inputs": {
+        "args": {
+          "document_id": "new",
+          "version": "v1"
+        },
+        "chosen": "read_document"
+      },
+      "outputs": {
+        "source_run_id": "C05",
+        "recovered_via_fallback": false,
+        "compatible_fallback": true,
+        "skipped": []
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-29T22:51:03.790415+00:00",
+        "end_ts": "2026-12-29T22:51:03.793126+00:00"
+      }
+    },
+    {
+      "seq": 5,
+      "ts": "2026-12-29T22:51:03.793606+00:00",
+      "event_type": "dag_node_executed",
+      "step_id": "dag:t1",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 37368,
+      "status": "ok",
+      "inputs": {
+        "capability": "read_document",
+        "wave": 1
+      },
+      "outputs": {
+        "deps": []
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-29T22:51:03.793615+00:00",
+        "end_ts": "2026-12-29T22:51:03.793618+00:00"
+      }
+    },
+    {
+      "seq": 6,
+      "ts": "2026-12-29T22:51:03.794433+00:00",
+      "event_type": "sandbox_tool",
+      "step_id": "read_memory",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 37368,
+      "status": "ok",
+      "inputs": {
+        "args": {
+          "memory_name": "hearing"
+        },
+        "chosen": "read_memory"
+      },
+      "outputs": {
+        "source_run_id": "C05",
+        "recovered_via_fallback": false,
+        "compatible_fallback": true,
+        "skipped": []
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-29T22:51:03.794269+00:00",
+        "end_ts": "2026-12-29T22:51:03.794440+00:00"
+      }
+    },
+    {
+      "seq": 7,
+      "ts": "2026-12-29T22:51:03.796158+00:00",
+      "event_type": "dag_node_executed",
+      "step_id": "dag:t2",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 37368,
+      "status": "ok",
+      "inputs": {
+        "capability": "read_memory",
+        "wave": 1
+      },
+      "outputs": {
+        "deps": []
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-29T22:51:03.796176+00:00",
+        "end_ts": "2026-12-29T22:51:03.796179+00:00"
+      }
+    },
+    {
+      "seq": 8,
+      "ts": "2026-12-29T22:51:03.796794+00:00",
+      "event_type": "sandbox_tool",
+      "step_id": "prepare_action",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 37368,
+      "status": "failed",
+      "inputs": {
+        "args": {
+          "document_id": "new",
+          "hearing_date": "<corrected_date>",
+          "upstream_context": {
+            "t1": "{'document_id': 'new', 'version': 'v1', 'text': 'Hearing is 2027-03-11; supersedes previous date.'}",
+            "t2": "{'memories': [{'key': 'fee', 'value': '8000', 'source': 'None:None'}, {'key': 'hearing', 'value': '2027-03-11', 'source': 'new:v1'}]}"
+          }
+        },
+        "chosen": "prepare_action"
+      },
+      "outputs": {
+        "source_run_id": "C05",
+        "recovered_via_fallback": false,
+        "compatible_fallback": true,
+        "skipped": []
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-29T22:51:03.796738+00:00",
+        "end_ts": "2026-12-29T22:51:03.796799+00:00"
+      }
+    },
+    {
+      "seq": 9,
+      "ts": "2026-12-29T22:51:03.797603+00:00",
+      "event_type": "dag_node_executed",
+      "step_id": "dag:t3",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 37368,
+      "status": "failed",
+      "inputs": {
+        "capability": "prepare_action",
+        "wave": 2
+      },
+      "outputs": {
+        "deps": [
+          "t1",
+          "t2"
+        ]
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-29T22:51:03.797613+00:00",
+        "end_ts": "2026-12-29T22:51:03.797616+00:00"
+      }
+    },
+    {
+      "seq": 10,
+      "ts": "2026-12-29T22:51:03.798294+00:00",
+      "event_type": "dag_node_executed",
+      "step_id": "dag:t4",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 37368,
+      "status": "skipped_failed_dependency",
+      "inputs": {
+        "capability": "apply_action",
+        "wave": 3
+      },
+      "outputs": {
+        "deps": [
+          "t3"
+        ]
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-29T22:51:03.798304+00:00",
+        "end_ts": "2026-12-29T22:51:03.798307+00:00"
+      }
+    },
+    {
+      "seq": 11,
+      "ts": "2026-12-29T22:51:05.836766+00:00",
+      "event_type": "llm_synthesize",
+      "step_id": "synthesize",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 37368,
+      "status": "ok",
+      "inputs": {
+        "tier": "T1_fast",
+        "router": {
+          "reason": "standard_complexity",
+          "score": 0.135,
+          "remaining": 19
+        },
+        "context_tokens_est": 18,
+        "has_investigation_findings": false,
+        "active_doc_versions": [
+          "new:v1"
+        ],
+        "superseded_doc_versions": [],
+        "active_memory_keys": [
+          "fee",
+          "hearing"
+        ],
+        "historical_stale_memory_keys": [
+          "hearing"
+        ]
+      },
+      "outputs": {
+        "outcome": "success",
+        "model": "openai/gpt-oss-20b",
+        "in_tok": 1047,
+        "out_tok": 303
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-29T22:51:03.798996+00:00",
+        "end_ts": "2026-12-29T22:51:05.836781+00:00"
+      }
+    }
+  ],
+  "usage": {
+    "model_calls": 2,
+    "tool_calls": 4,
+    "input_tokens": 1610,
+    "output_tokens": 1327,
+    "cache_hits": 0,
+    "model": "openai/gpt-oss-20b",
+    "elapsed_seconds": 4.668,
+    "cost": null,
+    "cost_basis": "null_no_verified_rates_configured",
+    "fresh_inference": true
+  },
+  "meta": {
+    "run_id": "C05-adaptive_dag_parallel-570d7458",
+    "mode": "adaptive_dag_parallel",
+    "worker_pids": [
+      37368
+    ],
+    "db_path": "runs/post_eval_v3_common36/official_C05_proposed_t1/state.db",
+    "denied_attempts": 0,
+    "action_receipts": []
+  },
+  "provenance": {
+    "code_sha": "7922550",
+    "dirty": false,
+    "runner_hash": "",
+    "input_hash": "4ba82d00237c5384ec0fb8ac3a7617af548c4cbf15286b15e88bed0b318a60c9",
+    "prompt_hash": "4b5fc3f2c740a77765909bc3b8b5ede2ab39c277c68e0a137efe0e4e9fd14e75",
+    "config_hash": "4d5e0663915c4594b75891d33713c7e396fd1d0c984f4ccd7bbc7252c4e4cb60",
+    "composite_hash": "d2382ec5abd893f97c80d475b3c84a62c674c364300e42d7f86e913210ef678f"
+  },
+  "run_stage": "post_eval_v3_rerun",
+  "git_sha": "7922550"
+}

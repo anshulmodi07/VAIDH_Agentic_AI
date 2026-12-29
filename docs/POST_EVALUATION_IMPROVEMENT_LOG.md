@@ -30,6 +30,17 @@
 
 ## Change Entries (Append Newest Below)
 
+### Entry 015 — `v2.1-perf-freeze` (`7922550`) Live Evaluation Sweep (`results/post_eval_v3/`)
+- **Date / Time (IST):** `2026-12-30 04:41 IST`
+- **Priority / Scope:** Live post-Codex-approval evaluation (ZERO implementation changes during sweep; tagged **`v2.1-perf-freeze`** at `7922550`, docs `69a96a2`; full report: [docs/V2_1_POST_EVAL_V3_RESULTS.md](V2_1_POST_EVAL_V3_RESULTS.md)).
+- **Measured Results (`results/post_eval_v3/`, historical cohorts untouched, `RAW_SHA256_OK=40/40`):**
+  - **`COMMON_36` (`35/36` completed, `0/35` pv):** **`baseline_t1`: `3/12 → 5/12` (`C02,C04,C05,C08,C10`)** · **`proposed_t1`: `3/12 → 4/12` (`C02,C04,C08,C10`)** · recovery repeats `t2–t4`: `baseline 3/6` (`C10 4/4`), `proposed 3/5` (`C10 4/4`; `C12_proposed_t4` hit `gpt-oss-20b` `100 RPD`, `retry_after=864s`).
+  - **`t5_eval` (`t5_eval_49c7aabbcb.json`, `qwen3.8-27b`, `9` calls):** `hybrid` `TP=3 FP=2 FN=0 insuff=4` (`P=0.60`, decided `R=1.00`, deceptive `1/2` + `1/2` `insuff` on frozen `bundle_only_no_db` traces).
+  - **`t5_opt` (`t5_opt_2f48d1c2d6.json`, `qwen3.8-27b`, post-event DB):** **`prompt-static-v1` dev jumped `0/2 → 2/2`** (`val 1/2`, retained); **`prompt-manual-v2` blocked by `rejected_l1_only_claim_omission`** (`C06: l1_only_no_free_text_claims`); `auto-cand-1/2` rejected (`no_dev_gain`).
+  - **`t2_mem` + `ablation` (`openai/gpt-oss-120b`, matched `--t2-budget-cap 4`):** **`10/10` `success`!** `graph_repair_experiential` retained **`2/2` qual** (`0.587–0.589`, `−14.3% to −15.4%` in tok vs `full_raw`); `ablation` dropped **`0/2` qual** (`0.6055`, distinct `ctx_sha`).
+  - **Held-out (`eval_heldout_harness_v2.py`, direct `model_id='qwen/qwen3.8-27b'`, `0` `FrozenInstanceError`):** `full`/`full`, strict G6 `outbox=0`; `H1` (`hv2_final_heldout_01_d2c64fe9`) `abstained` (`grounding_validation_failed` on `2026-08-20`/`2026-08-15` + `unverified_allegation`); `H2` (`hv2_final_heldout_02_a57f6132`) `3` PIDs (`28640→31264→33708`), `acl=23`, caught `exclusion_carveout`.
+  - **UI Smoke (`ui_smoke_results.json`):** Check 1 **PASS** (`130.6s → 12.18s` via `dag_plan_spillover_t2_deep`, Scenario 3 `payment_date='2026-03-30'` & `2026-03-28` gone, `v2` Brief `15.17s` `success`, `["l1_verified","l1_verified"]`, persisted `grounding_report`); Check 2 **PASS** (`ws_apex-vendor-settlement-smoke_ec9269`: `{'payment_date':'2027-08-14','claimed_amount':'USD 145,000'}`); Check 3 **429 TPM** (`8,000 TPM` burst between `run_investigation` and `orchestrate_synth`).
+
 ### Entry 014 — `v2.1` Batch A (P0) + Batch B (P1) + Minimal P2 UI Grounding Status (`7922550`)
 - **Date / Time (IST):** `2026-12-30 04:06 IST`
 - **Priority / Scope:** **P0 + P1 + minimal P2 UI status** (offline ONLY — ZERO live API calls, ZERO changes to frozen artifacts or historical cohorts).

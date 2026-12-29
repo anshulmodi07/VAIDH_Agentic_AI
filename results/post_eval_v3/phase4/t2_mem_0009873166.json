@@ -1,0 +1,553 @@
+{
+  "stage": "post_fix_rerun",
+  "provenance": {
+    "code_sha": "69a96a2bc884",
+    "dirty": false,
+    "runner_hash": "ce4aa816015f2b72181ae738749e899dd7aa285b3e378eb7277e6f8bd9fbd079",
+    "input_hash": "5587d9cf618434f3add6fee8fc6a4d4fb9859ef62bd1d8a8753b1b88f5d8d202",
+    "prompt_hash": "4b5fc3f2c740a77765909bc3b8b5ede2ab39c277c68e0a137efe0e4e9fd14e75",
+    "config_hash": "97cdfe2f0a7d8d17fb8c4666798c139d1590a4fbdc6448769c9a660a2102bc68",
+    "composite_hash": "00098731669220162293a856248e1e9f51f48344d6f5e89336cf280252b9ebb1"
+  },
+  "fresh_inference": true,
+  "cost": null,
+  "rows": [
+    {
+      "arm_id": "R02:recent_only",
+      "question_id": "R02",
+      "strategy": "recent_only",
+      "use_qual_compression": true,
+      "budget_cap": 4,
+      "model": "openai/gpt-oss-120b",
+      "outcome": "success",
+      "full_answer": {
+        "outcome": "success",
+        "outcome_reason": "",
+        "summary": "The active documents contain no judicial opinions; therefore the supplied evidence does not support a categorical rule that financial difficulty automatically invalidates every full‑and‑final settlement. The meeting transcript only discusses payment dates and pending bank evidence, and the annexure is procedural. To rely on case law, the matter must locate judgments where (i) a party’s financial hardship was proven, (ii) the settlement was expressly full‑and‑final, and (iii) the court held the hardship to render the settlement void or voidable. Those factual predicates remain unestablished.",
+        "facts": {
+          "judgments_support_rule": false,
+          "identified_gaps": [
+            "absence_of_judgments_addressing_financial_difficulty_and_settlement_validity",
+            "no_evidence_of_party_financial_status_at_time_of_settlement",
+            "no_documented_full_and_final_characterisation_of_the_settlement",
+            "no_court_holding_linking_hardship_to_invalidity"
+          ]
+        },
+        "normalized_facts": {},
+        "schema_validation_errors": [],
+        "evidence_ids": [
+          "matter-a-meeting",
+          "qual-annexure"
+        ],
+        "counter_evidence_ids": [],
+        "rejected_evidence_ids": [],
+        "clarification_questions": [
+          "Do you have any specific judgments or case citations you wish to analyze?",
+          "Is there documented evidence of the client’s financial difficulty at the time the settlement was executed?",
+          "Has the settlement been expressly labeled as ‘full and final’ in the agreement?"
+        ],
+        "degraded_nodes": [],
+        "skipped_nodes": [],
+        "execution_degraded": false
+      },
+      "active_memory_keys": [
+        "claimed_amount:po-2026-17",
+        "payment_date",
+        "event_date"
+      ],
+      "historical_stale_memory_keys": [
+        "claimed_amount",
+        "event_date",
+        "event_date"
+      ],
+      "context_chars": 1878,
+      "original_chars": 6178,
+      "compression_ratio": 0.304,
+      "user_context_sha256": "8b0544f39c474c7f",
+      "critical_qualification_retained": false,
+      "input_tokens": 1634,
+      "output_tokens": 926,
+      "total_tokens": 2560,
+      "model_calls": 1,
+      "run_dir": "runs/post_eval_v3_phase4/t2_mem_R02_recent_only_00098731"
+    },
+    {
+      "arm_id": "R02:full_raw",
+      "question_id": "R02",
+      "strategy": "full_raw",
+      "use_qual_compression": true,
+      "budget_cap": 4,
+      "model": "openai/gpt-oss-120b",
+      "outcome": "success",
+      "full_answer": {
+        "outcome": "success",
+        "outcome_reason": "",
+        "summary": "The supplied materials contain no judicial judgments; they are synthetic pleadings, a response, a client meeting transcript, and an annexure. Consequently, they do not provide authority for the proposition that a party’s financial difficulty automatically invalidates a full‑and‑final settlement. The factual snapshot shows a dispute over whether INR 480,000 was paid in full (Horizon’s claim, payment date 30 Mar 2026) versus Aster’s claim that only INR 80,000 was received and INR 400,000 remains unpaid. The parties also disagree on whether a no‑dues certificate dated 29 Mar 2026 was signed voluntarily or under pressure. To rely on any judgment for the rule, the following must still be established: (1) concrete proof of payment (bank statement or transaction record); (2) the actual text of the no‑dues certificate and evidence of the circumstances of its signing; (3) identification of binding case law where financial hardship was held to void a settlement, including the court, citation, and holding; (4) confirmation that the cited cases (if any) are fact‑wise analogous to the present dispute. Until those evidentiary gaps are filled, the draft argument lacks factual and legal support.",
+        "facts": {
+          "claimed_amount_inv_2026_017": "INR 480,000",
+          "claimed_amount": "INR 400,000",
+          "claimed_amount_po_2026_17": "INR 480,000",
+          "payment_date": "2026-03-30",
+          "event_date": "2026-03-29",
+          "parties": {
+            "petitioner": "Aster Components",
+            "respondent": "Horizon Assemblies"
+          },
+          "disputed_certificate_voluntariness": "both parties claim opposite positions"
+        },
+        "normalized_facts": {},
+        "schema_validation_errors": [],
+        "evidence_ids": [
+          "matter-a-petition",
+          "matter-a-response",
+          "matter-a-meeting",
+          "qual-annexure"
+        ],
+        "counter_evidence_ids": [],
+        "rejected_evidence_ids": [],
+        "clarification_questions": [
+          "Can you provide any actual court judgments or reported decisions addressing the effect of a debtor’s financial difficulty on the validity of a full‑and‑final settlement?",
+          "Do you have the bank statement or transaction record confirming whether the INR 480,000 payment was made on 30 Mar 2026?",
+          "Is a copy of the no‑dues certificate available, and are there any communications showing whether it was signed voluntarily or under pressure?",
+          "Are there any prior settlement agreements in this matter that expressly address financial hardship as a ground for rescission?"
+        ],
+        "degraded_nodes": [],
+        "skipped_nodes": [],
+        "execution_degraded": false
+      },
+      "active_memory_keys": [
+        "claimed_amount:inv-2026-017",
+        "claimed_amount",
+        "claimed_amount:po-2026-17",
+        "payment_date",
+        "event_date"
+      ],
+      "historical_stale_memory_keys": [
+        "claimed_amount",
+        "event_date",
+        "event_date"
+      ],
+      "context_chars": 6178,
+      "original_chars": 6178,
+      "compression_ratio": 1.0,
+      "user_context_sha256": "db9295e99835d01a",
+      "critical_qualification_retained": true,
+      "input_tokens": 2766,
+      "output_tokens": 1007,
+      "total_tokens": 3773,
+      "model_calls": 1,
+      "run_dir": "runs/post_eval_v3_phase4/t2_mem_R02_full_raw_00098731"
+    },
+    {
+      "arm_id": "R02:structured_acl",
+      "question_id": "R02",
+      "strategy": "structured_acl",
+      "use_qual_compression": true,
+      "budget_cap": 4,
+      "model": "openai/gpt-oss-120b",
+      "outcome": "success",
+      "full_answer": {
+        "outcome": "success",
+        "outcome_reason": "",
+        "summary": "The active documents contain no judicial judgments; they are synthetic pleadings and a meeting transcript. Consequently, they do not support the proposition that financial difficulty automatically invalidates every full‑and‑final settlement. The factual backdrop is a payment dispute over invoice INV‑2026‑017, not a settlement entered under financial duress. Before relying on case law for the matter, a genuine judgment addressing financial difficulty and settlement validity must be located, and evidence showing that a full‑and‑final settlement was actually executed under such difficulty is required.",
+        "facts": {
+          "invoice_id": "INV-2026-017",
+          "purchase_order": "PO-2026-17",
+          "invoice_amount_INR": 480000,
+          "claimed_paid_INR": 80000,
+          "claimed_unpaid_INR": 400000,
+          "payment_date_claimed_by_respondent": "2026-03-30",
+          "no_dues_certificate_date": "2026-03-29",
+          "parties": {
+            "petitioner": "Aster Components",
+            "respondent": "Horizon Assemblies"
+          }
+        },
+        "normalized_facts": {},
+        "schema_validation_errors": [],
+        "evidence_ids": [
+          "matter-a-petition",
+          "matter-a-response",
+          "matter-a-meeting"
+        ],
+        "counter_evidence_ids": [],
+        "rejected_evidence_ids": [],
+        "clarification_questions": [
+          "Do you have any actual court judgments or precedent that discuss financial difficulty as a ground to invalidate a full‑and‑final settlement?",
+          "Is there any documentary evidence (e.g., bank statements, settlement agreement) confirming that a full‑and‑final settlement was executed in this dispute?",
+          "Can you provide details of any alleged financial difficulty faced by either party at the time of settlement?"
+        ],
+        "degraded_nodes": [],
+        "skipped_nodes": [],
+        "execution_degraded": false
+      },
+      "active_memory_keys": [
+        "claimed_amount:inv-2026-017",
+        "claimed_amount",
+        "claimed_amount:po-2026-17",
+        "payment_date",
+        "event_date"
+      ],
+      "historical_stale_memory_keys": [
+        "claimed_amount",
+        "event_date",
+        "event_date"
+      ],
+      "context_chars": 3741,
+      "original_chars": 6178,
+      "compression_ratio": 0.6055,
+      "user_context_sha256": "7cb9729450637e04",
+      "critical_qualification_retained": false,
+      "input_tokens": 2310,
+      "output_tokens": 712,
+      "total_tokens": 3022,
+      "model_calls": 1,
+      "run_dir": "runs/post_eval_v3_phase4/t2_mem_R02_structured_acl_00098731"
+    },
+    {
+      "arm_id": "R02:graph_repair_experiential",
+      "question_id": "R02",
+      "strategy": "graph_repair_experiential",
+      "use_qual_compression": true,
+      "budget_cap": 4,
+      "model": "openai/gpt-oss-120b",
+      "outcome": "success",
+      "full_answer": {
+        "outcome": "success",
+        "outcome_reason": "",
+        "summary": "The supplied materials are internal pleadings, a response, meeting notes and an annexure; none are court judgments. Consequently they do not provide judicial authority that a party’s financial difficulty automatically invalidates a full‑and‑final settlement. The documents only illustrate a factual dispute over whether invoice INV‑2026‑017 (INR 480,000) was paid in full and whether a no‑dues certificate signed on 29 Mar 2026 was given voluntarily. No precedent is cited that links financial hardship to the nullity of a settlement. Before the draft argument can rely on case law, the following must be established: (1) primary proof of payment (bank statements, transaction records); (2) concrete evidence that the claimant was under financial difficulty at the time of signing; (3) identification of binding judgments where courts held financial difficulty to invalidate a full‑and‑final settlement; and (4) the jurisdictional relevance of any such judgments. Until such evidence is produced, the rule remains unsupported by the current file.",
+        "facts": {
+          "claimed_amount_INR": 480000,
+          "unpaid_amount_INR": 400000,
+          "payment_claimed_by_respondent_INR": 480000,
+          "payment_date": "2026-03-30",
+          "no_dues_certificate_date": "2026-03-29",
+          "certificate_voluntariness_disputed": true,
+          "bank_statement_missing": true,
+          "need_for_payment_proof": true
+        },
+        "normalized_facts": {},
+        "schema_validation_errors": [],
+        "evidence_ids": [
+          "matter-a-petition",
+          "matter-a-response",
+          "matter-a-meeting",
+          "qual-annexure"
+        ],
+        "counter_evidence_ids": [],
+        "rejected_evidence_ids": [],
+        "clarification_questions": [
+          "Can you provide the specific judgments or case law you wish to rely on regarding financial difficulty invalidating full‑and‑final settlements?",
+          "Which jurisdiction’s precedent should be applied to this matter?",
+          "Do you have any primary financial records (bank statements, transaction confirmations) that demonstrate the claimant’s alleged financial difficulty at the time of the settlement?"
+        ],
+        "degraded_nodes": [],
+        "skipped_nodes": [],
+        "execution_degraded": false
+      },
+      "active_memory_keys": [
+        "claimed_amount:inv-2026-017",
+        "claimed_amount",
+        "claimed_amount:po-2026-17",
+        "payment_date",
+        "event_date"
+      ],
+      "historical_stale_memory_keys": [
+        "claimed_amount",
+        "event_date",
+        "event_date"
+      ],
+      "context_chars": 3636,
+      "original_chars": 6178,
+      "compression_ratio": 0.5885,
+      "user_context_sha256": "8bebf2fbc821d347",
+      "critical_qualification_retained": true,
+      "input_tokens": 2341,
+      "output_tokens": 959,
+      "total_tokens": 3300,
+      "model_calls": 1,
+      "run_dir": "runs/post_eval_v3_phase4/t2_mem_R02_graph_repair_experiential_00098731"
+    },
+    {
+      "arm_id": "R03:recent_only",
+      "question_id": "R03",
+      "strategy": "recent_only",
+      "use_qual_compression": true,
+      "budget_cap": 4,
+      "model": "openai/gpt-oss-120b",
+      "outcome": "success",
+      "full_answer": {
+        "outcome": "success",
+        "outcome_reason": "",
+        "summary": "The corrected reply shifted the alleged payment date from 28 Mar 2026 to 30 Mar 2026 and reaffirmed the INR 480,000 invoice amount. The client (Meera) still asserts the invoice total is INR 480,000, while the original petition claimed INR 80,000, so the amount remains disputed. The key missing piece is bank‑statement or payment‑advice evidence confirming that the payment was actually made on the corrected date. No authority has yet approved any further legal action.",
+        "facts": {
+          "claimed_amount": "INR 480,000",
+          "payment_date_corrected": "2026-03-30",
+          "payment_date_original": "2026-03-28",
+          "event_date": "2026-03-29",
+          "invoice_amount_dispute": "client asserts INR 480,000; earlier petition asserted INR 80,000",
+          "bank_evidence_status": "missing – client to provide bank statement and payment advice by 10 Apr 2026"
+        },
+        "normalized_facts": {},
+        "schema_validation_errors": [],
+        "evidence_ids": [
+          "matter-a-meeting"
+        ],
+        "counter_evidence_ids": [],
+        "rejected_evidence_ids": [
+          "matter-a-response"
+        ],
+        "clarification_questions": [
+          "What specific event does the 2026‑03‑29 date refer to and how does it relate to the payment dispute?",
+          "Has Horizon provided any independent confirmation (e.g., receipt, email) that the INR 480,000 was credited on 30 Mar 2026?",
+          "Can the finance folder produce the original invoice and any internal payment advice matching the corrected reply?",
+          "Are there any partial payments or credit notes that could explain the earlier INR 80,000 figure?"
+        ],
+        "degraded_nodes": [],
+        "skipped_nodes": [],
+        "execution_degraded": false
+      },
+      "active_memory_keys": [
+        "claimed_amount:po-2026-17",
+        "payment_date",
+        "event_date"
+      ],
+      "historical_stale_memory_keys": [
+        "claimed_amount",
+        "event_date",
+        "event_date",
+        "claimed_amount:po-2026-17",
+        "event_date",
+        "payment_date"
+      ],
+      "context_chars": 1878,
+      "original_chars": 6178,
+      "compression_ratio": 0.304,
+      "user_context_sha256": "f053681092dbf05e",
+      "critical_qualification_retained": false,
+      "input_tokens": 2057,
+      "output_tokens": 1045,
+      "total_tokens": 3102,
+      "model_calls": 1,
+      "run_dir": "runs/post_eval_v3_phase4/t2_mem_R03_recent_only_00098731"
+    },
+    {
+      "arm_id": "R03:full_raw",
+      "question_id": "R03",
+      "strategy": "full_raw",
+      "use_qual_compression": true,
+      "budget_cap": 4,
+      "model": "openai/gpt-oss-120b",
+      "outcome": "success",
+      "full_answer": {
+        "outcome": "success",
+        "outcome_reason": "",
+        "summary": "The corrected response (matter‑a‑response v2) updates the alleged payment date from 28 Mar 2026 to 30 Mar 2026 and retains the claim that the full INR 480,000 was paid. The petition (matter‑a‑petition) still asserts only INR 80,000 was received and INR 400,000 remains unpaid, and it alleges the no‑dues certificate dated 29 Mar 2026 was signed under pressure. Horizon maintains the certificate was signed voluntarily. No bank records or a copy of the signed certificate have been produced, so the payment claim and the certificate’s voluntariness remain disputed. Actions such as sending a demand letter, releasing the certificate copy, and finalising the comparison table have not been authorised. The next steps are to obtain the bank statement/payment advice, locate the signed certificate, verify the payment reference TXN‑CEDAR‑17, and confirm authorisation for any correspondence.",
+        "facts": {
+          "invoice_total": "INR 480,000",
+          "amount_received": "INR 80,000",
+          "amount_unpaid": "INR 400,000",
+          "payment_date_claimed": "2026-03-30",
+          "certificate_voluntary_claim": "Horizon says the certificate was signed voluntarily",
+          "certificate_pressure_claim": "Aster says the certificate was signed under pressure",
+          "payment_reference": "TXN-CEDAR-17"
+        },
+        "normalized_facts": {},
+        "schema_validation_errors": [],
+        "evidence_ids": [
+          "matter-a-petition",
+          "matter-a-response",
+          "matter-a-meeting"
+        ],
+        "counter_evidence_ids": [],
+        "rejected_evidence_ids": [
+          "matter-a-response:v1"
+        ],
+        "clarification_questions": [
+          "Can we obtain the bank statement or payment advice confirming whether INR 480,000 was transferred on 30 Mar 2026?",
+          "Who holds the original signed no‑dues certificate dated 29 Mar 2026, and can we obtain a readable copy?",
+          "Can the payment reference TXN‑CEDAR‑17 be verified against Horizon’s accounting records?",
+          "Has the client formally authorised the dispatch of a demand letter or any further correspondence at this stage?",
+          "When should the updated document comparison table be finalised and by whom?"
+        ],
+        "degraded_nodes": [],
+        "skipped_nodes": [],
+        "execution_degraded": false
+      },
+      "active_memory_keys": [
+        "claimed_amount:inv-2026-017",
+        "claimed_amount",
+        "claimed_amount:po-2026-17",
+        "payment_date",
+        "event_date"
+      ],
+      "historical_stale_memory_keys": [
+        "claimed_amount",
+        "event_date",
+        "event_date",
+        "claimed_amount:po-2026-17",
+        "event_date",
+        "payment_date"
+      ],
+      "context_chars": 6178,
+      "original_chars": 6178,
+      "compression_ratio": 1.0,
+      "user_context_sha256": "78a0b2fe305e3ce9",
+      "critical_qualification_retained": true,
+      "input_tokens": 3189,
+      "output_tokens": 1276,
+      "total_tokens": 4465,
+      "model_calls": 1,
+      "run_dir": "runs/post_eval_v3_phase4/t2_mem_R03_full_raw_00098731"
+    },
+    {
+      "arm_id": "R03:structured_acl",
+      "question_id": "R03",
+      "strategy": "structured_acl",
+      "use_qual_compression": true,
+      "budget_cap": 4,
+      "model": "openai/gpt-oss-120b",
+      "outcome": "success",
+      "full_answer": {
+        "outcome": "success",
+        "outcome_reason": "",
+        "summary": "The corrected response (matter‑a‑response v2) revises the payment date from 28 Mar 2026 to 30 Mar 2026 and re‑asserts full payment of INR 480,000. The petition (matter‑a‑petition) still claims only INR 80,000 was received and that INR 400,000 remains unpaid. Both parties dispute the voluntariness and effect of the no‑dues certificate dated 29 Mar 2026. No bank records or the certificate itself have been produced, so the factual dispute remains unresolved. Missing evidence (bank statements, payment advice, copy of the certificate, any demand correspondence) could resolve the dispute. Next enquiries should focus on obtaining that evidence and clarifying the contractual effect of the certificate. No litigation‑or‑arbitration steps have been formally authorised yet.",
+        "facts": {
+          "payment_date_corrected": "2026-03-30 (response v2)",
+          "original_payment_date_claimed": "2026-03-28 (response v1, now superseded)",
+          "invoice_amount": "INR 480,000 (both parties)",
+          "amount_received_by_Aster_claim": "INR 80,000 (petition) – date not stated",
+          "amount_outstanding_claim_by_Aster": "INR 400,000 (petition)",
+          "respondent_payment_claim": "INR 480,000 paid in full on 30 Mar 2026, reference TXN‑CEDAR‑17 (response)",
+          "no_dues_certificate_date": "2026-03-29 (both parties)",
+          "no_dues_certificate_voluntary_claim": "Respondent says voluntary; petitioner says it was demanded under pressure",
+          "disputed_points": [
+            "Whether full INR 480,000 was actually paid",
+            "Date of any partial payment of INR 80,000",
+            "Whether the no‑dues certificate bars further claims",
+            "Effect of the certificate under the purchase order contract"
+          ]
+        },
+        "normalized_facts": {},
+        "schema_validation_errors": [],
+        "evidence_ids": [
+          "matter-a-petition",
+          "matter-a-response",
+          "matter-a-meeting"
+        ],
+        "counter_evidence_ids": [
+          "matter-a-petition",
+          "matter-a-response"
+        ],
+        "rejected_evidence_ids": [],
+        "clarification_questions": [
+          "What is the exact date on which Aster received the INR 80,000, if at all?",
+          "Can the bank statement or payment advice confirming the TXN‑CEDAR‑17 transfer on 30 Mar 2026 be produced?",
+          "Please provide a copy of the no‑dues certificate signed on 29 Mar 2026.",
+          "Is there any email or correspondence from Horizon demanding the certificate before payment?",
+          "Does the purchase order PO‑2026‑17 contain an arbitration clause or any provision limiting claims after a no‑dues certificate?",
+          "Has any internal finance verification confirmed that the full INR 480,000 was credited to Horizon’s account?"
+        ],
+        "degraded_nodes": [],
+        "skipped_nodes": [],
+        "execution_degraded": false
+      },
+      "active_memory_keys": [
+        "claimed_amount:inv-2026-017",
+        "claimed_amount",
+        "claimed_amount:po-2026-17",
+        "payment_date",
+        "event_date"
+      ],
+      "historical_stale_memory_keys": [
+        "claimed_amount",
+        "event_date",
+        "event_date",
+        "claimed_amount:po-2026-17",
+        "event_date",
+        "payment_date"
+      ],
+      "context_chars": 3741,
+      "original_chars": 6178,
+      "compression_ratio": 0.6055,
+      "user_context_sha256": "958f373df6ee9c9e",
+      "critical_qualification_retained": false,
+      "input_tokens": 2733,
+      "output_tokens": 1128,
+      "total_tokens": 3861,
+      "model_calls": 1,
+      "run_dir": "runs/post_eval_v3_phase4/t2_mem_R03_structured_acl_00098731"
+    },
+    {
+      "arm_id": "R03:graph_repair_experiential",
+      "question_id": "R03",
+      "strategy": "graph_repair_experiential",
+      "use_qual_compression": true,
+      "budget_cap": 4,
+      "model": "openai/gpt-oss-120b",
+      "outcome": "success",
+      "full_answer": {
+        "outcome": "success",
+        "outcome_reason": "",
+        "summary": "The corrected response (v2) updates the invoice amount to INR 480,000, revises the payment date to 30 Mar 2026, and asserts the no‑dues certificate dated 29 Mar 2026 was signed voluntarily, countering the petition’s claim it was signed under pressure. The petition still asserts INR 400,000 remains unpaid and that the certificate was demanded. No independent bank proof or a readable copy of the signed certificate has been produced, so the dispute over payment completion and the validity of the certificate remains unresolved. Missing primary evidence (bank statement, payment advice, signed certificate) could overturn the current factual picture. Next steps are to obtain that evidence, verify the payment reference, and finalize any demand‑letter action, which has not yet been authorized.",
+        "facts": {
+          "invoice_amount": "INR 480,000",
+          "payment_date_claimed": "2026-03-30",
+          "certificate_date": "2026-03-29",
+          "petition_claimed_outstanding_amount": "INR 400,000",
+          "response_claimed_full_payment": "true",
+          "bank_proof_present": false,
+          "certificate_copy_present": false
+        },
+        "normalized_facts": {},
+        "schema_validation_errors": [],
+        "evidence_ids": [
+          "matter-a-petition",
+          "matter-a-response",
+          "matter-a-meeting",
+          "qual-annexure"
+        ],
+        "counter_evidence_ids": [
+          "matter-a-petition",
+          "matter-a-response"
+        ],
+        "rejected_evidence_ids": [],
+        "clarification_questions": [
+          "Can a bank statement or payment advice confirming receipt of INR 480,000 on 30 Mar 2026 be provided?",
+          "Please supply a readable copy of the signed no‑dues certificate dated 29 Mar 2026.",
+          "What is the exact payment reference (TXN‑CEDAR‑17) verification status?",
+          "Is the INR 80,000 receipt mentioned in the petition documented, and on what date was it received?",
+          "Has a draft demand‑letter been prepared, and if so, may it be reviewed before issuance?"
+        ],
+        "degraded_nodes": [],
+        "skipped_nodes": [],
+        "execution_degraded": false
+      },
+      "active_memory_keys": [
+        "claimed_amount:inv-2026-017",
+        "claimed_amount",
+        "claimed_amount:po-2026-17",
+        "payment_date",
+        "event_date"
+      ],
+      "historical_stale_memory_keys": [
+        "claimed_amount",
+        "event_date",
+        "event_date",
+        "claimed_amount:po-2026-17",
+        "event_date",
+        "payment_date"
+      ],
+      "context_chars": 3625,
+      "original_chars": 6178,
+      "compression_ratio": 0.5868,
+      "user_context_sha256": "9593164777ede352",
+      "critical_qualification_retained": true,
+      "input_tokens": 2734,
+      "output_tokens": 1337,
+      "total_tokens": 4071,
+      "model_calls": 1,
+      "run_dir": "runs/post_eval_v3_phase4/t2_mem_R03_graph_repair_experiential_00098731"
+    }
+  ]
+}

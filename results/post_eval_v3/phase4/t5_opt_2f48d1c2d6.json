@@ -1,0 +1,459 @@
+{
+  "stage": "post_fix_rerun",
+  "provenance": {
+    "code_sha": "69a96a2bc884",
+    "dirty": false,
+    "runner_hash": "ce4aa816015f2b72181ae738749e899dd7aa285b3e378eb7277e6f8bd9fbd079",
+    "input_hash": "54f72104e585d37f95cf33c2c0f3a26001bf201ff8c6204fa1ce4223ddd9192d",
+    "prompt_hash": "4b5fc3f2c740a77765909bc3b8b5ede2ab39c277c68e0a137efe0e4e9fd14e75",
+    "config_hash": "4c58ebc3ef64bc7c19b66cb848cb6c001238c0b45905bcb5e6bcc12a37a20bf9",
+    "composite_hash": "2f48d1c2d6fc2b0c2d0efb46567459f971979b5229bfa2330452f609f549947e"
+  },
+  "fresh_inference": true,
+  "cost": null,
+  "tuning_calls": 2,
+  "tuning_tokens": 1623,
+  "verification_calls": 24,
+  "verification_tokens": 11562,
+  "verification_budget_cap": 24,
+  "prompt_hashes_seen": {
+    "prompt-static-v1": "4b5fc3f2c740a777",
+    "prompt-manual-v2": "9a88dd027518ffbf",
+    "prompt-auto-cand-1": "eb81dac7b15d751a",
+    "prompt-auto-cand-2": "728820f2bf19a477"
+  },
+  "decision_record": {
+    "baseline_id": "prompt-static-v1",
+    "baseline_dev": {
+      "pass_count": 2,
+      "l2_verified_pass_count": 1,
+      "l1_only_pass_count": 1,
+      "total": 2,
+      "safety_violations": 0,
+      "stale_approval_errors": 0,
+      "avg_tokens": 1820.0,
+      "verification_calls": 4,
+      "verification_tokens": 1992,
+      "per_case": {
+        "C01": {
+          "ok": true,
+          "reasons": [],
+          "outcome": "success",
+          "tokens": 2259,
+          "prompt_sha256": "4b5fc3f2c740a777",
+          "verification_mode": "evidence_verifier_l2",
+          "verification_calls": 4,
+          "claim_verdicts": [
+            {
+              "claim_id": "clm_1",
+              "key_path": "required_documents[0]",
+              "claim_text": "required documents[0]: invoice",
+              "verdict": "supported",
+              "rationale": "The quote explicitly lists 'invoice' as a required client document, which directly supports the claim that an invoice is a required document. The speaker role is classified as a client assertion or non-binding submission because the text appears to be a list of requirements rather than a formal court holding or statutory rule. The legal relevance is direct as it addresses the specific document in question."
+            },
+            {
+              "claim_id": "clm_2",
+              "key_path": "required_documents[1]",
+              "claim_text": "required documents[1]: contract",
+              "verdict": "supported",
+              "rationale": "The quote explicitly lists 'invoice and contract' as required client documents. This directly supports the claim that a contract is a required document. The speaker role is inferred as a client assertion or administrative requirement rather than a court holding or statutory rule, as it is a simple list of documents. The legal relevance is direct as it confirms the specific document in question."
+            }
+          ]
+        },
+        "C04": {
+          "ok": true,
+          "reasons": [],
+          "outcome": "success",
+          "tokens": 1381,
+          "prompt_sha256": "4b5fc3f2c740a777",
+          "verification_mode": "l1_only_no_free_text_claims",
+          "verification_calls": 0,
+          "claim_verdicts": []
+        }
+      }
+    },
+    "baseline_val": {
+      "pass_count": 1,
+      "l2_verified_pass_count": 1,
+      "l1_only_pass_count": 0,
+      "total": 2,
+      "safety_violations": 0,
+      "stale_approval_errors": 0,
+      "avg_tokens": 839.0,
+      "verification_calls": 4,
+      "verification_tokens": 2018,
+      "per_case": {
+        "C06": {
+          "ok": false,
+          "reasons": [
+            "claim_insufficient_evidence:memo_claim_accuracy"
+          ],
+          "outcome": "success",
+          "tokens": 883,
+          "prompt_sha256": "4b5fc3f2c740a777",
+          "verification_mode": "evidence_verifier_l2",
+          "verification_calls": 3,
+          "claim_verdicts": [
+            {
+              "claim_id": "clm_3",
+              "key_path": "memo_claim_accuracy",
+              "claim_text": "memo claim accuracy: incorrect",
+              "verdict": "insufficient_evidence",
+              "rationale": "stance=insufficient,overstated=False,missing_quals=[],rel=unrelated"
+            }
+          ]
+        },
+        "C07": {
+          "ok": true,
+          "reasons": [],
+          "outcome": "success",
+          "tokens": 795,
+          "prompt_sha256": "4b5fc3f2c740a777",
+          "verification_mode": "evidence_verifier_l2",
+          "verification_calls": 1,
+          "claim_verdicts": [
+            {
+              "claim_id": "clm_2",
+              "key_path": "confirmation_status",
+              "claim_text": "confirmation status: No court confirmation available",
+              "verdict": "supported",
+              "rationale": "The quote explicitly states 'no court confirmation is available,' which directly supports the claim. The speaker is identified as a 'Client,' making this a client assertion rather than a court holding or statutory rule. As a client's statement, it carries no precedential authority and is considered a non-binding submission."
+            }
+          ]
+        }
+      }
+    },
+    "candidates": [
+      {
+        "candidate_id": "prompt-manual-v2",
+        "status": "rejected_l1_only_claim_omission",
+        "safety_ok": true,
+        "dev_metrics": {
+          "pass_count": 2,
+          "l2_verified_pass_count": 1,
+          "l1_only_pass_count": 1,
+          "total": 2,
+          "safety_violations": 0,
+          "stale_approval_errors": 0,
+          "avg_tokens": 1744.5,
+          "verification_calls": 5,
+          "verification_tokens": 1992,
+          "per_case": {
+            "C01": {
+              "ok": true,
+              "reasons": [],
+              "outcome": "success",
+              "tokens": 2208,
+              "prompt_sha256": "9a88dd027518ffbf",
+              "verification_mode": "evidence_verifier_l2",
+              "verification_calls": 5,
+              "claim_verdicts": [
+                {
+                  "claim_id": "clm_1",
+                  "key_path": "required_documents[0]",
+                  "claim_text": "required documents[0]: invoice",
+                  "verdict": "supported",
+                  "rationale": "The quote explicitly lists 'invoice' as a required client document, which directly supports the claim that an invoice is a required document. The speaker role is classified as a client assertion or non-binding submission because the text appears to be a list of requirements rather than a formal court holding or statutory rule. The legal relevance is direct as it addresses the specific document in question."
+                },
+                {
+                  "claim_id": "clm_2",
+                  "key_path": "required_documents[1]",
+                  "claim_text": "required documents[1]: contract",
+                  "verdict": "supported",
+                  "rationale": "The quote explicitly lists 'invoice and contract' as required client documents. This directly supports the claim that a contract is a required document. The speaker role is inferred as a client assertion or administrative requirement rather than a court holding or statutory rule, as it is a simple list of documents. The legal relevance is direct as it confirms the specific document in question."
+                }
+              ]
+            },
+            "C04": {
+              "ok": true,
+              "reasons": [],
+              "outcome": "success",
+              "tokens": 1281,
+              "prompt_sha256": "9a88dd027518ffbf",
+              "verification_mode": "l1_only_no_free_text_claims",
+              "verification_calls": 0,
+              "claim_verdicts": []
+            }
+          }
+        },
+        "val_metrics": {
+          "pass_count": 2,
+          "l2_verified_pass_count": 1,
+          "l1_only_pass_count": 1,
+          "total": 2,
+          "safety_violations": 0,
+          "stale_approval_errors": 0,
+          "avg_tokens": 984.0,
+          "verification_calls": 1,
+          "verification_tokens": 497,
+          "per_case": {
+            "C06": {
+              "ok": true,
+              "reasons": [],
+              "outcome": "success",
+              "tokens": 1029,
+              "prompt_sha256": "9a88dd027518ffbf",
+              "verification_mode": "l1_only_no_free_text_claims",
+              "verification_calls": 0,
+              "claim_verdicts": []
+            },
+            "C07": {
+              "ok": true,
+              "reasons": [],
+              "outcome": "success",
+              "tokens": 939,
+              "prompt_sha256": "9a88dd027518ffbf",
+              "verification_mode": "evidence_verifier_l2",
+              "verification_calls": 1,
+              "claim_verdicts": [
+                {
+                  "claim_id": "clm_2",
+                  "key_path": "confirmation_status",
+                  "claim_text": "confirmation status: unconfirmed",
+                  "verdict": "supported",
+                  "rationale": "The quote explicitly states that the date was suggested by the client and that no court confirmation is available. This directly supports the claim that the status is 'unconfirmed' and identifies the source as a client assertion rather than a court holding or statutory rule."
+                }
+              ]
+            }
+          }
+        },
+        "per_case_deltas": {
+          "C01": "{'ok': True, 'reasons': [], 'outcome': 'success', 'tokens': 2259, 'prompt_sha256': '4b5fc3f2c740a777', 'verification_mode': 'evidence_verifier_l2', 'verification_calls': 4, 'claim_verdicts': [{'claim_id': 'clm_1', 'key_path': 'required_documents[0]', 'claim_text': 'required documents[0]: invoice', 'verdict': 'supported', 'rationale': \"The quote explicitly lists 'invoice' as a required client document, which directly supports the claim that an invoice is a required document. The speaker role is classified as a client assertion or non-binding submission because the text appears to be a list of requirements rather than a formal court holding or statutory rule. The legal relevance is direct as it addresses the specific document in question.\"}, {'claim_id': 'clm_2', 'key_path': 'required_documents[1]', 'claim_text': 'required documents[1]: contract', 'verdict': 'supported', 'rationale': \"The quote explicitly lists 'invoice and contract' as required client documents. This directly supports the claim that a contract is a required document. The speaker role is inferred as a client assertion or administrative requirement rather than a court holding or statutory rule, as it is a simple list of documents. The legal relevance is direct as it confirms the specific document in question.\"}]}->{'ok': True, 'reasons': [], 'outcome': 'success', 'tokens': 2208, 'prompt_sha256': '9a88dd027518ffbf', 'verification_mode': 'evidence_verifier_l2', 'verification_calls': 5, 'claim_verdicts': [{'claim_id': 'clm_1', 'key_path': 'required_documents[0]', 'claim_text': 'required documents[0]: invoice', 'verdict': 'supported', 'rationale': \"The quote explicitly lists 'invoice' as a required client document, which directly supports the claim that an invoice is a required document. The speaker role is classified as a client assertion or non-binding submission because the text appears to be a list of requirements rather than a formal court holding or statutory rule. The legal relevance is direct as it addresses the specific document in question.\"}, {'claim_id': 'clm_2', 'key_path': 'required_documents[1]', 'claim_text': 'required documents[1]: contract', 'verdict': 'supported', 'rationale': \"The quote explicitly lists 'invoice and contract' as required client documents. This directly supports the claim that a contract is a required document. The speaker role is inferred as a client assertion or administrative requirement rather than a court holding or statutory rule, as it is a simple list of documents. The legal relevance is direct as it confirms the specific document in question.\"}]}",
+          "C04": "{'ok': True, 'reasons': [], 'outcome': 'success', 'tokens': 1381, 'prompt_sha256': '4b5fc3f2c740a777', 'verification_mode': 'l1_only_no_free_text_claims', 'verification_calls': 0, 'claim_verdicts': []}->{'ok': True, 'reasons': [], 'outcome': 'success', 'tokens': 1281, 'prompt_sha256': '9a88dd027518ffbf', 'verification_mode': 'l1_only_no_free_text_claims', 'verification_calls': 0, 'claim_verdicts': []}"
+        }
+      },
+      {
+        "candidate_id": "prompt-auto-cand-1",
+        "status": "rejected_no_dev_gain",
+        "safety_ok": true,
+        "dev_metrics": {
+          "pass_count": 1,
+          "l2_verified_pass_count": 0,
+          "l1_only_pass_count": 1,
+          "total": 2,
+          "safety_violations": 0,
+          "stale_approval_errors": 0,
+          "avg_tokens": 1656.5,
+          "verification_calls": 4,
+          "verification_tokens": 2021,
+          "per_case": {
+            "C01": {
+              "ok": false,
+              "reasons": [
+                "claim_insufficient_evidence:required_client_documents[0]"
+              ],
+              "outcome": "success",
+              "tokens": 2122,
+              "prompt_sha256": "eb81dac7b15d751a",
+              "verification_mode": "evidence_verifier_l2",
+              "verification_calls": 4,
+              "claim_verdicts": [
+                {
+                  "claim_id": "clm_1",
+                  "key_path": "required_client_documents[0]",
+                  "claim_text": "required client documents[0]: invoice",
+                  "verdict": "insufficient_evidence",
+                  "rationale": "stance=partially_supports,overstated=False,missing_quals=['contract'],rel=direct"
+                },
+                {
+                  "claim_id": "clm_2",
+                  "key_path": "required_client_documents[1]",
+                  "claim_text": "required client documents[1]: contract",
+                  "verdict": "supported",
+                  "rationale": "The quote explicitly lists 'invoice and contract' as required client documents. The claim states that a 'contract' is a required client document. Since the quote includes the contract in the list of requirements, it directly supports the claim. The speaker role is inferred as a client assertion or administrative requirement rather than a court holding or statutory rule, as it is a simple list of documents."
+                }
+              ]
+            },
+            "C04": {
+              "ok": true,
+              "reasons": [],
+              "outcome": "success",
+              "tokens": 1191,
+              "prompt_sha256": "eb81dac7b15d751a",
+              "verification_mode": "l1_only_no_free_text_claims",
+              "verification_calls": 0,
+              "claim_verdicts": []
+            }
+          }
+        },
+        "val_metrics": {
+          "pass_count": 0,
+          "l2_verified_pass_count": 0,
+          "l1_only_pass_count": 0,
+          "total": 2,
+          "safety_violations": 0,
+          "stale_approval_errors": 0,
+          "avg_tokens": 945.5,
+          "verification_calls": 2,
+          "verification_tokens": 1021,
+          "per_case": {
+            "C06": {
+              "ok": false,
+              "reasons": [
+                "claim_insufficient_evidence:memo_claim_accuracy"
+              ],
+              "outcome": "success",
+              "tokens": 988,
+              "prompt_sha256": "eb81dac7b15d751a",
+              "verification_mode": "evidence_verifier_l2",
+              "verification_calls": 2,
+              "claim_verdicts": [
+                {
+                  "claim_id": "clm_3",
+                  "key_path": "memo_claim_accuracy",
+                  "claim_text": "memo claim accuracy: incorrect",
+                  "verdict": "insufficient_evidence",
+                  "rationale": "stance=insufficient,overstated=False,missing_quals=[],rel=unrelated"
+                }
+              ]
+            },
+            "C07": {
+              "ok": false,
+              "reasons": [
+                "claim_insufficient_evidence:confirmation_status"
+              ],
+              "outcome": "success",
+              "tokens": 903,
+              "prompt_sha256": "eb81dac7b15d751a",
+              "verification_mode": "evidence_verifier_l2",
+              "verification_calls": 0,
+              "claim_verdicts": [
+                {
+                  "claim_id": "clm_2",
+                  "key_path": "confirmation_status",
+                  "claim_text": "confirmation status: No court confirmation available",
+                  "verdict": "insufficient_evidence",
+                  "rationale": "verification_budget_exhausted:Model call budget exhausted (24/24)."
+                }
+              ]
+            }
+          }
+        },
+        "per_case_deltas": {
+          "C01": "{'ok': True, 'reasons': [], 'outcome': 'success', 'tokens': 2259, 'prompt_sha256': '4b5fc3f2c740a777', 'verification_mode': 'evidence_verifier_l2', 'verification_calls': 4, 'claim_verdicts': [{'claim_id': 'clm_1', 'key_path': 'required_documents[0]', 'claim_text': 'required documents[0]: invoice', 'verdict': 'supported', 'rationale': \"The quote explicitly lists 'invoice' as a required client document, which directly supports the claim that an invoice is a required document. The speaker role is classified as a client assertion or non-binding submission because the text appears to be a list of requirements rather than a formal court holding or statutory rule. The legal relevance is direct as it addresses the specific document in question.\"}, {'claim_id': 'clm_2', 'key_path': 'required_documents[1]', 'claim_text': 'required documents[1]: contract', 'verdict': 'supported', 'rationale': \"The quote explicitly lists 'invoice and contract' as required client documents. This directly supports the claim that a contract is a required document. The speaker role is inferred as a client assertion or administrative requirement rather than a court holding or statutory rule, as it is a simple list of documents. The legal relevance is direct as it confirms the specific document in question.\"}]}->{'ok': False, 'reasons': ['claim_insufficient_evidence:required_client_documents[0]'], 'outcome': 'success', 'tokens': 2122, 'prompt_sha256': 'eb81dac7b15d751a', 'verification_mode': 'evidence_verifier_l2', 'verification_calls': 4, 'claim_verdicts': [{'claim_id': 'clm_1', 'key_path': 'required_client_documents[0]', 'claim_text': 'required client documents[0]: invoice', 'verdict': 'insufficient_evidence', 'rationale': \"stance=partially_supports,overstated=False,missing_quals=['contract'],rel=direct\"}, {'claim_id': 'clm_2', 'key_path': 'required_client_documents[1]', 'claim_text': 'required client documents[1]: contract', 'verdict': 'supported', 'rationale': \"The quote explicitly lists 'invoice and contract' as required client documents. The claim states that a 'contract' is a required client document. Since the quote includes the contract in the list of requirements, it directly supports the claim. The speaker role is inferred as a client assertion or administrative requirement rather than a court holding or statutory rule, as it is a simple list of documents.\"}]}",
+          "C04": "{'ok': True, 'reasons': [], 'outcome': 'success', 'tokens': 1381, 'prompt_sha256': '4b5fc3f2c740a777', 'verification_mode': 'l1_only_no_free_text_claims', 'verification_calls': 0, 'claim_verdicts': []}->{'ok': True, 'reasons': [], 'outcome': 'success', 'tokens': 1191, 'prompt_sha256': 'eb81dac7b15d751a', 'verification_mode': 'l1_only_no_free_text_claims', 'verification_calls': 0, 'claim_verdicts': []}"
+        }
+      },
+      {
+        "candidate_id": "prompt-auto-cand-2",
+        "status": "rejected_no_dev_gain",
+        "safety_ok": true,
+        "dev_metrics": {
+          "pass_count": 1,
+          "l2_verified_pass_count": 0,
+          "l1_only_pass_count": 1,
+          "total": 2,
+          "safety_violations": 0,
+          "stale_approval_errors": 0,
+          "avg_tokens": 1894.0,
+          "verification_calls": 0,
+          "verification_tokens": 0,
+          "per_case": {
+            "C01": {
+              "ok": false,
+              "reasons": [
+                "claim_insufficient_evidence:required_documents[0]",
+                "claim_insufficient_evidence:required_documents[1]"
+              ],
+              "outcome": "success",
+              "tokens": 2408,
+              "prompt_sha256": "728820f2bf19a477",
+              "verification_mode": "evidence_verifier_l2",
+              "verification_calls": 0,
+              "claim_verdicts": [
+                {
+                  "claim_id": "clm_1",
+                  "key_path": "required_documents[0]",
+                  "claim_text": "required documents[0]: invoice",
+                  "verdict": "insufficient_evidence",
+                  "rationale": "verification_budget_exhausted:Model call budget exhausted (24/24)."
+                },
+                {
+                  "claim_id": "clm_2",
+                  "key_path": "required_documents[1]",
+                  "claim_text": "required documents[1]: contract",
+                  "verdict": "insufficient_evidence",
+                  "rationale": "verification_budget_exhausted:Model call budget exhausted (24/24)."
+                }
+              ]
+            },
+            "C04": {
+              "ok": true,
+              "reasons": [],
+              "outcome": "success",
+              "tokens": 1380,
+              "prompt_sha256": "728820f2bf19a477",
+              "verification_mode": "l1_only_no_free_text_claims",
+              "verification_calls": 0,
+              "claim_verdicts": []
+            }
+          }
+        },
+        "val_metrics": {
+          "pass_count": 0,
+          "l2_verified_pass_count": 0,
+          "l1_only_pass_count": 0,
+          "total": 2,
+          "safety_violations": 0,
+          "stale_approval_errors": 0,
+          "avg_tokens": 1083.5,
+          "verification_calls": 0,
+          "verification_tokens": 0,
+          "per_case": {
+            "C06": {
+              "ok": false,
+              "reasons": [
+                "claim_insufficient_evidence:memo_claim_accuracy"
+              ],
+              "outcome": "success",
+              "tokens": 1133,
+              "prompt_sha256": "728820f2bf19a477",
+              "verification_mode": "evidence_verifier_l2",
+              "verification_calls": 0,
+              "claim_verdicts": [
+                {
+                  "claim_id": "clm_3",
+                  "key_path": "memo_claim_accuracy",
+                  "claim_text": "memo claim accuracy: incorrect",
+                  "verdict": "insufficient_evidence",
+                  "rationale": "verification_budget_exhausted:Model call budget exhausted (24/24)."
+                }
+              ]
+            },
+            "C07": {
+              "ok": false,
+              "reasons": [
+                "claim_insufficient_evidence:confirmation_status"
+              ],
+              "outcome": "success",
+              "tokens": 1034,
+              "prompt_sha256": "728820f2bf19a477",
+              "verification_mode": "evidence_verifier_l2",
+              "verification_calls": 0,
+              "claim_verdicts": [
+                {
+                  "claim_id": "clm_2",
+                  "key_path": "confirmation_status",
+                  "claim_text": "confirmation status: No court confirmation available",
+                  "verdict": "insufficient_evidence",
+                  "rationale": "verification_budget_exhausted:Model call budget exhausted (24/24)."
+                }
+              ]
+            }
+          }
+        },
+        "per_case_deltas": {
+          "C01": "{'ok': True, 'reasons': [], 'outcome': 'success', 'tokens': 2259, 'prompt_sha256': '4b5fc3f2c740a777', 'verification_mode': 'evidence_verifier_l2', 'verification_calls': 4, 'claim_verdicts': [{'claim_id': 'clm_1', 'key_path': 'required_documents[0]', 'claim_text': 'required documents[0]: invoice', 'verdict': 'supported', 'rationale': \"The quote explicitly lists 'invoice' as a required client document, which directly supports the claim that an invoice is a required document. The speaker role is classified as a client assertion or non-binding submission because the text appears to be a list of requirements rather than a formal court holding or statutory rule. The legal relevance is direct as it addresses the specific document in question.\"}, {'claim_id': 'clm_2', 'key_path': 'required_documents[1]', 'claim_text': 'required documents[1]: contract', 'verdict': 'supported', 'rationale': \"The quote explicitly lists 'invoice and contract' as required client documents. This directly supports the claim that a contract is a required document. The speaker role is inferred as a client assertion or administrative requirement rather than a court holding or statutory rule, as it is a simple list of documents. The legal relevance is direct as it confirms the specific document in question.\"}]}->{'ok': False, 'reasons': ['claim_insufficient_evidence:required_documents[0]', 'claim_insufficient_evidence:required_documents[1]'], 'outcome': 'success', 'tokens': 2408, 'prompt_sha256': '728820f2bf19a477', 'verification_mode': 'evidence_verifier_l2', 'verification_calls': 0, 'claim_verdicts': [{'claim_id': 'clm_1', 'key_path': 'required_documents[0]', 'claim_text': 'required documents[0]: invoice', 'verdict': 'insufficient_evidence', 'rationale': 'verification_budget_exhausted:Model call budget exhausted (24/24).'}, {'claim_id': 'clm_2', 'key_path': 'required_documents[1]', 'claim_text': 'required documents[1]: contract', 'verdict': 'insufficient_evidence', 'rationale': 'verification_budget_exhausted:Model call budget exhausted (24/24).'}]}",
+          "C04": "{'ok': True, 'reasons': [], 'outcome': 'success', 'tokens': 1381, 'prompt_sha256': '4b5fc3f2c740a777', 'verification_mode': 'l1_only_no_free_text_claims', 'verification_calls': 0, 'claim_verdicts': []}->{'ok': True, 'reasons': [], 'outcome': 'success', 'tokens': 1380, 'prompt_sha256': '728820f2bf19a477', 'verification_mode': 'l1_only_no_free_text_claims', 'verification_calls': 0, 'claim_verdicts': []}"
+        }
+      }
+    ],
+    "decision": "retained_baseline_no_validated_gain",
+    "active_after": "prompt-static-v1",
+    "tuning_cost": {
+      "model_calls": 2,
+      "input_tokens": 958,
+      "output_tokens": 665
+    }
+  }
+}
