@@ -101,6 +101,16 @@ def verify_receipts(
         )
 
     # Mandatory approval binding for every requested action ID!
+    # Also fail closed when receipts are present with BOTH requested_action_ids=None and expected_approval_ids=None!
+    if raw_receipts and require_approval_binding and req_list is None and expected_approval_ids is None:
+        return ReceiptVerificationResult(
+            valid_receipts=[],
+            rejected_receipts=[{"action_id": str(r.get("action_id") or "") if isinstance(r, dict) else "", "reason": "missing_requested_action_and_approval_context"} for r in raw_receipts],
+            matched_action_ids=[],
+            missing_action_ids=[],
+            all_requested_committed=False,
+            has_any_valid=False,
+        )
     if req_list and require_approval_binding:
         missing_bindings = [
             a for a in req_list

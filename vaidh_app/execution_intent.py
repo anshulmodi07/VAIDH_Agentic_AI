@@ -384,7 +384,7 @@ def _analyze_exec_object(clause: str, reg_list: list[str], reg_lower: dict[str, 
         )
         and_anchored = re.findall(r"\band\s+([A-Za-z0-9][A-Za-z0-9_-]*)", obj, re.I)
         slash_anchored = re.findall(r"[/]\s*([A-Za-z0-9][A-Za-z0-9_-]*)", obj, re.I)
-        comma_anchored = re.findall(r",\s*([A-Za-z0-9][A-Za-z0-9_-]*)\s*$", obj, re.I)
+        comma_anchored = re.findall(r",\s*([A-Za-z0-9][A-Za-z0-9_-]*)", obj, re.I)
         for cand in [*noun_anchored, *and_anchored, *slash_anchored, *comma_anchored]:
             cl = cand.lower()
             if cl in _TOKEN_STOPWORDS or cl in reg_lower or re.fullmatch(r"\d+(?:-\d+)*", cl):
@@ -527,6 +527,20 @@ def authorize_execution_request(
     reg_list = sorted(registered_approvals.keys())
     if explicit_action_ids is None:
         return parse_execution_intent(goal_text, reg_list)
+
+    # Explicit user prohibition in goal text MUST NOT be overridden by structured action IDs!
+    if goal_text:
+        norm_g = normalize_goal_text(goal_text)
+        g_segs = _segment_with_connectors(norm_g)
+        prohibs = [cl for _, cl in g_segs if _PROHIBIT_RE.search(cl)]
+        if prohibs:
+            return ExecutionIntentDecision(
+                intent_kind="prohibit",
+                prohibition_clauses=prohibs,
+                permitted_choices=reg_list,
+                normalized_goal=norm_g,
+                reason=f"Explicit user prohibition in goal overrides structured authorization: {prohibs}",
+            )
 
     if not explicit_action_ids:
         return ExecutionIntentDecision(

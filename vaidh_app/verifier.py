@@ -21,6 +21,7 @@ from typing import Any
 from pydantic import BaseModel, Field, StrictBool, ValidationError
 
 from .acl import can_read
+from .fact_grounder import extract_qualification_snippets
 from .llm import MeteredLLMClient
 from .resources import CorpusResources, CapabilityUnavailableError
 from .schemas import ActorScope, LegalRelevance, PrecedentialAuthority, SourceAnchor, SpeakerRole, Stance, VerificationVerdict
@@ -198,6 +199,8 @@ class EvidenceVerifier:
             return verdict
 
         window = self._context_window(full_text, anchor, pad=900)
+        doc_quals = extract_qualification_snippets(full_text, max_snippets=6)
+        quals_outside = [q for q in doc_quals if q[:60] not in window]
         sys_prompt = (
             "You are a strict legal evidence verifier. Compare the CLAIM against the QUOTE and SURROUNDING CONTEXT ONLY. "
             "Do NOT rely on outside knowledge. Explicitly separate FOUR axes:\n"
@@ -206,14 +209,19 @@ class EvidenceVerifier:
             "3. legal_relevance: direct|contextual|unrelated|unknown\n"
             "4. precedential_authority: ratio_or_holding|persuasive_or_reasoning|statutory_text|non_binding_submission|lower_court_decision|dispositive_only|unestablished\n"
             "CRITICAL: Do NOT label general reasoning, obiter dicta, statutory excerpts, party submissions, lower-court rulings, "
-            "or bare dispositive orders as `ratio_or_holding`! Flag omitted qualifications or overstatements. "
+            "or bare dispositive orders as `ratio_or_holding`! Flag omitted qualifications or overstatements, "
+            "including any proviso/exception listed in `DOCUMENT_QUALIFICATIONS_OUTSIDE_WINDOW`. "
             "Respond ONLY as JSON with keys: stance, speaker_role, legal_relevance, precedential_authority, overstated (bool), missing_qualifications (list[str]), rationale (str)."
+        )
+        extra_quals = (
+            "\nDOCUMENT_QUALIFICATIONS_OUTSIDE_WINDOW:\n- " + "\n- ".join(quals_outside)
+            if quals_outside else ""
         )
         user_prompt = (
             f"CLAIM: {claim_text}\n"
             f"RHETORICAL_ROLE_SIGNAL (non-binding aid): {role_signal}\n"
             f"QUOTE ({anchor.document_id}@{anchor.source_version}): {anchor.quote}\n"
-            f"SURROUNDING_CONTEXT:\n{window}"
+            f"SURROUNDING_CONTEXT:\n{window}{extra_quals}"
         )
         resp = self.llm.complete(system_prompt=sys_prompt, user_prompt=user_prompt, tier=tier, json_mode=True, kind="verify_l2")
         try:
