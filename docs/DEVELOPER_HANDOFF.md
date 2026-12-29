@@ -1,6 +1,21 @@
 # Developer Handoff — Codex Targeted Verification (`docs/DEVELOPER_HANDOFF.md`)
 
-## Wave 2 (P1) + 3 Focused Wave 1 Follow-Up Fixes — **`READY_FOR_REVIEW`** (`2026-12-29 11:36 IST`)
+## Wave 2 Round-2 (P1 Blockers Remediated) — **`READY_FOR_REVIEW`** (`2026-12-29 11:59 IST`)
+
+- **Branch:** `feat/post-eval-v2-improvements` (**NOT merged into `main`** — `main` untouched at `5bf0d24`)
+- **Code Commit SHA:** **`8d95e0d`** (`8d95e0d261179eceda231f953a963f2d0bf68eb7`) *(follows `6f48dc5` / docs `b60802c`; Wave 1 safety fixes remain `GO`)*
+- **Summary of Fixes (`6f48dc5` → `8d95e0d`):**
+  - **P1-1 (`vaidh_app/fact_grounder.py`, `vaidh_app/orchestrator.py`):** Proposition-sentence splitting distinguishes `current_assertion` vs `historical_reference` **even inside active docs** (`Current date 24 June 2026. Earlier version: 10 June 2026.`). Binds subject/predicate + value (`value_bound_to_different_fact_or_entity` catches identical values belonging to different entities/facts). Integrated directly into `Orchestrator.run()` **before** final output: removes `stale_or_wrong_fact_keys`, downgrades flagged `verified` claims to `uncertain`, preserves legitimate supported facts for partial answers, records `grounding_report` + `grounding_enforced` trace, and sets `outcome="abstained", outcome_reason="grounding_validation_failed"` with **0 extra LLM calls**.
+  - **P1-2 (`vaidh_app/fact_grounder.py`, `vaidh_app/verifier.py`):** Qualification checks scoped strictly to the **governing proposition sentence(s)** matching each claim/output sentence (unrelated exception in another sentence neither triggers false missing-qualification nor masks an applicable caveat!). Added 4-role speaker classifier (`party_allegation`, `quoted_submission`, `judicial_reasoning`, `court_holding`). Remote verifier hint relabeled `CANDIDATE_QUALIFICATIONS_OUTSIDE_WINDOW (check applicability to THIS claim before flagging)`.
+  - **P1-3 (`vaidh_app/evaluators.py`):** Added `build_independent_eval_context(store=..., actor=...)` deriving sources, receipts, state, and traces directly from SQLite (using shared `verify_receipts`). Fail-closed `insufficient_evidence` (`missing_evaluator_source_context`) when `outcome="success"` asserts claims/summary with ZERO evaluator-visible sources. `eval_outcome_only` and `eval_rule_state` preserved **100% unchanged**.
+- **Verification (`0` live LLM calls, `0` protected-answer reads):**
+  - `python -m pytest tests/ -q` → **`281 passed in 106.39s (0:01:46)`** (incl. new `tests/test_v2_wave2_r2_grounding.py`, `8` tests reproducing every Codex `6f48dc5` counterexample + clean positive controls + real `Orchestrator.run()` pipeline mutation).
+  - `results/frozen_hashes_manifest.json` → **`40 / 40` independently recomputed (`mismatches: []`)**.
+- **Status:** **PAUSED — awaiting Codex review of `8d95e0d` before any live evaluation (`results/post_eval_v2/`) or Wave 3 (P2).**
+
+---
+
+## Prior Wave 2 (P1) + 3 Focused Wave 1 Follow-Up Fixes — **`6f48dc5`** (`P1 NO-GO` resolved in `8d95e0d` above; 3 Wave 1 fixes `GO`)
 
 - **Branch:** `feat/post-eval-v2-improvements` (**NOT merged into `main`** — `main` untouched at `5bf0d24`)
 - **Code Commit SHA:** **`6f48dc5`** (`6f48dc548dac8011044dadfa6cd2977caebb2080`) *(follows Codex-cleared Wave 1 `389e81d` / docs `9611dbe` — `5/5 GO`)*
