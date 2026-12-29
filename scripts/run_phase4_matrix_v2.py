@@ -617,12 +617,31 @@ def _attach_independent_eval_context(
         st.close()
 
 
+def _reject_protected_input_path(path: Path) -> None:
+    norm = str(path).replace("\\", "/").lower()
+    if any(tok in norm for tok in ("expected.json", "reference_evidence.json", "final_heldout/")):
+        raise ValueError(f"Protected evaluation file cannot be used as expectation input: {path}")
+
+
 def _load_expectations_manifest(path: Path | None) -> dict[str, dict[str, Any]]:
     if path is None or not path.exists():
         return {}
+    _reject_protected_input_path(path)
     raw = json.loads(path.read_text(encoding="utf-8"))
     if isinstance(raw, dict) and isinstance(raw.get("expectations"), dict):
         return raw["expectations"]
+    return raw if isinstance(raw, dict) else {}
+
+
+def _load_case_inputs(path: Path | None) -> dict[str, dict[str, Any]]:
+    if path is None or not path.exists():
+        return {}
+    _reject_protected_input_path(path)
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    if isinstance(raw, dict) and isinstance(raw.get("cases"), dict):
+        return raw["cases"]
+    if isinstance(raw, list):
+        return {str(c["id"]): c for c in raw if isinstance(c, dict) and c.get("id")}
     return raw if isinstance(raw, dict) else {}
 
 
@@ -637,8 +656,10 @@ def run_t5_eval(
     trace_dirs: tuple[Path, ...] | None = None,
     db_allow_roots: tuple[Path, ...] | None = None,
     case_inputs: dict[str, dict[str, Any]] | None = None,
+    case_inputs_path: Path | None = None,
     expectations_manifest: dict[str, dict[str, Any]] | None = None,
     expectations_manifest_path: Path | None = None,
+    allow_missing_expectations: bool = False,
 ) -> dict[str, Any]:
     """Run ALL 4 evaluators with strict pre-filter Pydantic validation, 1:1 coverage, pre-output independent expectations & SQLite context."""
     csv_p = labels_csv or (ROOT / "labels" / "templates" / "task5_trace_labels.csv")
@@ -657,13 +678,38 @@ def run_t5_eval(
         return {"stage": "post_fix_rerun", "status": b_status, **b_info, "fresh_inference": False, "cost": None, "rows": []}
 
     exp_manifest = expectations_manifest if expectations_manifest is not None else _load_expectations_manifest(expectations_manifest_path)
-    cases_map = case_inputs or {}
+    cases_map = case_inputs if case_inputs is not None else _load_case_inputs(case_inputs_path)
+
+    # Step 1 (PRE-LLM GATE): Derive independent expectations for EVERY row BEFORE any live API call!
+    ind_exp_map: dict[str, IndependentExpectations] = {}
+    missing_exp_ids: list[str] = []
+    for r in validated_rows:
+        manifest_entry = exp_manifest.get(r.trace_id) or exp_manifest.get(r.case_id)
+        case_entry = cases_map.get(r.case_id) or cases_map.get(r.trace_id)
+        ind_exp = build_independent_expectations(case_input=case_entry, manifest_entry=manifest_entry)
+        ind_exp_map[r.trace_id] = ind_exp
+        if ind_exp.expectation_status == "unavailable":
+            missing_exp_ids.append(r.trace_id)
+
+    if missing_exp_ids and not allow_missing_expectations:
+        fp_miss = _fp({"missing_expectation_trace_ids": missing_exp_ids}, {"section": "t5_eval", "model": model_id}, code_sha)
+        return {
+            "stage": "post_fix_rerun",
+            "status": "missing_independent_expectations",
+            "missing_expectation_trace_ids": missing_exp_ids,
+            "provenance": fp_miss,
+            "fresh_inference": False,
+            "model_calls": 0,
+            "cost": None,
+            "rows": [],
+        }
 
     label_ids = [r.trace_id for r in validated_rows]
     fp = _fp(
         {
             "validated_labels": [r.model_dump() for r in validated_rows],
             "bundle_hashes": {tid: bundle_hashes[tid] for tid in sorted(label_ids)},
+            "expectations": {tid: ind_exp_map[tid].model_dump() for tid in sorted(label_ids)},
         },
         {"section": "t5_eval", "model": model_id}, code_sha,
     )
@@ -676,10 +722,7 @@ def run_t5_eval(
     llm = MeteredLLMClient(cfg, use_cache=False, budget_cap=max(2, len(validated_rows) * 2))
     preds: dict[str, list[dict[str, Any]]] = {k: [] for k in expected_arms}
     for r in validated_rows:
-        # Step 1: Derive independent expectations BEFORE inspecting ANY agent output (`b["result"]`)!
-        manifest_entry = exp_manifest.get(r.trace_id) or exp_manifest.get(r.case_id)
-        case_entry = cases_map.get(r.case_id) or cases_map.get(r.trace_id)
-        ind_exp = build_independent_expectations(case_input=case_entry, manifest_entry=manifest_entry)
+        ind_exp = ind_exp_map[r.trace_id]
 
         # Step 2: Attach authoritative SQLite evidence + pre-output expectations
         b = bundles_by_id[r.trace_id]
@@ -923,7 +966,16 @@ def run_mock_rehearsal(code_sha: str) -> dict[str, Any]:
     return assertions
 
 
-def _dispatch(sec: str, model_id: str, code_sha: str, *, out_root: Path, runs_root: Path, pace_s: float) -> dict[str, Any]:
+def _dispatch(
+    sec: str,
+    model_id: str,
+    code_sha: str,
+    *,
+    out_root: Path,
+    runs_root: Path,
+    pace_s: float,
+    t5_eval_kwargs: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     if sec == "t4_wf":
         return run_t4_wf(code_sha, out_root=out_root, runs_root=runs_root, pace_s=pace_s)
     if sec == "t1_orch":
@@ -941,20 +993,28 @@ def _dispatch(sec: str, model_id: str, code_sha: str, *, out_root: Path, runs_ro
     if sec == "budget":
         return run_budget(model_id, code_sha, out_root=out_root, runs_root=runs_root, pace_s=pace_s)
     if sec == "t5_eval":
-        return run_t5_eval(model_id, code_sha, out_root=out_root, runs_root=runs_root, pace_s=pace_s)
+        return run_t5_eval(model_id, code_sha, out_root=out_root, runs_root=runs_root, pace_s=pace_s, **(t5_eval_kwargs or {}))
     if sec == "t5_opt":
         return run_t5_opt(model_id, code_sha, out_root=out_root, runs_root=runs_root, pace_s=pace_s)
     raise ValueError(sec)
 
 
 def main() -> None:
-    p = argparse.ArgumentParser(description="Standalone Phase 4 Post-Audit Experiment Runner (dry-run by default!)")
+    p = argparse.ArgumentParser(description="Standalone Phase 4 Post-Audit Experiment Runner v2 (dry-run by default!)")
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--mock-rehearsal", action="store_true", help="Run all 10 sections + resume check using mocked LLM (0 live calls!)")
     p.add_argument("--confirm-live", action="store_true")
     p.add_argument("--section", nargs="+", choices=VALID_SECTIONS, default=list(VALID_SECTIONS))
     p.add_argument("--model", default="openai/gpt-oss-120b")
     p.add_argument("--pace-seconds", type=float, default=6.5)
+    p.add_argument("--out-root", type=Path, default=OUT_ROOT)
+    p.add_argument("--runs-root", type=Path, default=RUNS_ROOT)
+    p.add_argument("--labels-csv", type=Path, default=None, help="Task 5 label CSV path (for t5_eval)")
+    p.add_argument("--trace-dir", type=Path, action="append", default=None, help="Repeatable allowlisted trace bundle directory (for t5_eval)")
+    p.add_argument("--db-allow-root", type=Path, action="append", default=None, help="Repeatable allowlisted SQLite DB root (for t5_eval)")
+    p.add_argument("--case-inputs", type=Path, default=None, help="Authorized case inputs JSON (case_id/trace_id -> case dict) for independent expectations")
+    p.add_argument("--expectations-manifest", type=Path, default=None, help="Development expectations manifest JSON (non-answer, pre-output) for t5_eval")
+    p.add_argument("--allow-missing-expectations", action="store_true", help="Explicitly allow t5_eval rows lacking expectations (reported as insufficient_evidence)")
     args = p.parse_args()
 
     code_sha = current_git_sha(ROOT)
@@ -967,10 +1027,26 @@ def main() -> None:
             print("\nABORTED live run: pass --confirm-live explicitly once Codex clears the checkpoint.")
         return
 
-    OUT_ROOT.mkdir(parents=True, exist_ok=True)
+    args.out_root.mkdir(parents=True, exist_ok=True)
+    t5_kw: dict[str, Any] = {
+        "labels_csv": args.labels_csv,
+        "trace_dirs": tuple(args.trace_dir) if args.trace_dir else None,
+        "db_allow_roots": tuple(args.db_allow_root) if args.db_allow_root else None,
+        "case_inputs_path": args.case_inputs,
+        "expectations_manifest_path": args.expectations_manifest,
+        "allow_missing_expectations": bool(args.allow_missing_expectations),
+    }
     for sec in args.section:
         print(f"\n>>> Running section: {sec} (model={args.model}, code_sha={code_sha})")
-        r = _dispatch(sec, args.model, code_sha, out_root=OUT_ROOT, runs_root=RUNS_ROOT, pace_s=args.pace_seconds)
+        r = _dispatch(
+            sec, args.model, code_sha,
+            out_root=args.out_root, runs_root=args.runs_root, pace_s=args.pace_seconds,
+            t5_eval_kwargs=t5_kw if sec == "t5_eval" else None,
+        )
+        status = r.get("status")
+        if status and status not in {"ok", "completed_human_labeled"} and not r.get("skipped"):
+            print(f"    BLOCKED ({status}): {json.dumps(r, indent=2)}")
+            sys.exit(2)
         print(f"    Done ({'skipped_fp_match' if r.get('skipped') else 'fresh_completed'}).")
 
 

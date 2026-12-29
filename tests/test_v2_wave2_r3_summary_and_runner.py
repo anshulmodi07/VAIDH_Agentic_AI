@@ -287,6 +287,7 @@ def test_p13_r3_run_t5_eval_wires_independent_sqlite_context(tmp_path: Path) -> 
             out_root=out_dir, runs_root=runs_dir, pace_s=0.0,
             labels_csv=csv_p, trace_dirs=(traces_dir,), db_allow_roots=(runs_dir,),
             expectations_manifest=exp_manifest,
+            allow_missing_expectations=True,
         )
 
     assert res["status"] == "completed_human_labeled"
@@ -424,6 +425,7 @@ def test_p13_r4_v2_runner_four_expectation_modes(tmp_path: Path) -> None:
             out_root=out_dir, runs_root=runs_dir, pace_s=0.0,
             labels_csv=csv_p, trace_dirs=(traces_dir,), db_allow_roots=(runs_dir,),
             case_inputs=case_inputs,
+            allow_missing_expectations=True,
         )
 
     hyb = {p["trace_id"]: p for p in {r["arm_id"]: r for r in res["rows"]}["hybrid"]["predictions"]}
