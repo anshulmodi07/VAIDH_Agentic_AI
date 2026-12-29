@@ -1,6 +1,27 @@
 # Developer Handoff — Codex Targeted Verification (`docs/DEVELOPER_HANDOFF.md`)
 
-## Wave 3 (P2) Implementation (`4836e01`) — **`READY_FOR_REVIEW`** (`2026-12-29 15:32 IST`)
+## Frontend UI/UX Polish (`ui/final-polish-v2`, branched from `5f5a687`) — **`COMPLETE_PENDING_LIVE_SCREENSHOTS`** (`2026-12-29 20:32 IST`)
+
+- **Branch:** **`ui/final-polish-v2`** (backend branch `feat/post-eval-v2-improvements` **untouched at `5f5a687`**; `main` **untouched at `5bf0d24`**; zero backend, evaluator, prompt, auth, or frozen artifact changes).
+- **Files Changed (UI + Docs only):** `vaidh_app/web/index.html`, `PROJECT_CONTEXT.md`, `docs/DEVELOPER_HANDOFF.md`.
+- **Key Fixes & Upgrades:**
+  - **Fixed runtime bug:** `syncModeSelect()` targeted nonexistent `orchWrap`/`invWrap` instead of `orchMode`/`invMode`, breaking Brief ↔ Investigation switching.
+  - **Conversation-first Legal Workspace:** soft gradient fade above floating composer with spinner progress bar, safe HTML-escaped Markdown renderer (`###`, `**bold**`, lists, `` `code` ``), unified scales avatar SVG, matter/session quick-switcher popover in context bar, actor role chip (`Approver` / `Editor` / `Read-Only`), bounded scrollable left-rail lists so `Navigate`, `Files`, and `Your Access` stay visible, inline error banner + Retry, loading skeletons, and `Escape` modal/drawer dismissal.
+  - **Documents, Memory & Approvals:** KPI strips, live search & visibility filter pills on Documents, `Active`/`Stale`/`All` Memory filter with two-click inline delete confirm, 3-step approval lifecycle indicator (`Pending → Approved → Executed`) with amber invalidated-approval guidance and `Draft fresh action` shortcut.
+  - **Interactive Graphs:** filterable/zoomable SVG Evidence & Provenance Graph (`All`/`Active`/`Stale`/`Documents`/`Memories`/`Proposals`) with curved Bézier edges, arrowheads, click-to-highlight upstream/downstream chain, and side Node Inspector (with `Open Document History` for doc nodes); clickable Lab Execution Trace DAG showing event JSON beneath.
+  - **Guided Assignment Demo:** smartly collapses to a sleek toggle bar once conversation turns exist (expands on empty/fresh session), tracks `X/5 tried` progress dots per session, and shows actor tags (`Nisha · Lead`, `Kavya · Research`, `Arjun · Assoc.`, `Meera · Client`).
+  - **Research & Evaluation Lab (100% honest provenance):** carries over the 28 Dec measured snapshots (`9/9` live Phase B, `t5_opt`, `COMMON_36`, `t5_eval` `n=9` AI-assisted disclosures, `final_heldout_01/02`), updates KPI strip (`299/299` offline tests, `40/40` frozen hashes, `30 Dec 2026, 12:00 PM IST`), and adds a separate **Post-Evaluation Engineering Status (Offline Review Only — NO live rerun yet)** panel listing Wave 1 (`5/5 GO`), Wave 2 (`3/3 GO`), Wave 3 `P2-2` (`GO`), and the **two unresolved `REVIEW_HANDOFF.md` limitations** (`P2-1` composite holding demotion + `dev_expectations_manifest` semantic criteria).
+- **Verification (`0` live LLM calls, `0` backend edits):**
+  - `node --check` on extracted `<script>`: **`NODE_CHECK_RC: 0`**
+  - Static DOM ID audit: **`159 defined, 118 literal refs, missing=[]`**
+  - Live server smoke check (`http://127.0.0.1:8012/`): **`HTTP_STATUS: 200`**
+  - UI pytest subset (`tests/test_interactive_ui.py tests/test_custom_portal.py`): **`9 passed in 3.84s`**
+  - Raw-byte frozen hash check (`results/frozen_hashes_manifest.json`): **`RAW_SHA256_OK=40 MISMATCH=0 TOTAL=40`**
+  - **Live Chrome AFTER screenshots pending:** Chrome `DevToolsActivePort` was not present at `C:\Users\Anshul Modi\AppData\Local\Google\Chrome\User Data\DevToolsActivePort` (Playwright/Selenium not installed locally). Ready to capture live AFTER screenshots as soon as Chrome remote debugging is active.
+
+---
+
+## Prior Wave 3 (P2) Implementation (`4836e01`) — Reviewed in `docs/REVIEW_HANDOFF.md` (`P2-2 GO`, `P2-1 NO-GO`, `Manifest NO-GO`)
 
 - **Branch:** `feat/post-eval-v2-improvements` (**NOT merged into `main`** — `main` untouched at `5bf0d24`)
 - **Code Commit SHA:** **`4836e01`** (`4836e01490159789758978fc683e784c178233c3`) *(follows Wave 1 `389e81d` [`5/5 GO`] and Wave 2 `a149303` [`3/3 GO`]; Wave 1, Wave 2, frozen `scripts/run_phase4_matrix.py`, and frozen `scripts/eval_heldout_harness.py` untouched)*
