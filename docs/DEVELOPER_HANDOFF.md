@@ -1,5 +1,41 @@
 # Developer Handoff — Codex Targeted Verification (`docs/DEVELOPER_HANDOFF.md`)
 
+## `v2.1` Batch A + Batch B + Minimal P2 UI Grounding Status (`7922550`) — **`READY_FOR_REVIEW`** (`2026-12-30 04:06 IST`)
+
+- **Branch:** **`feat/v2-final-perf`** (code commit **`7922550`** on top of `7da4664`; preserves `v1.0-final-freeze` `b9940a6`, `v1.1-post-audit-freeze` `de1c63e`, `main` `5bf0d24`, and `v2.0-phase3-freeze` `70019cc` completely untouched!).
+- **Extended Deadline:** **`31 December 2026, 10:00 AM IST`**.
+- **Scope Verified:** **13 modified files + 2 new test files** (`1,213` insertions, `75` deletions; ZERO `expected.json`/`reference_evidence.json`/`final_heldout/` inspection; ZERO live API calls; ZERO mutation of `VAIDH_Agentic_AI_Data_230/` or historical cohorts).
+- **Summary of Changes (All Generic, Zero Hardcoded Fixture IDs/Keys):**
+  1. **`vaidh_app/fact_grounder.py`:** Integrated working-tree soft-newline unwrap + morphology families + strictly scoped same-doc anaphora chaining + `missing_entity_toks` guard + `_HISTORICAL_SENT_RE` + `_EVENT_KEY_LABEL_RE` (`(?![a-z0-9])`). Added lowercase semicolon supersession split (`; supersedes|replaces|amends|formerly|...`) while keeping qualification clauses (`; subject to ...`) attached. Fixed two safety gaps caught by our Scenario 3 test: `_PARTY_ALLEGATION_RE` now matches `says/said/submits/urges/maintains/pleads/reports` and `<party>'s assertions`, and anaphoric `context_tokens` chains now inherit `party_allegation`/`quoted_submission` `speaker_class` when the anaphoric sentence is `unspecified`.
+  2. **`vaidh_app/extractor.py`:** Reused `_unwrap_soft_linebreaks` so PDF-wrapped sentences (`paid on\n30 March 2026`) extract cleanly; skipped historical revision-recital sentences (`corrects ... from OLD to NEW`); allowed whitespace-only soft-wrap equivalence in `_validate_extracted_fact`; added generic `payment_date` cues (`payment was made`, `payment of`, `remitted on`).
+  3. **`vaidh_app/orchestrator.py`:** Added `_parse_doc_version_suffix()` (generically splits trailing `:v<N>` on `read_document`; rejects conflicting explicit versions); changed `_plan_dag()` `active_docs` to structured `[{"document_id", "version"}]`; added single HTTP `400` retry with `json_mode=False` and fenced-JSON extraction (`_extract_json_object`) when `remaining_budget >= 2`.
+  4. **`vaidh_app/config.py` & `vaidh_app/llm.py`:** Fixed failure message to report actual `attempts_made`; added configurable `llm_max_429_wait_seconds` (default `60.0`; interactive UI caps at `15.0`) and `llm_allow_tier_spillover` (default **`False`** for pinned controlled comparisons; **`True`** ONLY on interactive UI turns when `model_fast != model_deep`, explicitly logged as `*_spillover_t2_deep`).
+  5. **`vaidh_app/claim_evaluator.py`, `vaidh_app/optimizer.py`, `scripts/run_phase4_matrix_v2.py`:** Post-event SQLite `store`/`db_path` inventory (active docs + active memories, ACL-enforced) with nested `after_task_completed.then` fallback; `PromptOptimizer.evaluate_candidates_with_validation()` rejects `rejected_l1_only_claim_omission`; matched `--t2-budget-cap` (default `4`, logged in provenance for BOTH `t2_mem` and `ablation`); added `export_trace_bundle_snapshot()` for fresh `v3` trace bundles (frozen `results/dev_traces/` untouched).
+  6. **`scripts/eval_heldout_harness_v2.py`:** Fixed `FrozenInstanceError` via `dataclasses.replace(cfg, model_fast=model_id, model_deep=model_id)`.
+  7. **`vaidh_app/verifier.py`, `vaidh_app/investigator.py`, `vaidh_app/orchestrator.py`:** Deterministic `[consistency_warning:holding_contradicts_paired_with_persuasive_authority]` without rationale cue; distinct `investigation_outcome="qualified_finding"` / `outcome_reason="h_plus_refuted_h_qual_open"` ONLY when verified `counter_evidence` exists with open `H_qual` (true abstentions stay `abstained`; `OutputEnvelope.outcome` stays CLI-compatible `"success"`).
+  8. **Minimal P2 UI Status Polish (`vaidh_app/web/app.py`, `vaidh_app/web/index.html`):** Persists compact `grounding_report` + `outcome_reason` + `investigation_outcome` in `ui_chat_messages.meta_json` for Brief & Investigation turns; maps active L1-only Brief citations to `"l1_verified"` (blue `.dot-info`, distinct from amber `"needs_qualification"`); displays grounding check summary inside existing collapsible `Advanced details` block (NO layout redesign).
+- **Offline Verification (`0` live calls):**
+  - Full suite (`python -m pytest tests/ -q`): **`326 passed in 57.36s`** (incl. `tests/test_v2_anaphora_and_morphology_grounding.py` [`8`] + `tests/test_v2_1_batch_ab_and_ui_status.py` [`16`]).
+  - JS syntax check (`node --check` on extracted `index.html` scripts): **`NODE_CHECK_RC=0`**.
+  - Raw-byte frozen manifest (`results/frozen_hashes_manifest.json`): **`RAW_SHA256_OK=40/40 BAD=[]`**.
+- **Areas for Codex Focus:**
+  - Verify `_SENT_SPLIT_RE` lowercase supersession split keeps qualification clauses bound and marks old dates stale.
+  - Verify anaphoric `speaker_class` inheritance cannot leak across non-anaphoric sentences, historical boundaries, or documents.
+  - Verify `llm_allow_tier_spillover` defaults to `False` and cannot fire in pinned controlled benchmark scripts.
+  - Verify `PromptOptimizer`'s `rejected_l1_only_claim_omission` guard and `claim_evaluator` post-event ACL checks.
+  - Verify `qualified_finding` never relabels genuine abstentions (no verified counter-evidence) as successes.
+- **Ready-to-Launch `results/post_eval_v3/` Commands (HOLD until Codex approves `7922550`!):**
+  ```powershell
+  python scripts/run_phase4_matrix_v2.py --section t2_mem ablation --model openai/gpt-oss-120b --t2-budget-cap 4 --pace-seconds 18 --out-root results/post_eval_v3/phase4 --runs-root runs/post_eval_v3_phase4 --confirm-live
+  python scripts/run_phase4_matrix_v2.py --section t5_opt --model qwen/qwen3.8-27b --pace-seconds 22 --out-root results/post_eval_v3/phase4 --runs-root runs/post_eval_v3_phase4 --confirm-live
+  python scripts/run_v2_common36.py --pace 16 --score --git-sha 7922550
+  python scripts/eval_heldout_harness_v2.py --scenario-file final_heldout/final_heldout_01.json --model qwen/qwen3.8-27b --confirm-live
+  python scripts/eval_heldout_harness_v2.py --scenario-file final_heldout/final_heldout_02.json --model qwen/qwen3.8-27b --confirm-live
+  ```
+- **Status:** **PAUSED — awaiting independent Codex review of `7922550` before launching live `v3` benchmarks.**
+
+---
+
 ## Phase 1 + Phase 2 Final Performance Fixes (`a83e46a` → `70019cc`) — **`READY_FOR_REVIEW`** (`2026-12-29 21:48 IST`)
 
 - **Branch:** **`feat/v2-final-perf`** (branched from `e1e7489`; preserves `main` at `5bf0d24`, `feat/post-eval-v2-improvements` at `5f5a687`, and `ui/final-polish-v2` at `e1e7489` completely untouched!).

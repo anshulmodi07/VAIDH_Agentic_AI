@@ -30,6 +30,41 @@
 
 ## Change Entries (Append Newest Below)
 
+### Entry 014 — `v2.1` Batch A (P0) + Batch B (P1) + Minimal P2 UI Grounding Status (`7922550`)
+- **Date / Time (IST):** `2026-12-30 04:06 IST`
+- **Priority / Scope:** **P0 + P1 + minimal P2 UI status** (offline ONLY — ZERO live API calls, ZERO changes to frozen artifacts or historical cohorts).
+- **Updated Deadline:** **`31 December 2026, 10:00 AM IST`**
+- **Code Commit SHA:** **`7922550`** on branch `feat/v2-final-perf` (follows `7da4664`; preserves `v1.0-final-freeze` `b9940a6`, `v1.1-post-audit-freeze` `de1c63e`, `main` `5bf0d24`, and `v2.0-phase3-freeze` `70019cc` untouched).
+- **Root Causes Fixed (Generic, ZERO Hardcoded Benchmark IDs/Keys):**
+  - **Batch A (P0):**
+    - `vaidh_app/fact_grounder.py`: Integrated uncommitted PDF soft-newline unwrap + legal/financial morphology families + strictly scoped same-doc anaphora chaining + strict `missing_entity_toks` guard + `_HISTORICAL_SENT_RE` (`corrects? ... from`, `revised ... from`, `replaces? prior/old/previous/earlier/date`) + `_EVENT_KEY_LABEL_RE` (`(?![a-z0-9])`). Added **lowercase semicolon supersession split** so `"Hearing rescheduled to 2027-01-17; supersedes d1."` keeps `2027-01-17` current while leaving qualification clauses (`"; subject to bank clearance."`) intact! **Additional safety gaps caught by Scenario 3 test & fixed at root:** (1) `_PARTY_ALLEGATION_RE` extended to recognize `says/said/submits/urges/maintains/pleads/reports` and `<party>'s assertions`; (2) anaphoric `context_tokens` chain now inherits `party_allegation` / `quoted_submission` `speaker_class` when the following anaphoric sentence is `unspecified` (preventing `"It states that..."` after `"The respondent says..."` from bypassing `allegation_marked_verified`!).
+    - `vaidh_app/extractor.py`: Reused `_unwrap_soft_linebreaks` so PDF-wrapped sentences (e.g., `"paid on\n30 March 2026"`) extract cleanly; skipped historical revision-recital sentences (`"corrects ... from OLD to NEW"`) from overwriting current memory; allowed whitespace-only soft-wrap equivalence in `_validate_extracted_fact` (exact characters/numbers unchanged); added generic payment-date cues (`payment was made`, `payment of`, `remitted on`) so custom workspace uploads extract `payment_date` accurately.
+    - `vaidh_app/orchestrator.py`: Added `_parse_doc_version_suffix()` generically splitting trailing `:v<N>` on `read_document` (rejecting conflicting explicit versions with `conflicting_document_version_arguments`); changed `_plan_dag()` `active_docs` to structured `[{"document_id", "version"}]`; added single `dag_plan` retry with `json_mode=False` + `_extract_json_object()` fenced-JSON parsing on HTTP `400` when `remaining_budget >= 2`.
+    - `vaidh_app/config.py` + `vaidh_app/llm.py`: Fixed line error message to report actual `attempts_made` (not `llm_max_retries + 1`); added configurable `llm_max_429_wait_seconds` (default `60.0` for controlled benchmarks; interactive UI caps at `15.0` to avoid `60s × 2 = 120s` stalls) and `llm_allow_tier_spillover` (default **`False`** for pinned controlled comparisons; **`True`** ONLY on interactive UI turns when `model_fast != model_deep`, logged explicitly as `*_spillover_t2_deep`).
+  - **Batch B (P1):**
+    - `vaidh_app/claim_evaluator.py`: Added authoritative post-event `store`/`db_path` inventory (active non-superseded docs + active non-stale memories, ACL-enforced); fallback recursively unwraps nested `after_task_completed.then` `document_added` events and reads non-stale `initial_state.memory`.
+    - `vaidh_app/optimizer.py` + `scripts/run_phase4_matrix_v2.py`: `run_t5_opt` passes `db_path=rdir / "state.db"` to `evaluate_case_claims()` and tracks `l2_verified_pass_count` + `l1_only_pass_count`; `PromptOptimizer.evaluate_candidates_with_validation()` rejects candidates (`rejected_l1_only_claim_omission`) that only win by omitting free-text claims. Added matched `--t2-budget-cap` (default `4`, logged in provenance for BOTH `t2_mem` and `ablation`) and `export_trace_bundle_snapshot()` for fresh `v3` trace bundles (never touching frozen `results/dev_traces/`).
+    - `scripts/eval_heldout_harness_v2.py`: Fixed `FrozenInstanceError` via `dataclasses.replace(cfg, model_fast=model_id, model_deep=model_id)`.
+    - `vaidh_app/verifier.py`: Added deterministic `[consistency_warning:holding_contradicts_paired_with_persuasive_authority]` when `court_holding` + `contradicts` is paired with `persuasive_or_reasoning` without rationale cue.
+    - `vaidh_app/investigator.py` + `vaidh_app/orchestrator.py`: Added explicit `investigation_outcome` (`qualified_finding` / `supported_finding` / `abstained`) and `investigation_outcome_reason` (`h_plus_refuted_h_qual_open` ONLY when verified `counter_evidence` exists with open `H_qual`; true abstentions remain `abstained`). Preserved `OutputEnvelope.outcome="success"` compatibility with `common/check.py`.
+  - **Minimal P2 UI Status Polish (`vaidh_app/web/app.py`, `vaidh_app/web/index.html`):**
+    - Persisted compact `grounding_report` (`grounded`, `flags`, `removed_fact_values`, `stale_or_wrong_fact_keys`, `summary_adjusted`, `removed_summary_sentences_count`) + `outcome_reason` + `investigation_outcome` in `ui_chat_messages.meta_json` for BOTH Brief and Investigation turns.
+    - Changed L1-checked active Brief citations from misleading `"needs_qualification"` (amber) to `"l1_verified"` (blue `.dot-info`).
+    - Rendered grounding check summary inside existing collapsible `<details class="adv">` block (no layout redesign!).
+- **Tests Added (`0` live LLM calls):**
+  - `tests/test_v2_anaphora_and_morphology_grounding.py` (`8` tests — integrated from working tree).
+  - `tests/test_v2_1_batch_ab_and_ui_status.py` (`16` tests — semicolon split positive/negative, Scenario 3 `response:v1→v2` + custom workspace `payment_date`, `:vN` suffix & conflict rejection, `_plan_dag` HTTP 400 retry, `llm.py` attempts/429 fast-fail/spillover policy, `claim_evaluator` post-event DB + negative controls, `export_trace_bundle_snapshot`, `PromptOptimizer` L1-only omission rejection, `eval_heldout_harness_v2` `model_id` override, verifier consistency warning, `qualified_finding` vs true abstention, and web API `grounding_report` persistence + `l1_verified` status).
+- **Verification Outputs:**
+  - `python -m pytest tests/ -q` → **`326 passed in 57.36s`** (`0` failures).
+  - `node --check` on extracted `vaidh_app/web/index.html` JS → **`NODE_CHECK_RC=0`**.
+  - Raw-byte frozen manifest (`results/frozen_hashes_manifest.json`) → **`RAW_SHA256_OK=40/40 BAD=[]`**.
+- **Intermediate Failures Caught & Fixed During Testing:**
+  1. `extractor.py` missed `"paid on\n30 March 2026"` (PDF soft newline) & extracted historical recital dates → reused `_unwrap_soft_linebreaks` + `_REVISION_RECITAL_RE`.
+  2. `fact_grounder.py` left `"The respondent says..."` and anaphoric `"It states that..."` as `speaker_class="unspecified"`, missing `allegation_marked_verified` → extended `_PARTY_ALLEGATION_RE` + anaphoric `speaker_class` inheritance.
+  3. `extractor.py` classified `"payment of USD 145,000 was made on 2027-08-14"` as `event_date` instead of `payment_date` → added generic payment-date cues.
+- **Experiments Run:** `0` live LLM calls (stopped offline per user instructions).
+- **Codex Review Status:** **`READY_FOR_REVIEW`** (`7922550`)
+
 ### Entry 013 — `v2.0-phase3-freeze` (`70019cc`) Full Live Evaluation Sweep (`results/post_eval_v2/`)
 - **Date / Time (IST):** `2026-12-29 23:20 IST`
 - **Priority / Scope:** Phase 3 frozen live evaluation (zero implementation changes during sweep; tagged **`v2.0-phase3-freeze`** at `70019cc` after Codex **`GO`** in `docs/REVIEW_HANDOFF.md`).
