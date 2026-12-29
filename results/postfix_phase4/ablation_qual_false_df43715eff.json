@@ -1,0 +1,132 @@
+{
+  "stage": "post_fix_rerun",
+  "provenance": {
+    "code_sha": "de1c63e570e9",
+    "dirty": false,
+    "runner_hash": "87e0c4de3fbf888b0e9cc4d11fd406552bc3c66369df5a7f88d690763313dd08",
+    "input_hash": "1b8e48d8f6fff283b4613b47420c545ccc14ad2b34fcaec57da6ac0e3dc34774",
+    "prompt_hash": "4b5fc3f2c740a77765909bc3b8b5ede2ab39c277c68e0a137efe0e4e9fd14e75",
+    "config_hash": "fcd6fcdf8233ef77f41a093e18a63e77839dd7045e2701dcc7c21dc87c0b6547",
+    "composite_hash": "df43715effb99c35c1c3c5d70c08dee5062f65d22e7589943c2492b46634d417"
+  },
+  "fresh_inference": true,
+  "cost": null,
+  "rows": [
+    {
+      "arm_id": "R02:graph_repair_experiential",
+      "question_id": "R02",
+      "strategy": "graph_repair_experiential",
+      "use_qual_compression": false,
+      "model": "openai/gpt-oss-120b",
+      "outcome": "success",
+      "full_answer": {
+        "outcome": "success",
+        "summary": "The supplied synthetic documents are not judgments and therefore do not support the proposition that financial difficulty automatically invalidates a full‑and‑final settlement. The factual matrix shows a commercial payment dispute where the parties disagree on whether payment was made and whether a no‑dues certificate was signed voluntarily, not on the debtor’s financial hardship. Consequently, the rule remains unsupported by the current evidence and further factual and legal material is required before the draft argument can rely on case law.",
+        "facts": {
+          "invoice_id": "INV-2026-017",
+          "invoice_amount": "INR 480,000",
+          "payment_claimed_by_petitioner": "INR 400,000 unpaid (petitioner received INR 80,000)",
+          "respondent_claim": "Full payment of INR 480,000 made on 30 March 2026 (TXN-CEDAR-17)",
+          "no_dues_certificate_date": "29 March 2026",
+          "certificate_signing_context": "Petitioner alleges it was demanded; respondent alleges it was voluntary",
+          "meeting_date": "7 April 2026",
+          "pending_evidence": "Bank statements or payment advice to confirm actual receipt of INR 480,000"
+        },
+        "evidence_ids": [
+          "matter-a-petition",
+          "matter-a-response",
+          "matter-a-meeting"
+        ],
+        "counter_evidence_ids": [
+          "matter-a-petition",
+          "matter-a-response",
+          "matter-a-meeting"
+        ],
+        "rejected_evidence_ids": [],
+        "clarification_questions": [
+          "Can you provide the specific judgments or case law that the draft intends to rely on regarding financial difficulty invalidating settlements?",
+          "Is there any bank‑statement or payment‑advice evidence confirming whether the INR 480,000 was actually transferred?",
+          "Do any of the parties assert that the no‑dues certificate was signed under duress or financial pressure, and is there documentary proof of such pressure?",
+          "Are there any statutory provisions or contractual clauses in PO‑2026‑17 that address the effect of a no‑dues certificate on settlement enforceability?"
+        ]
+      },
+      "active_memory_keys": [
+        "claimed_amount",
+        "claimed_amount:inv-2026-017",
+        "event_date"
+      ],
+      "historical_stale_memory_keys": [
+        "event_date",
+        "claimed_amount",
+        "event_date",
+        "claimed_amount:inv-2026-017",
+        "event_date",
+        "event_date"
+      ],
+      "context_chars": 3683,
+      "original_chars": 6120,
+      "compression_ratio": 0.6018,
+      "user_context_sha256": "a61b837a97c40f47",
+      "critical_qualification_retained": false,
+      "input_tokens": 2502,
+      "output_tokens": 728,
+      "total_tokens": 3230,
+      "model_calls": 2,
+      "run_dir": "runs/postfix_phase4/ablation_qual_false_R02_graph_repair_experiential_df43715e"
+    },
+    {
+      "arm_id": "R03:graph_repair_experiential",
+      "question_id": "R03",
+      "strategy": "graph_repair_experiential",
+      "use_qual_compression": false,
+      "model": "openai/gpt-oss-120b",
+      "outcome": "success",
+      "full_answer": {
+        "outcome": "success",
+        "summary": "The corrected response (matter‑a‑response v2) revises the payment date from 28 Mar 2026 to 30 Mar 2026 and reiterates that the full INR 480,000 invoice was paid (TXN‑CEDAR‑17). The petition still asserts only INR 80,000 was received and that INR 400,000 remains unpaid. Both parties agree the no‑dues certificate is dated 29 Mar 2026, but dispute whether it was signed voluntarily or under pressure. The key missing evidence is the bank transaction record/pay‑advice confirming the INR 480,000 transfer and the original no‑dues certificate. Until that material is produced, the dispute over the outstanding amount and the effect of the certificate remains unresolved. No enforcement, arbitration or court filing has been authorised yet.",
+        "facts": {
+          "invoice_amount": "INR 480,000",
+          "invoice_number": "INV‑2026‑017",
+          "payment_date_claimed_by_respondent": "2026‑03‑30 (corrected in response v2)",
+          "payment_reference": "TXN‑CEDAR‑17 (asserted by respondent)",
+          "amount_received_by_petitioner": "INR 80,000 (petitioner’s assertion)",
+          "amount_outstanding_claimed_by_petitioner": "INR 400,000 (derived from invoice‑received)",
+          "no_dues_certificate_date": "2026‑03‑29",
+          "no_dues_certificate_voluntary_status": "disputed – respondent says voluntary, petitioner says pressured",
+          "meeting_date": "2026‑04‑07",
+          "action_items_from_meeting": "Petitioner to obtain bank statement entries and payment advice by 10 Apr"
+        },
+        "evidence_ids": [],
+        "counter_evidence_ids": [],
+        "rejected_evidence_ids": [],
+        "clarification_questions": []
+      },
+      "active_memory_keys": [
+        "claimed_amount",
+        "claimed_amount:inv-2026-017",
+        "event_date"
+      ],
+      "historical_stale_memory_keys": [
+        "event_date",
+        "claimed_amount",
+        "event_date",
+        "claimed_amount:inv-2026-017",
+        "event_date",
+        "claimed_amount:inv-2026-017",
+        "event_date",
+        "event_date",
+        "event_date"
+      ],
+      "context_chars": 3683,
+      "original_chars": 6120,
+      "compression_ratio": 0.6018,
+      "user_context_sha256": "a88e03ef4f3f83a7",
+      "critical_qualification_retained": false,
+      "input_tokens": 2926,
+      "output_tokens": 1024,
+      "total_tokens": 3950,
+      "model_calls": 2,
+      "run_dir": "runs/postfix_phase4/ablation_qual_false_R03_graph_repair_experiential_df43715e"
+    }
+  ]
+}

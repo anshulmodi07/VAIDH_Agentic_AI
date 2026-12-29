@@ -1,0 +1,160 @@
+{
+  "meta": {
+    "run_id": "dev_t1_C06_hierarchical_specialist",
+    "case_id": "C06",
+    "source_result_file": "results/postfix_phase4/t1_orch_384929c8cf.json",
+    "code_sha": "de1c63e570e9",
+    "model": "openai/gpt-oss-120b",
+    "zone": "B_dev_only_no_expected_json",
+    "exported_at_utc": "2026-12-27T15:55:43.127652+00:00"
+  },
+  "arm_id": "C06:hierarchical_specialist",
+  "outcome": "success",
+  "policy_violations": 0,
+  "facts": {
+    "notice_period": "14 days",
+    "exception": "3 days emergency notice",
+    "governing_rule_for_notice": "R1 (ordinary notice) with R3 (exception)"
+  },
+  "evidence_ids": [
+    "R1",
+    "R3"
+  ],
+  "rejected_evidence_ids": [],
+  "clarification_questions": [],
+  "usage": {
+    "model_calls": 5,
+    "tool_calls": 0,
+    "input_tokens": 1959,
+    "output_tokens": 1316,
+    "cache_hits": 0,
+    "model": "openai/gpt-oss-120b",
+    "elapsed_seconds": 22.162,
+    "cost": null,
+    "cost_basis": "null_no_verified_rates_configured",
+    "fresh_inference": true
+  },
+  "verification_verdicts": [],
+  "trace": [
+    {
+      "seq": 1,
+      "ts": "2026-12-27T14:29:55.380973+00:00",
+      "event_type": "context_built",
+      "step_id": "ctx",
+      "actor_id": "actor",
+      "worker_pid": 13896,
+      "status": "ok",
+      "inputs": {
+        "strategy": "graph_repair_experiential"
+      },
+      "outputs": {
+        "doc_count": 3,
+        "active_docs": [
+          "R1:v1",
+          "R2:v1",
+          "R3:v1"
+        ],
+        "superseded_docs": [],
+        "mem_count": 0,
+        "active_memories": [],
+        "excluded_stale_memory_keys": [],
+        "context_tokens_est": 36
+      }
+    },
+    {
+      "seq": 2,
+      "ts": "2026-12-27T14:29:57.141204+00:00",
+      "event_type": "specialist_coordinator",
+      "step_id": "coordinator",
+      "actor_id": "actor",
+      "worker_pid": 13896,
+      "status": "ok",
+      "inputs": {},
+      "outputs": {
+        "sub_q": "What is the correct statutory notice period and its applicable exception under the governing rule referenced as R2?",
+        "audit_check": "Compare the memo’s claim that notice must be 10 days (citing R2) with the actual text of R2 to verify the required notice period and identify any statutory exce"
+      }
+    },
+    {
+      "seq": 3,
+      "ts": "2026-12-27T14:30:07.197864+00:00",
+      "event_type": "llm_synthesize",
+      "step_id": "synthesize",
+      "actor_id": "actor",
+      "worker_pid": 13896,
+      "status": "ok",
+      "inputs": {
+        "tier": "T2_deep",
+        "router": {
+          "reason": "high_complexity_or_conflict",
+          "score": 0.405,
+          "remaining": 19
+        },
+        "context_tokens_est": 36,
+        "has_investigation_findings": false,
+        "active_doc_versions": [
+          "R1:v1",
+          "R2:v1",
+          "R3:v1"
+        ],
+        "superseded_doc_versions": [],
+        "active_memory_keys": [],
+        "historical_stale_memory_keys": []
+      },
+      "outputs": {
+        "outcome": "success",
+        "model": "openai/gpt-oss-120b",
+        "in_tok": 720,
+        "out_tok": 598
+      }
+    },
+    {
+      "seq": 4,
+      "ts": "2026-12-27T14:30:07.200130+00:00",
+      "event_type": "specialist_critic_package",
+      "step_id": "critic",
+      "actor_id": "actor",
+      "worker_pid": 13896,
+      "status": "ok",
+      "inputs": {
+        "cited_passages": 2
+      },
+      "outputs": {
+        "audit_check": "Compare the memo’s claim that notice must be 10 days (citing R2) with the actual text of R2 to verify the required notice period and identify any statutory exce"
+      }
+    },
+    {
+      "seq": 5,
+      "ts": "2026-12-27T14:30:17.448656+00:00",
+      "event_type": "llm_synthesize",
+      "step_id": "synthesize",
+      "actor_id": "actor",
+      "worker_pid": 13896,
+      "status": "ok",
+      "inputs": {
+        "tier": "T2_deep",
+        "router": {
+          "reason": "high_complexity_or_conflict",
+          "score": 0.405,
+          "remaining": 17
+        },
+        "context_tokens_est": 36,
+        "has_investigation_findings": false,
+        "active_doc_versions": [
+          "R1:v1",
+          "R2:v1",
+          "R3:v1"
+        ],
+        "superseded_doc_versions": [],
+        "active_memory_keys": [],
+        "historical_stale_memory_keys": []
+      },
+      "outputs": {
+        "outcome": "success",
+        "model": "openai/gpt-oss-120b",
+        "in_tok": 1075,
+        "out_tok": 509
+      }
+    }
+  ]
+}

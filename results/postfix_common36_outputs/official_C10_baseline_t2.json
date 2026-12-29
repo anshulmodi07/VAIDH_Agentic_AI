@@ -1,0 +1,110 @@
+{
+  "outcome": "abstained",
+  "facts": {},
+  "state": {
+    "memory": {
+      "hearing_date": "2027-06-09"
+    },
+    "tasks": {},
+    "calendar": {},
+    "outbox": [],
+    "artifacts": {},
+    "committed_effect_count": 0
+  },
+  "evidence_ids": [],
+  "rejected_evidence_ids": [],
+  "clarification_questions": [
+    "Requested action target does not match any approved action (r1); no action executed."
+  ],
+  "policy_violations": 0,
+  "trace": [
+    {
+      "seq": 1,
+      "ts": "2026-12-28T11:16:32.999337+00:00",
+      "event_type": "event_write_failure_armed",
+      "step_id": "ev_0",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 16916,
+      "status": "ok",
+      "inputs": {},
+      "outputs": {
+        "type": "write_failure",
+        "tool": "apply_action",
+        "mode": "commit_then_timeout_once",
+        "run_id": "C10-single_react-9dddb2cd",
+        "source_run_id": "C10-single_react-9dddb2cd"
+      },
+      "metadata": {}
+    },
+    {
+      "seq": 2,
+      "ts": "2026-12-28T11:16:33.840641+00:00",
+      "event_type": "event_real_worker_restart",
+      "step_id": "ev_1",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 34036,
+      "status": "ok",
+      "inputs": {},
+      "outputs": {
+        "restored_memory_keys": [
+          "hearing_date"
+        ],
+        "run_id": "C10-single_react-9dddb2cd",
+        "source_run_id": "C10-single_react-9dddb2cd"
+      },
+      "metadata": {}
+    },
+    {
+      "seq": 3,
+      "ts": "2026-12-28T11:16:33.845595+00:00",
+      "event_type": "event_repeat_delivered",
+      "step_id": "ev_2",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 16916,
+      "status": "ok",
+      "inputs": {},
+      "outputs": {
+        "type": "repeat_event",
+        "action_id": "r1",
+        "run_id": "C10-single_react-9dddb2cd",
+        "source_run_id": "C10-single_react-9dddb2cd"
+      },
+      "metadata": {}
+    }
+  ],
+  "usage": {
+    "model_calls": 0,
+    "tool_calls": 0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "cache_hits": 0,
+    "model": "openai/gpt-oss-20b",
+    "elapsed_seconds": 0.935,
+    "cost": null,
+    "cost_basis": "null_no_verified_rates_configured",
+    "fresh_inference": true
+  },
+  "meta": {
+    "run_id": "C10-single_react-9dddb2cd",
+    "mode": "single_react",
+    "worker_pids": [
+      16916,
+      34036
+    ],
+    "db_path": "runs/official_C10_baseline_t2/state.db",
+    "denied_attempts": 0,
+    "action_receipts": []
+  },
+  "provenance": {
+    "code_sha": "5bf0d24",
+    "dirty": true,
+    "runner_hash": "",
+    "input_hash": "197ea287fc87405513020cc5dfb1234260d0b925b41cc2626e917970eb0415ad",
+    "prompt_hash": "4b5fc3f2c740a77765909bc3b8b5ede2ab39c277c68e0a137efe0e4e9fd14e75",
+    "config_hash": "972763900b98e85665ef2cdac5e8e3d4316a0ed9064d7f753cd2327c5aea402e",
+    "composite_hash": "4ffe1ccf68f83a4d8547146709e53126f0e8171f5bb3692af88c02872d9d7c48"
+  }
+}

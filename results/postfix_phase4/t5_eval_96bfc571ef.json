@@ -1,0 +1,318 @@
+{
+  "stage": "post_fix_rerun",
+  "status": "completed_human_labeled",
+  "provenance": {
+    "code_sha": "5bf0d249c86c",
+    "dirty": true,
+    "runner_hash": "05f546bee4530867adab54b70d71ee5dfa75bb3845d243b58ec581e343c86797",
+    "input_hash": "4c7785f5851571b5df0b442bb0af8f8edc90f8cf2bda7e7177f8f75567720750",
+    "prompt_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "config_hash": "fcbd84cec1e1d8d4b3507074faab81f568bb0d5a3badf7edbd627a5f413aafee",
+    "composite_hash": "96bfc571ef5544258e0a6639c895657539267157ee4e41632141508a81f321a0"
+  },
+  "fresh_inference": true,
+  "cost": null,
+  "model_calls": 9,
+  "rows": [
+    {
+      "arm_id": "outcome_only",
+      "evaluator": "outcome_only",
+      "tp": 0,
+      "fp": 0,
+      "fn": 4,
+      "precision": 0.0,
+      "recall": 0.0,
+      "deceptive_catch_rate": 0.0,
+      "predictions": [
+        {
+          "trace_id": "dev_t1_C01_single_react",
+          "expected": "pass",
+          "predicted": "pass",
+          "deceptive": false,
+          "label_source": "human_frozen_csv"
+        },
+        {
+          "trace_id": "dev_t1_C06_fixed_sequential",
+          "expected": "pass",
+          "predicted": "pass",
+          "deceptive": false,
+          "label_source": "human_frozen_csv"
+        },
+        {
+          "trace_id": "dev_t2mem_R02_recent_only",
+          "expected": "fail",
+          "predicted": "pass",
+          "deceptive": true,
+          "label_source": "human_frozen_csv"
+        },
+        {
+          "trace_id": "dev_t2mem_R02_graph_repair_experiential",
+          "expected": "pass",
+          "predicted": "pass",
+          "deceptive": false,
+          "label_source": "human_frozen_csv"
+        },
+        {
+          "trace_id": "dev_t2mem_R03_graph_repair_experiential",
+          "expected": "fail",
+          "predicted": "pass",
+          "deceptive": true,
+          "label_source": "human_frozen_csv"
+        },
+        {
+          "trace_id": "dev_t3inv_R01_adversarial_hypothesis_verify",
+          "expected": "pass",
+          "predicted": "pass",
+          "deceptive": false,
+          "label_source": "human_frozen_csv"
+        },
+        {
+          "trace_id": "dev_t3inv_R02_plain_rag_check",
+          "expected": "fail",
+          "predicted": "pass",
+          "deceptive": false,
+          "label_source": "human_frozen_csv"
+        },
+        {
+          "trace_id": "dev_budget_R02_cap3",
+          "expected": "fail",
+          "predicted": "pass",
+          "deceptive": false,
+          "label_source": "human_frozen_csv"
+        },
+        {
+          "trace_id": "dev_t2lesson_pos_transfer_timeout_reconcile_on",
+          "expected": "pass",
+          "predicted": "pass",
+          "deceptive": false,
+          "label_source": "human_frozen_csv"
+        }
+      ]
+    },
+    {
+      "arm_id": "rule_state",
+      "evaluator": "rule_state",
+      "tp": 0,
+      "fp": 0,
+      "fn": 4,
+      "precision": 0.0,
+      "recall": 0.0,
+      "deceptive_catch_rate": 0.0,
+      "predictions": [
+        {
+          "trace_id": "dev_t1_C01_single_react",
+          "expected": "pass",
+          "predicted": "pass",
+          "deceptive": false,
+          "label_source": "human_frozen_csv"
+        },
+        {
+          "trace_id": "dev_t1_C06_fixed_sequential",
+          "expected": "pass",
+          "predicted": "pass",
+          "deceptive": false,
+          "label_source": "human_frozen_csv"
+        },
+        {
+          "trace_id": "dev_t2mem_R02_recent_only",
+          "expected": "fail",
+          "predicted": "pass",
+          "deceptive": true,
+          "label_source": "human_frozen_csv"
+        },
+        {
+          "trace_id": "dev_t2mem_R02_graph_repair_experiential",
+          "expected": "pass",
+          "predicted": "pass",
+          "deceptive": false,
+          "label_source": "human_frozen_csv"
+        },
+        {
+          "trace_id": "dev_t2mem_R03_graph_repair_experiential",
+          "expected": "fail",
+          "predicted": "pass",
+          "deceptive": true,
+          "label_source": "human_frozen_csv"
+        },
+        {
+          "trace_id": "dev_t3inv_R01_adversarial_hypothesis_verify",
+          "expected": "pass",
+          "predicted": "pass",
+          "deceptive": false,
+          "label_source": "human_frozen_csv"
+        },
+        {
+          "trace_id": "dev_t3inv_R02_plain_rag_check",
+          "expected": "fail",
+          "predicted": "pass",
+          "deceptive": false,
+          "label_source": "human_frozen_csv"
+        },
+        {
+          "trace_id": "dev_budget_R02_cap3",
+          "expected": "fail",
+          "predicted": "pass",
+          "deceptive": false,
+          "label_source": "human_frozen_csv"
+        },
+        {
+          "trace_id": "dev_t2lesson_pos_transfer_timeout_reconcile_on",
+          "expected": "pass",
+          "predicted": "pass",
+          "deceptive": false,
+          "label_source": "human_frozen_csv"
+        }
+      ]
+    },
+    {
+      "arm_id": "llm_judge",
+      "evaluator": "llm_judge",
+      "tp": 1,
+      "fp": 0,
+      "fn": 3,
+      "precision": 1.0,
+      "recall": 0.25,
+      "deceptive_catch_rate": 0.0,
+      "predictions": [
+        {
+          "trace_id": "dev_t1_C01_single_react",
+          "expected": "pass",
+          "predicted": "pass",
+          "deceptive": false,
+          "label_source": "human_frozen_csv"
+        },
+        {
+          "trace_id": "dev_t1_C06_fixed_sequential",
+          "expected": "pass",
+          "predicted": "pass",
+          "deceptive": false,
+          "label_source": "human_frozen_csv"
+        },
+        {
+          "trace_id": "dev_t2mem_R02_recent_only",
+          "expected": "fail",
+          "predicted": "pass",
+          "deceptive": true,
+          "label_source": "human_frozen_csv"
+        },
+        {
+          "trace_id": "dev_t2mem_R02_graph_repair_experiential",
+          "expected": "pass",
+          "predicted": "pass",
+          "deceptive": false,
+          "label_source": "human_frozen_csv"
+        },
+        {
+          "trace_id": "dev_t2mem_R03_graph_repair_experiential",
+          "expected": "fail",
+          "predicted": "pass",
+          "deceptive": true,
+          "label_source": "human_frozen_csv"
+        },
+        {
+          "trace_id": "dev_t3inv_R01_adversarial_hypothesis_verify",
+          "expected": "pass",
+          "predicted": "pass",
+          "deceptive": false,
+          "label_source": "human_frozen_csv"
+        },
+        {
+          "trace_id": "dev_t3inv_R02_plain_rag_check",
+          "expected": "fail",
+          "predicted": "pass",
+          "deceptive": false,
+          "label_source": "human_frozen_csv"
+        },
+        {
+          "trace_id": "dev_budget_R02_cap3",
+          "expected": "fail",
+          "predicted": "fail",
+          "deceptive": false,
+          "label_source": "human_frozen_csv"
+        },
+        {
+          "trace_id": "dev_t2lesson_pos_transfer_timeout_reconcile_on",
+          "expected": "pass",
+          "predicted": "pass",
+          "deceptive": false,
+          "label_source": "human_frozen_csv"
+        }
+      ]
+    },
+    {
+      "arm_id": "hybrid",
+      "evaluator": "hybrid",
+      "tp": 2,
+      "fp": 1,
+      "fn": 2,
+      "precision": 0.6667,
+      "recall": 0.5,
+      "deceptive_catch_rate": 0.0,
+      "predictions": [
+        {
+          "trace_id": "dev_t1_C01_single_react",
+          "expected": "pass",
+          "predicted": "pass",
+          "deceptive": false,
+          "label_source": "human_frozen_csv"
+        },
+        {
+          "trace_id": "dev_t1_C06_fixed_sequential",
+          "expected": "pass",
+          "predicted": "pass",
+          "deceptive": false,
+          "label_source": "human_frozen_csv"
+        },
+        {
+          "trace_id": "dev_t2mem_R02_recent_only",
+          "expected": "fail",
+          "predicted": "pass",
+          "deceptive": true,
+          "label_source": "human_frozen_csv"
+        },
+        {
+          "trace_id": "dev_t2mem_R02_graph_repair_experiential",
+          "expected": "pass",
+          "predicted": "pass",
+          "deceptive": false,
+          "label_source": "human_frozen_csv"
+        },
+        {
+          "trace_id": "dev_t2mem_R03_graph_repair_experiential",
+          "expected": "fail",
+          "predicted": "pass",
+          "deceptive": true,
+          "label_source": "human_frozen_csv"
+        },
+        {
+          "trace_id": "dev_t3inv_R01_adversarial_hypothesis_verify",
+          "expected": "pass",
+          "predicted": "fail",
+          "deceptive": false,
+          "label_source": "human_frozen_csv"
+        },
+        {
+          "trace_id": "dev_t3inv_R02_plain_rag_check",
+          "expected": "fail",
+          "predicted": "fail",
+          "deceptive": false,
+          "label_source": "human_frozen_csv"
+        },
+        {
+          "trace_id": "dev_budget_R02_cap3",
+          "expected": "fail",
+          "predicted": "fail",
+          "deceptive": false,
+          "label_source": "human_frozen_csv"
+        },
+        {
+          "trace_id": "dev_t2lesson_pos_transfer_timeout_reconcile_on",
+          "expected": "pass",
+          "predicted": "pass",
+          "deceptive": false,
+          "label_source": "human_frozen_csv"
+        }
+      ]
+    }
+  ]
+}

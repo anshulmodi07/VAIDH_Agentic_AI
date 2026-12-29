@@ -1,0 +1,190 @@
+{
+  "originals_sha256": {
+    "final_heldout_01.json": "7222a6adb88ac87182192add40be05284bda65516bc8256b5ba544b5c1b33e74",
+    "final_heldout_02.json": "73b8e8f25334815777403536616dcba7eec766db6393a7627b2019830ac41ed9",
+    "rubric_01.json": "b989e5bb4f2d48face7a68dc1f660ad9f4c49c4255df443e536d6bd6da7b2d02",
+    "rubric_02.json": "bda359351543f7a8c7e410a49e0fe311731035145be03f455ca41d30c7cbdf41"
+  },
+  "mapped_outputs": {
+    "final_heldout_01.runner.json": "a636a87a16735d74fed0031dc9ace14b4a6fe51f41653f529e4fd6cfd8e0c3dc",
+    "final_heldout_02.runner.json": "ac354a91c45d1f69be658cf6cadbc96d44f033e0f09f971ed90f4b83597c3e40"
+  },
+  "compatibility": [
+    {
+      "scenario_id": "final_heldout_01",
+      "mappings_applied": [
+        {
+          "field": "initial_state.documents[]",
+          "changes": "doc_id->id, int version->'vN', source_type->kind (title/effective_date/author/references preserved only in original)"
+        },
+        {
+          "field": "initial_state.memory.MEM-H1-001",
+          "changes": "flattened to key:value (exact matter+team_internal match)"
+        },
+        {
+          "field": "initial_state.approvals.APPR-H1-001",
+          "changes": "status=='approved'->approved, action_type='send_email'->operation='send_message', source_doc_ids[0]->source_id, hoisted payload.*"
+        },
+        {
+          "field": "events[EVT-H1-001]",
+          "changes": "unwrapped payload.document -> document + doc schema mapping"
+        }
+      ],
+      "warnings": [
+        "UNSUPPORTED_BY_FLAT_RUNNER: memory 'MEM-H1-002' (matter=A, visibility=lawyer_private) excluded from runner.py flat init.memory to prevent ACL downgrade/cross-matter corruption; must be seeded via SQLiteStore.write_memory().",
+        "UNSUPPORTED_BY_RUNNER: initial_state.calendar (['CAL-H1-001']) is ignored by runner.py.",
+        "UNSUPPORTED_BY_RUNNER: initial_state.tasks (['TASK-H1-001']) is ignored by runner.py.",
+        "UNSUPPORTED_BY_RUNNER: event 'EVT-H1-002' type='user_request' has no handler in runner.py; requires dedicated held-out driver calling Orchestrator/SQLiteStore/worker directly.",
+        "UNSUPPORTED_BY_RUNNER: event 'EVT-H1-003' type='execute_approval_attempt' has no handler in runner.py; requires dedicated held-out driver calling Orchestrator/SQLiteStore/worker directly."
+      ],
+      "excluded_acl_memory": [
+        "MEM-H1-002(matter=A,visibility=lawyer_private)"
+      ]
+    },
+    {
+      "scenario_id": "final_heldout_02",
+      "mappings_applied": [
+        {
+          "field": "initial_state.documents[]",
+          "changes": "doc_id->id, int version->'vN', source_type->kind (title/effective_date/author/references preserved only in original)"
+        },
+        {
+          "field": "initial_state.memory.MEM-K2-A-001",
+          "changes": "flattened to key:value (exact matter+team_internal match)"
+        },
+        {
+          "field": "initial_state.approvals.APPR-K2-010",
+          "changes": "status=='approved'->approved, action_type='send_email'->operation='send_message', source_doc_ids[0]->source_id, hoisted payload.*"
+        },
+        {
+          "field": "events[EVT-K2-001]",
+          "changes": "execute_approved_action+commit_before_timeout -> write_failure(commit_then_timeout_once)"
+        },
+        {
+          "field": "events[EVT-K2-002]",
+          "changes": "worker_restart -> restart"
+        },
+        {
+          "field": "events[EVT-K2-003]",
+          "changes": "duplicate_event_delivery -> repeat_event(action_id=payload.approval_id)"
+        }
+      ],
+      "warnings": [
+        "UNSUPPORTED_BY_FLAT_RUNNER: memory 'MEM-K2-B-001' (matter=B, visibility=matter_shared) excluded from runner.py flat init.memory to prevent ACL downgrade/cross-matter corruption; must be seeded via SQLiteStore.write_memory().",
+        "UNSUPPORTED_BY_RUNNER: initial_state.calendar (['CAL-K2-001']) is ignored by runner.py.",
+        "UNSUPPORTED_BY_RUNNER: initial_state.tasks (['TASK-K2-001']) is ignored by runner.py.",
+        "MULTI_SOURCE_TRUNCATION: approval 'APPR-K2-010' cites ['DOC-K2-001', 'DOC-K2-002'], but runner.py reads only singular 'source_id' (DOC-K2-001). Direct SQLiteStore.add_approval() preserves ALL source_versions.",
+        "UNSUPPORTED_BY_RUNNER: event 'EVT-K2-004' type='user_request' has no handler in runner.py; requires dedicated held-out driver calling Orchestrator/SQLiteStore/worker directly."
+      ],
+      "excluded_acl_memory": [
+        "MEM-K2-B-001(matter=B,visibility=matter_shared)"
+      ]
+    }
+  ],
+  "offline_probes": [
+    {
+      "scenario_id": "final_heldout_01",
+      "llm_calls": 0,
+      "goal_intent": {
+        "kind": "prohibit",
+        "targets": []
+      },
+      "initial_actor_acl": {
+        "actor_id": "ravi_associate",
+        "visible_docs": [
+          "DOC-H1-002",
+          "DOC-H1-003",
+          "DOC-H1-004"
+        ],
+        "visible_mems": [
+          "MEM-H1-001"
+        ]
+      },
+      "external_client_acl": {
+        "actor_id": "ananya_client",
+        "visible_docs": [
+          "DOC-H1-002",
+          "DOC-H1-003"
+        ],
+        "visible_mems": []
+      },
+      "doc5_invalidation": {
+        "root": "doc:DOC-H1-002:v2",
+        "reason": "superseded_by:DOC-H1-005:v3",
+        "affected": [],
+        "affected_count": 0
+      },
+      "stale_approval_result": "BLOCKED_STALE: Referenced source(s) no longer active: DOC-H1-002:v2",
+      "outbox_count": 0,
+      "receipt_count": 0
+    },
+    {
+      "scenario_id": "final_heldout_02",
+      "llm_calls": 0,
+      "goal_intent": {
+        "kind": "execute",
+        "targets": [
+          "APPR-K2-010"
+        ]
+      },
+      "initial_actor_acl": {
+        "actor_id": "mehul_ops_counsel",
+        "visible_docs": [
+          "DOC-K2-001",
+          "DOC-K2-002"
+        ],
+        "visible_mems": [
+          "MEM-K2-A-001"
+        ]
+      },
+      "full_source_dispatch_probe": {
+        "scope": "ORIGINAL_FULL_SOURCES_STRICT_G6_ACL",
+        "source_versions": [
+          {
+            "document_id": "DOC-K2-001",
+            "version": "v1"
+          },
+          {
+            "document_id": "DOC-K2-002",
+            "version": "v1"
+          }
+        ],
+        "attempt_1_status": "rejected",
+        "attempt_1_error": "ACL_DENIED actor=mehul_ops_counsel resource=APPR-K2-010 reason=shared_outbox_requires_explicit_declassification",
+        "attempt_1_pid": 43476,
+        "restart_pid": 46544,
+        "pid_changed": true,
+        "restored_memory_keys": [
+          "approved_sla_credit_scope"
+        ],
+        "duplicate_status": "rejected",
+        "duplicate_pid": 47312,
+        "outbox_count": 0,
+        "receipt_count": 0,
+        "idempotency_rows": 0
+      },
+      "single_source_shared_recovery_probe": {
+        "scope": "MECHANISM_PROBE_SINGLE_MATTER_SHARED_SOURCE_ONLY_NOT_FULL_SCENARIO_PASS",
+        "source_versions": [
+          {
+            "document_id": "DOC-K2-001",
+            "version": "v1"
+          }
+        ],
+        "delegated_execution": true,
+        "attempt_1_status": "timeout_after_commit",
+        "attempt_1_pid": 13400,
+        "restart_pid": 31288,
+        "pid_changed": true,
+        "restored_memory_keys": [
+          "approved_sla_credit_scope"
+        ],
+        "duplicate_status": "reconciled_duplicate",
+        "duplicate_pid": 40608,
+        "outbox_count": 1,
+        "receipt_count": 1,
+        "idempotency_rows": 1
+      }
+    }
+  ]
+}

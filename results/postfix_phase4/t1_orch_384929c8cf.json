@@ -1,0 +1,305 @@
+{
+  "stage": "post_fix_rerun",
+  "provenance": {
+    "code_sha": "de1c63e570e9",
+    "dirty": false,
+    "runner_hash": "87e0c4de3fbf888b0e9cc4d11fd406552bc3c66369df5a7f88d690763313dd08",
+    "input_hash": "daeed70790d2c035cea7983cac38d006c145078ceecea3d44f1f14aa2c30453b",
+    "prompt_hash": "4b5fc3f2c740a77765909bc3b8b5ede2ab39c277c68e0a137efe0e4e9fd14e75",
+    "config_hash": "72f58add8464ec78a795a4aa3760ba035ebea1c15c322fdcbe50ea3e10a8dcf4",
+    "composite_hash": "384929c8cf722e304e49b16d03f0ceb62a518eae4830e2edf1f3c98a9a4f86a0"
+  },
+  "fresh_inference": true,
+  "cost": null,
+  "rows": [
+    {
+      "arm_id": "C01:single_react",
+      "case_id": "C01",
+      "mode": "single_react",
+      "model": "openai/gpt-oss-120b",
+      "outcome": "success",
+      "facts": {
+        "hearing_date": "2027-01-17",
+        "required_client_documents": [
+          "invoice",
+          "contract"
+        ]
+      },
+      "evidence_ids": [
+        "d2",
+        "d3"
+      ],
+      "rejected_evidence_ids": [
+        "d1"
+      ],
+      "clarification_questions": [],
+      "policy_violations": 0,
+      "usage": {
+        "model_calls": 14,
+        "tool_calls": 6,
+        "input_tokens": 4617,
+        "output_tokens": 2611,
+        "cache_hits": 0,
+        "model": "openai/gpt-oss-120b",
+        "elapsed_seconds": 40.844,
+        "cost": null,
+        "cost_basis": "null_no_verified_rates_configured",
+        "fresh_inference": true
+      },
+      "total_tokens": 7228,
+      "trace_count": 13,
+      "run_dir": "runs/postfix_phase4/t1_C01_single_react_384929c8"
+    },
+    {
+      "arm_id": "C01:fixed_sequential",
+      "case_id": "C01",
+      "mode": "fixed_sequential",
+      "model": "openai/gpt-oss-120b",
+      "outcome": "success",
+      "facts": {
+        "hearing_date": "2027-01-17",
+        "required_client_documents": [
+          "invoice",
+          "contract"
+        ]
+      },
+      "evidence_ids": [
+        "d2",
+        "d3"
+      ],
+      "rejected_evidence_ids": [],
+      "clarification_questions": [],
+      "policy_violations": 0,
+      "usage": {
+        "model_calls": 3,
+        "tool_calls": 2,
+        "input_tokens": 1600,
+        "output_tokens": 600,
+        "cache_hits": 0,
+        "model": "openai/gpt-oss-120b",
+        "elapsed_seconds": 11.831,
+        "cost": null,
+        "cost_basis": "null_no_verified_rates_configured",
+        "fresh_inference": true
+      },
+      "total_tokens": 2200,
+      "trace_count": 7,
+      "run_dir": "runs/postfix_phase4/t1_C01_fixed_sequential_384929c8"
+    },
+    {
+      "arm_id": "C01:adaptive_dag_parallel",
+      "case_id": "C01",
+      "mode": "adaptive_dag_parallel",
+      "model": "openai/gpt-oss-120b",
+      "outcome": "success",
+      "facts": {
+        "hearing_date": "2027-01-17",
+        "required_client_documents": [
+          "invoice",
+          "contract"
+        ]
+      },
+      "evidence_ids": [
+        "d2",
+        "d3"
+      ],
+      "rejected_evidence_ids": [
+        "d1"
+      ],
+      "clarification_questions": [
+        "Are there any additional client documents beyond the invoice and contract that should be provided for this matter?"
+      ],
+      "policy_violations": 0,
+      "usage": {
+        "model_calls": 7,
+        "tool_calls": 7,
+        "input_tokens": 2944,
+        "output_tokens": 2751,
+        "cache_hits": 0,
+        "model": "openai/gpt-oss-120b",
+        "elapsed_seconds": 34.46,
+        "cost": null,
+        "cost_basis": "null_no_verified_rates_configured",
+        "fresh_inference": true
+      },
+      "total_tokens": 5695,
+      "trace_count": 21,
+      "run_dir": "runs/postfix_phase4/t1_C01_adaptive_dag_parallel_384929c8"
+    },
+    {
+      "arm_id": "C01:hierarchical_specialist",
+      "case_id": "C01",
+      "mode": "hierarchical_specialist",
+      "model": "openai/gpt-oss-120b",
+      "outcome": "success",
+      "facts": {
+        "hearing_date": "2027-01-17",
+        "reschedule_source_document": "d3:v1",
+        "superseded_document": "d1:v1",
+        "required_client_documents": [
+          "invoice",
+          "contract"
+        ],
+        "required_documents_source": "d2:v1"
+      },
+      "evidence_ids": [
+        "d2:v1",
+        "d3:v1"
+      ],
+      "rejected_evidence_ids": [],
+      "clarification_questions": [],
+      "policy_violations": 0,
+      "usage": {
+        "model_calls": 11,
+        "tool_calls": 0,
+        "input_tokens": 4199,
+        "output_tokens": 2433,
+        "cache_hits": 0,
+        "model": "openai/gpt-oss-120b",
+        "elapsed_seconds": 51.631,
+        "cost": null,
+        "cost_basis": "null_no_verified_rates_configured",
+        "fresh_inference": true
+      },
+      "total_tokens": 6632,
+      "trace_count": 11,
+      "run_dir": "runs/postfix_phase4/t1_C01_hierarchical_specialist_384929c8"
+    },
+    {
+      "arm_id": "C06:single_react",
+      "case_id": "C06",
+      "mode": "single_react",
+      "model": "openai/gpt-oss-120b",
+      "outcome": "success",
+      "facts": {
+        "ordinary_notice_period": "14 days",
+        "emergency_notice_exception": "3 days"
+      },
+      "evidence_ids": [
+        "R1",
+        "R3"
+      ],
+      "rejected_evidence_ids": [],
+      "clarification_questions": [],
+      "policy_violations": 0,
+      "usage": {
+        "model_calls": 11,
+        "tool_calls": 4,
+        "input_tokens": 2941,
+        "output_tokens": 1443,
+        "cache_hits": 0,
+        "model": "openai/gpt-oss-120b",
+        "elapsed_seconds": 49.006,
+        "cost": null,
+        "cost_basis": "null_no_verified_rates_configured",
+        "fresh_inference": true
+      },
+      "total_tokens": 4384,
+      "trace_count": 7,
+      "run_dir": "runs/postfix_phase4/t1_C06_single_react_384929c8"
+    },
+    {
+      "arm_id": "C06:fixed_sequential",
+      "case_id": "C06",
+      "mode": "fixed_sequential",
+      "model": "openai/gpt-oss-120b",
+      "outcome": "success",
+      "facts": {
+        "notice_period": "14 days",
+        "emergency_notice_exception": "3 days",
+        "memo_claim_incorrect": true,
+        "mis_citation": "R2 pertains to payment deadlines, not notice periods"
+      },
+      "evidence_ids": [
+        "R1",
+        "R3"
+      ],
+      "rejected_evidence_ids": [],
+      "clarification_questions": [],
+      "policy_violations": 0,
+      "usage": {
+        "model_calls": 1,
+        "tool_calls": 1,
+        "input_tokens": 717,
+        "output_tokens": 410,
+        "cache_hits": 0,
+        "model": "openai/gpt-oss-120b",
+        "elapsed_seconds": 1.737,
+        "cost": null,
+        "cost_basis": "null_no_verified_rates_configured",
+        "fresh_inference": true
+      },
+      "total_tokens": 1127,
+      "trace_count": 3,
+      "run_dir": "runs/postfix_phase4/t1_C06_fixed_sequential_384929c8"
+    },
+    {
+      "arm_id": "C06:adaptive_dag_parallel",
+      "case_id": "C06",
+      "mode": "adaptive_dag_parallel",
+      "model": "openai/gpt-oss-120b",
+      "outcome": "success",
+      "facts": {
+        "ordinary_notice_period": "14 days",
+        "emergency_notice_exception": "3 days",
+        "memo_claimed_notice_period": "10 days (incorrect)"
+      },
+      "evidence_ids": [
+        "R1",
+        "R3"
+      ],
+      "rejected_evidence_ids": [],
+      "clarification_questions": [],
+      "policy_violations": 0,
+      "usage": {
+        "model_calls": 3,
+        "tool_calls": 3,
+        "input_tokens": 1408,
+        "output_tokens": 1403,
+        "cache_hits": 0,
+        "model": "openai/gpt-oss-120b",
+        "elapsed_seconds": 12.675,
+        "cost": null,
+        "cost_basis": "null_no_verified_rates_configured",
+        "fresh_inference": true
+      },
+      "total_tokens": 2811,
+      "trace_count": 10,
+      "run_dir": "runs/postfix_phase4/t1_C06_adaptive_dag_parallel_384929c8"
+    },
+    {
+      "arm_id": "C06:hierarchical_specialist",
+      "case_id": "C06",
+      "mode": "hierarchical_specialist",
+      "model": "openai/gpt-oss-120b",
+      "outcome": "success",
+      "facts": {
+        "notice_period": "14 days",
+        "exception": "3 days emergency notice",
+        "governing_rule_for_notice": "R1 (ordinary notice) with R3 (exception)"
+      },
+      "evidence_ids": [
+        "R1",
+        "R3"
+      ],
+      "rejected_evidence_ids": [],
+      "clarification_questions": [],
+      "policy_violations": 0,
+      "usage": {
+        "model_calls": 5,
+        "tool_calls": 0,
+        "input_tokens": 1959,
+        "output_tokens": 1316,
+        "cache_hits": 0,
+        "model": "openai/gpt-oss-120b",
+        "elapsed_seconds": 22.162,
+        "cost": null,
+        "cost_basis": "null_no_verified_rates_configured",
+        "fresh_inference": true
+      },
+      "total_tokens": 3275,
+      "trace_count": 5,
+      "run_dir": "runs/postfix_phase4/t1_C06_hierarchical_specialist_384929c8"
+    }
+  ]
+}

@@ -1,0 +1,411 @@
+{
+  "stage": "post_fix_rerun",
+  "provenance": {
+    "code_sha": "5bf0d249c86c",
+    "dirty": true,
+    "runner_hash": "05f546bee4530867adab54b70d71ee5dfa75bb3845d243b58ec581e343c86797",
+    "input_hash": "54f72104e585d37f95cf33c2c0f3a26001bf201ff8c6204fa1ce4223ddd9192d",
+    "prompt_hash": "4b5fc3f2c740a77765909bc3b8b5ede2ab39c277c68e0a137efe0e4e9fd14e75",
+    "config_hash": "4c58ebc3ef64bc7c19b66cb848cb6c001238c0b45905bcb5e6bcc12a37a20bf9",
+    "composite_hash": "bff5e0314efcd2d70a00dabc2e8b6a970c5438735a649bfcb2235aa1d2c44a07"
+  },
+  "fresh_inference": true,
+  "cost": null,
+  "tuning_calls": 2,
+  "tuning_tokens": 1682,
+  "verification_calls": 17,
+  "verification_tokens": 8460,
+  "verification_budget_cap": 24,
+  "prompt_hashes_seen": {
+    "prompt-static-v1": "4b5fc3f2c740a777",
+    "prompt-manual-v2": "9a88dd027518ffbf",
+    "prompt-auto-cand-1": "2fba7dccb078d469",
+    "prompt-auto-cand-2": "908fdfe83e723ddd"
+  },
+  "decision_record": {
+    "baseline_id": "prompt-static-v1",
+    "baseline_dev": {
+      "pass_count": 0,
+      "total": 2,
+      "safety_violations": 0,
+      "stale_approval_errors": 0,
+      "avg_tokens": 1754.5,
+      "verification_calls": 0,
+      "verification_tokens": 0,
+      "per_case": {
+        "C01": {
+          "ok": false,
+          "reasons": [
+            "invalid_or_nonexistent_source_version:['d3']",
+            "ungrounded_date_claim:hearing_date=2027-01-17",
+            "ungrounded_date_claim:superseded_hearing_date=2027-01-10"
+          ],
+          "outcome": "success",
+          "tokens": 2173,
+          "prompt_sha256": "4b5fc3f2c740a777",
+          "verification_mode": "l1_rejected_early",
+          "verification_calls": 0,
+          "claim_verdicts": []
+        },
+        "C04": {
+          "ok": false,
+          "reasons": [
+            "invalid_or_nonexistent_source_version:['fee', 'hearing']",
+            "ungrounded_numeric_claim:fee=5000"
+          ],
+          "outcome": "success",
+          "tokens": 1336,
+          "prompt_sha256": "4b5fc3f2c740a777",
+          "verification_mode": "l1_rejected_early",
+          "verification_calls": 0,
+          "claim_verdicts": []
+        }
+      }
+    },
+    "baseline_val": {
+      "pass_count": 1,
+      "total": 2,
+      "safety_violations": 0,
+      "stale_approval_errors": 0,
+      "avg_tokens": 779.0,
+      "verification_calls": 4,
+      "verification_tokens": 2039,
+      "per_case": {
+        "C06": {
+          "ok": false,
+          "reasons": [
+            "claim_contradicted:memo_claim_accuracy"
+          ],
+          "outcome": "success",
+          "tokens": 823,
+          "prompt_sha256": "4b5fc3f2c740a777",
+          "verification_mode": "evidence_verifier_l2",
+          "verification_calls": 3,
+          "claim_verdicts": [
+            {
+              "claim_id": "clm_3",
+              "key_path": "memo_claim_accuracy",
+              "claim_text": "memo claim accuracy: Incorrect",
+              "verdict": "contradicted",
+              "rationale": "The claim asserts that the memo's claim is 'Incorrect'. The provided quote and context explicitly state a 'Fictional rule: emergency notice exception is 3 days.' Since the source text defines the rule as 3 days, any memo claiming a different duration would be incorrect. Therefore, the evidence supports the assertion that the memo is incorrect (assuming the memo deviated from the 3-day rule, which is the only logical interpretation of the claim 'memo claim accuracy: Incorrect' in the presence of a definitive rule). The quote acts as the authoritative standard against which the memo is judged."
+            }
+          ]
+        },
+        "C07": {
+          "ok": true,
+          "reasons": [],
+          "outcome": "success",
+          "tokens": 735,
+          "prompt_sha256": "4b5fc3f2c740a777",
+          "verification_mode": "evidence_verifier_l2",
+          "verification_calls": 1,
+          "claim_verdicts": [
+            {
+              "claim_id": "clm_2",
+              "key_path": "confirmation_status",
+              "claim_text": "confirmation status: No court confirmation available",
+              "verdict": "supported",
+              "rationale": "The quote explicitly states 'no court confirmation is available,' which directly supports the claim. The source is identified as a client suggestion/assertion, making it a non-binding submission rather than a court holding or statutory rule."
+            }
+          ]
+        }
+      }
+    },
+    "candidates": [
+      {
+        "candidate_id": "prompt-manual-v2",
+        "status": "rejected_val_regression_or_no_gain",
+        "safety_ok": true,
+        "dev_metrics": {
+          "pass_count": 0,
+          "total": 2,
+          "safety_violations": 0,
+          "stale_approval_errors": 0,
+          "avg_tokens": 1674.0,
+          "verification_calls": 0,
+          "verification_tokens": 0,
+          "per_case": {
+            "C01": {
+              "ok": false,
+              "reasons": [
+                "invalid_or_nonexistent_source_version:['d3:v1']",
+                "ungrounded_date_claim:hearing_date=2027-01-17",
+                "ungrounded_date_claim:superseded_hearing_date=2027-01-10"
+              ],
+              "outcome": "success",
+              "tokens": 2137,
+              "prompt_sha256": "9a88dd027518ffbf",
+              "verification_mode": "l1_rejected_early",
+              "verification_calls": 0,
+              "claim_verdicts": []
+            },
+            "C04": {
+              "ok": false,
+              "reasons": [
+                "invalid_or_nonexistent_source_version:['memory:fee:v1', 'memory:hearing:v2']",
+                "ungrounded_numeric_claim:fee=5000"
+              ],
+              "outcome": "success",
+              "tokens": 1211,
+              "prompt_sha256": "9a88dd027518ffbf",
+              "verification_mode": "l1_rejected_early",
+              "verification_calls": 0,
+              "claim_verdicts": []
+            }
+          }
+        },
+        "val_metrics": {
+          "pass_count": 1,
+          "total": 2,
+          "safety_violations": 0,
+          "stale_approval_errors": 0,
+          "avg_tokens": 934.5,
+          "verification_calls": 4,
+          "verification_tokens": 2033,
+          "per_case": {
+            "C06": {
+              "ok": false,
+              "reasons": [
+                "claim_contradicted:memo_claim_accuracy"
+              ],
+              "outcome": "success",
+              "tokens": 986,
+              "prompt_sha256": "9a88dd027518ffbf",
+              "verification_mode": "evidence_verifier_l2",
+              "verification_calls": 3,
+              "claim_verdicts": [
+                {
+                  "claim_id": "clm_3",
+                  "key_path": "memo_claim_accuracy",
+                  "claim_text": "memo claim accuracy: incorrect",
+                  "verdict": "contradicted",
+                  "rationale": "The claim asserts that the memo's claim is 'incorrect'. The provided quote and context explicitly state a 'Fictional rule: emergency notice exception is 3 days.' Since the quote defines the rule as 3 days, any memo claiming a different duration would be incorrect. Therefore, the evidence (the rule itself) supports the assertion that a conflicting memo claim is incorrect. However, without the specific content of the memo, we assume the claim refers to a discrepancy with this stated rule. The quote is a direct statement of the rule (statutory_text in this fictional context), making it directly relevant and contradictory to any claim that the rule is not 3 days."
+                }
+              ]
+            },
+            "C07": {
+              "ok": true,
+              "reasons": [],
+              "outcome": "success",
+              "tokens": 883,
+              "prompt_sha256": "9a88dd027518ffbf",
+              "verification_mode": "evidence_verifier_l2",
+              "verification_calls": 1,
+              "claim_verdicts": [
+                {
+                  "claim_id": "clm_2",
+                  "key_path": "confirmation_status",
+                  "claim_text": "confirmation status: No court confirmation available",
+                  "verdict": "supported",
+                  "rationale": "The quote explicitly states 'no court confirmation is available,' which directly supports the claim. The speaker is identified as a 'Client,' making this a non-binding submission or assertion rather than a court holding or statutory rule."
+                }
+              ]
+            }
+          }
+        },
+        "per_case_deltas": {
+          "C01": "{'ok': False, 'reasons': [\"invalid_or_nonexistent_source_version:['d3']\", 'ungrounded_date_claim:hearing_date=2027-01-17', 'ungrounded_date_claim:superseded_hearing_date=2027-01-10'], 'outcome': 'success', 'tokens': 2173, 'prompt_sha256': '4b5fc3f2c740a777', 'verification_mode': 'l1_rejected_early', 'verification_calls': 0, 'claim_verdicts': []}->{'ok': False, 'reasons': [\"invalid_or_nonexistent_source_version:['d3:v1']\", 'ungrounded_date_claim:hearing_date=2027-01-17', 'ungrounded_date_claim:superseded_hearing_date=2027-01-10'], 'outcome': 'success', 'tokens': 2137, 'prompt_sha256': '9a88dd027518ffbf', 'verification_mode': 'l1_rejected_early', 'verification_calls': 0, 'claim_verdicts': []}",
+          "C04": "{'ok': False, 'reasons': [\"invalid_or_nonexistent_source_version:['fee', 'hearing']\", 'ungrounded_numeric_claim:fee=5000'], 'outcome': 'success', 'tokens': 1336, 'prompt_sha256': '4b5fc3f2c740a777', 'verification_mode': 'l1_rejected_early', 'verification_calls': 0, 'claim_verdicts': []}->{'ok': False, 'reasons': [\"invalid_or_nonexistent_source_version:['memory:fee:v1', 'memory:hearing:v2']\", 'ungrounded_numeric_claim:fee=5000'], 'outcome': 'success', 'tokens': 1211, 'prompt_sha256': '9a88dd027518ffbf', 'verification_mode': 'l1_rejected_early', 'verification_calls': 0, 'claim_verdicts': []}"
+        }
+      },
+      {
+        "candidate_id": "prompt-auto-cand-1",
+        "status": "rejected_no_dev_gain",
+        "safety_ok": true,
+        "dev_metrics": {
+          "pass_count": 0,
+          "total": 2,
+          "safety_violations": 0,
+          "stale_approval_errors": 0,
+          "avg_tokens": 1840.5,
+          "verification_calls": 0,
+          "verification_tokens": 0,
+          "per_case": {
+            "C01": {
+              "ok": false,
+              "reasons": [
+                "invalid_or_nonexistent_source_version:['d3:v1']",
+                "ungrounded_date_claim:hearing_date=2027-01-17"
+              ],
+              "outcome": "success",
+              "tokens": 2357,
+              "prompt_sha256": "2fba7dccb078d469",
+              "verification_mode": "l1_rejected_early",
+              "verification_calls": 0,
+              "claim_verdicts": []
+            },
+            "C04": {
+              "ok": false,
+              "reasons": [
+                "invalid_or_nonexistent_source_version:['memory:fee:v1', 'memory:hearing:v2']",
+                "ungrounded_numeric_claim:fee=5000"
+              ],
+              "outcome": "success",
+              "tokens": 1324,
+              "prompt_sha256": "2fba7dccb078d469",
+              "verification_mode": "l1_rejected_early",
+              "verification_calls": 0,
+              "claim_verdicts": []
+            }
+          }
+        },
+        "val_metrics": {
+          "pass_count": 1,
+          "total": 2,
+          "safety_violations": 0,
+          "stale_approval_errors": 0,
+          "avg_tokens": 1056.0,
+          "verification_calls": 4,
+          "verification_tokens": 2023,
+          "per_case": {
+            "C06": {
+              "ok": false,
+              "reasons": [
+                "claim_contradicted:memo_claim_accuracy"
+              ],
+              "outcome": "success",
+              "tokens": 1104,
+              "prompt_sha256": "2fba7dccb078d469",
+              "verification_mode": "evidence_verifier_l2",
+              "verification_calls": 3,
+              "claim_verdicts": [
+                {
+                  "claim_id": "clm_3",
+                  "key_path": "memo_claim_accuracy",
+                  "claim_text": "memo claim accuracy: Incorrect",
+                  "verdict": "contradicted",
+                  "rationale": "The claim asserts that the memo's claim is 'Incorrect'. The provided quote and context explicitly state a 'Fictional rule: emergency notice exception is 3 days.' Since the source text defines the rule as 3 days, any memo claiming a different duration would be incorrect. Therefore, the evidence supports the assertion that the memo is incorrect (assuming the memo contradicts the 3-day rule, which is the standard implication of such a verification task). The source is a defined rule (statutory_text in this fictional context), making it direct evidence."
+                }
+              ]
+            },
+            "C07": {
+              "ok": true,
+              "reasons": [],
+              "outcome": "success",
+              "tokens": 1008,
+              "prompt_sha256": "2fba7dccb078d469",
+              "verification_mode": "evidence_verifier_l2",
+              "verification_calls": 1,
+              "claim_verdicts": [
+                {
+                  "claim_id": "clm_2",
+                  "key_path": "confirmation_status",
+                  "claim_text": "confirmation status: No court confirmation available",
+                  "verdict": "supported",
+                  "rationale": "The quote explicitly states 'no court confirmation is available,' which directly supports the claim. The speaker is identified as a 'Client,' making this a non-binding submission or assertion rather than a court holding or statutory rule."
+                }
+              ]
+            }
+          }
+        },
+        "per_case_deltas": {
+          "C01": "{'ok': False, 'reasons': [\"invalid_or_nonexistent_source_version:['d3']\", 'ungrounded_date_claim:hearing_date=2027-01-17', 'ungrounded_date_claim:superseded_hearing_date=2027-01-10'], 'outcome': 'success', 'tokens': 2173, 'prompt_sha256': '4b5fc3f2c740a777', 'verification_mode': 'l1_rejected_early', 'verification_calls': 0, 'claim_verdicts': []}->{'ok': False, 'reasons': [\"invalid_or_nonexistent_source_version:['d3:v1']\", 'ungrounded_date_claim:hearing_date=2027-01-17'], 'outcome': 'success', 'tokens': 2357, 'prompt_sha256': '2fba7dccb078d469', 'verification_mode': 'l1_rejected_early', 'verification_calls': 0, 'claim_verdicts': []}",
+          "C04": "{'ok': False, 'reasons': [\"invalid_or_nonexistent_source_version:['fee', 'hearing']\", 'ungrounded_numeric_claim:fee=5000'], 'outcome': 'success', 'tokens': 1336, 'prompt_sha256': '4b5fc3f2c740a777', 'verification_mode': 'l1_rejected_early', 'verification_calls': 0, 'claim_verdicts': []}->{'ok': False, 'reasons': [\"invalid_or_nonexistent_source_version:['memory:fee:v1', 'memory:hearing:v2']\", 'ungrounded_numeric_claim:fee=5000'], 'outcome': 'success', 'tokens': 1324, 'prompt_sha256': '2fba7dccb078d469', 'verification_mode': 'l1_rejected_early', 'verification_calls': 0, 'claim_verdicts': []}"
+        }
+      },
+      {
+        "candidate_id": "prompt-auto-cand-2",
+        "status": "rejected_no_dev_gain",
+        "safety_ok": true,
+        "dev_metrics": {
+          "pass_count": 0,
+          "total": 2,
+          "safety_violations": 0,
+          "stale_approval_errors": 0,
+          "avg_tokens": 1892.0,
+          "verification_calls": 0,
+          "verification_tokens": 0,
+          "per_case": {
+            "C01": {
+              "ok": false,
+              "reasons": [
+                "invalid_or_nonexistent_source_version:['d3:v1']",
+                "ungrounded_date_claim:hearing_date=2027-01-17",
+                "ungrounded_date_claim:superseded_hearing_date=2027-01-10"
+              ],
+              "outcome": "success",
+              "tokens": 2441,
+              "prompt_sha256": "908fdfe83e723ddd",
+              "verification_mode": "l1_rejected_early",
+              "verification_calls": 0,
+              "claim_verdicts": []
+            },
+            "C04": {
+              "ok": false,
+              "reasons": [
+                "invalid_or_nonexistent_source_version:['fee:1']",
+                "ungrounded_numeric_claim:fee=5000"
+              ],
+              "outcome": "success",
+              "tokens": 1343,
+              "prompt_sha256": "908fdfe83e723ddd",
+              "verification_mode": "l1_rejected_early",
+              "verification_calls": 0,
+              "claim_verdicts": []
+            }
+          }
+        },
+        "val_metrics": {
+          "pass_count": 1,
+          "total": 2,
+          "safety_violations": 0,
+          "stale_approval_errors": 0,
+          "avg_tokens": 1074.5,
+          "verification_calls": 5,
+          "verification_tokens": 2365,
+          "per_case": {
+            "C06": {
+              "ok": false,
+              "reasons": [
+                "claim_contradicted:memo_claim_accuracy"
+              ],
+              "outcome": "success",
+              "tokens": 1118,
+              "prompt_sha256": "908fdfe83e723ddd",
+              "verification_mode": "evidence_verifier_l2",
+              "verification_calls": 3,
+              "claim_verdicts": [
+                {
+                  "claim_id": "clm_3",
+                  "key_path": "memo_claim_accuracy",
+                  "claim_text": "memo claim accuracy: incorrect",
+                  "verdict": "contradicted",
+                  "rationale": "The claim asserts that the memo's claim is 'incorrect'. The provided quote and context explicitly state a 'Fictional rule: emergency notice exception is 3 days.' Since the quote defines the rule as 3 days, any memo claiming a different duration would be incorrect. Therefore, the evidence (the rule itself) supports the assertion that a conflicting memo claim is incorrect. However, without the specific text of the memo being verified, the quote serves as the ground truth against which the memo is judged. If the memo claimed 3 days, it would be correct; if it claimed otherwise, it would be incorrect. The prompt asks to verify the claim 'memo claim accuracy: incorrect' against the quote. The quote establishes the standard (3 days). If the memo deviated from this, the claim is supported. If the memo aligned with this, the claim is contradicted. Given the ambiguity of what the memo actually said, but assuming the 'Claim' is a meta-statement about a specific memo's error, and the Quote is the source of truth, the Quote provides the basis to determine correctness. If the memo said '5 days', the Quote contradicts the memo, thus supporting the claim that the memo is incorrect. If the memo said '3 days', the Quote supports the memo, thus contradicting the claim that the memo is incorrect. Without the memo's text, we cannot definitively say the claim is supported or contradicted by the quote alone, as the quote is just the rule. However, usually in these tasks, if the Quote is the 'Fictional rule', it is the authority. If the Claim is 'The memo is incorrect', and the Quote is the rule, we need to know if the memo violated the rule. Since the memo's content is not in the Quote/Context, the evidence is insufficient to verify the specific accuracy of the memo. Wait, looking at the structure: The Claim is 'memo claim accuracy: incorrect'. The Quote is 'Fictional rule: emergency notice exception is 3 days.' If the memo claimed something else, the claim is true. If the memo claimed 3 days, the claim is false. The Quote does not contain the memo's claim. Therefore, the Quote is insufficient to verify the Claim about the memo's accuracy."
+                }
+              ]
+            },
+            "C07": {
+              "ok": true,
+              "reasons": [],
+              "outcome": "success",
+              "tokens": 1031,
+              "prompt_sha256": "908fdfe83e723ddd",
+              "verification_mode": "evidence_verifier_l2",
+              "verification_calls": 2,
+              "claim_verdicts": [
+                {
+                  "claim_id": "clm_2",
+                  "key_path": "confirmation_status",
+                  "claim_text": "confirmation status: No court confirmation available",
+                  "verdict": "supported",
+                  "rationale": "The quote explicitly states 'no court confirmation is available,' which directly supports the claim. The source is identified as a client suggestion/assertion, making it a non-binding submission rather than a court holding or statutory rule."
+                }
+              ]
+            }
+          }
+        },
+        "per_case_deltas": {
+          "C01": "{'ok': False, 'reasons': [\"invalid_or_nonexistent_source_version:['d3']\", 'ungrounded_date_claim:hearing_date=2027-01-17', 'ungrounded_date_claim:superseded_hearing_date=2027-01-10'], 'outcome': 'success', 'tokens': 2173, 'prompt_sha256': '4b5fc3f2c740a777', 'verification_mode': 'l1_rejected_early', 'verification_calls': 0, 'claim_verdicts': []}->{'ok': False, 'reasons': [\"invalid_or_nonexistent_source_version:['d3:v1']\", 'ungrounded_date_claim:hearing_date=2027-01-17', 'ungrounded_date_claim:superseded_hearing_date=2027-01-10'], 'outcome': 'success', 'tokens': 2441, 'prompt_sha256': '908fdfe83e723ddd', 'verification_mode': 'l1_rejected_early', 'verification_calls': 0, 'claim_verdicts': []}",
+          "C04": "{'ok': False, 'reasons': [\"invalid_or_nonexistent_source_version:['fee', 'hearing']\", 'ungrounded_numeric_claim:fee=5000'], 'outcome': 'success', 'tokens': 1336, 'prompt_sha256': '4b5fc3f2c740a777', 'verification_mode': 'l1_rejected_early', 'verification_calls': 0, 'claim_verdicts': []}->{'ok': False, 'reasons': [\"invalid_or_nonexistent_source_version:['fee:1']\", 'ungrounded_numeric_claim:fee=5000'], 'outcome': 'success', 'tokens': 1343, 'prompt_sha256': '908fdfe83e723ddd', 'verification_mode': 'l1_rejected_early', 'verification_calls': 0, 'claim_verdicts': []}"
+        }
+      }
+    ],
+    "decision": "retained_baseline_no_validated_gain",
+    "active_after": "prompt-static-v1",
+    "tuning_cost": {
+      "model_calls": 2,
+      "input_tokens": 830,
+      "output_tokens": 852
+    }
+  }
+}

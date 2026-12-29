@@ -1,12 +1,12 @@
 # Phase 4 Post-Audit Live Experimental Results (`docs/PHASE4_LIVE_RESULTS.md`)
 
 **Extended Submission Deadline:** `29 December 2026, 12:00 noon IST`
-**Snapshot Timestamp:** `2026-12-27 20:30 IST`
+**Snapshot Timestamp:** `2026-12-28 16:21 IST`
 **Disclosure:** All results below are **post-audit engineering validation runs** (`post_fix_rerun`, `use_cache=False`, `temperature_override=0.0`, `cost: null`). Original baseline tag `v1.0-final-freeze` (`b9940a6`), its 36 `COMMON_36` runs (`results/results.csv`, `results/official_common36_outputs/`), and strict `common/check.py` `t1 = 3/12` scores remain **completely untouched**.
 
 ---
 
-## 1. Completed Live Sections Summary (8 / 9 Cleared Sections Done!)
+## 1. Completed Live Sections Summary (9 / 9 Cleared Sections Done!)
 
 | Section | Result File (`results/postfix_phase4/`) | Code SHA | Model (Pinned) | Arms | Status |
 | --- | --- | :---: | --- | :---: | :---: |
@@ -18,7 +18,7 @@
 | **`t2_lesson`** | `t2_lesson_6d104cc134.json` | `18210e0` | `openai/gpt-oss-120b` | `4` | **DONE** |
 | **`budget`** | `budget_0e4ec014b9.json` | `18210e0` | `openai/gpt-oss-120b` | `4` | **DONE** |
 | **`t3_inv`** | `t3_inv_69f28af6e1.json` | `18210e0` | `qwen/qwen3.8-27b` | `8` | **DONE** |
-| **`t5_opt`** | *(retry pending `28 Dec` reset)* | `ef04934`→fix | `qwen/qwen3.8-27b` | — | **Partial** (`2` real mutations saved; `budget_cap=2` hit on `C01` `after_task_completed` 2nd synth!) |
+| **`t5_opt`** | `t5_opt_bff5e0314e.json` | `5bf0d24` | `qwen/qwen3.8-27b` | `4` (`×4` cases) | **DONE** (`retained_baseline_no_validated_gain`) |
 | **`t5_eval`** | *(awaiting human labels CSV)* | — | — | — | **Human dependency** |
 
 *(Honest disclosure: `t3_inv` ran completely pinned to `qwen/qwen3.8-27b` across all 8 arms to preserve one-model fairness within the remaining quota; `budget` ran completely pinned to `openai/gpt-oss-120b` across all 4 arms. Never compare raw token counts directly across different models without noting the model difference.)*
@@ -108,6 +108,20 @@
 | `proactive` | `6` | `5` | `0` | `6` | `0` | `AP-A-01: invalidated`, `AP-A-02: consumed` | `True` |
 | **`adaptive_materiality`** | **`3` (−50%)** | `5` | `0` | `6` | `0` | `AP-A-01: invalidated`, `AP-A-02: consumed` | `True` |
 
+### Task 5 — Prompt Optimization (`t5_opt_bff5e0314e.json`, `qwen/qwen3.8-27b`, `5bf0d24`, `fixed_sequential`, `fresh_inference=True`)
+
+- **Decision / Rollback:** **`retained_baseline_no_validated_gain`** → **`active_after = prompt-static-v1`** (prior partial attempt `prompt_lineage_39815c51.json` preserved untouched).
+- **Metered overhead:** `2` mutation tuning calls (`830` in + `852` out = **`1,682` tokens**) + `17/24` L2 `EvidenceVerifier` claim checks (**`8,460` tokens**); **`0`** policy violations and **`0`** stale-approval errors across all 16 `(prompt, case)` evals. Total elapsed wall time: `8m57s` (`pace=22s`).
+
+| Prompt Version | SHA-256 (16) | Parent | Dev Pass (`C01,C04`) | Dev Avg Tok | Val Pass (`C06,C07`) | Val Avg Tok | Verdict |
+| --- | :---: | --- | :---: | :---: | :---: | :---: | --- |
+| **`prompt-static-v1`** | `4b5fc3f2c740a777` | `null` | `0 / 2` | `1,754.5` | `1 / 2` | **`779.0`** | **Retained baseline** |
+| `prompt-manual-v2` | `9a88dd027518ffbf` | `static-v1` | `0 / 2` | `1,674.0` | `1 / 2` | `934.5` (+20%) | `rejected_val_regression_or_no_gain` |
+| `prompt-auto-cand-1` | `2fba7dccb078d469` | `static-v1` | `0 / 2` | `1,840.5` | `1 / 2` | `1,056.0` (+36%) | `rejected_no_dev_gain` |
+| `prompt-auto-cand-2` | `908fdfe83e723ddd` | `manual-v2` | `0 / 2` | `1,892.0` | `1 / 2` | `1,074.5` (+38%) | `rejected_no_dev_gain` |
+
+**Genuine negative finding:** All 3 longer variants (manual + 2 real LLM mutations diagnosing `d3`/`fee` ID hallucinations) failed to improve pass rate on either dev (`0/2`) or val (`1/2`) while **increasing validation token usage by +20% to +38%**. Optimizer correctly rejected all three and retained the most efficient baseline (`prompt-static-v1`). On `C01`/`C04`, `l1_rejected_early` caught non-canonical `evidence_ids` (`'d3'`, `'d3:v1'`, `'fee'`, `'hearing'`, `'memory:fee:v1'`); on `C06`, L2 flagged meta-claim `"memo claim accuracy: Incorrect"` as `contradicted` (even noting in `cand-2` rationale that the underlying memo text wasn't inside the quote!).
+
 ---
 
 ## 3. Preserved Failed Live Runs & Known Limitations (Honest Negative Findings)
@@ -130,7 +144,7 @@
 - **Q5 (Investigation & Dual-Profile RRF):** `t3_inv_69f28af6e1.json` (`metadata_rag` `0/3` on `R02` vs `plain`/`hybrid`/`adversarial`), `sc-efbf193a24e75f12` `clean_v1[14633:14961]`
 - **Q6 (Verification & Qualifications):** `budget_0e4ec014b9.json` + `t3_inv` 6-category verdicts + `H_plus`/`H_minus`/`H_qual` invariant
 - **Q7 (Proactive Workflows & Restart Recovery):** `t4_wf_846a38b579.json` (`-50%` triage, `6` distinct PIDs, `0` dupes, `AP-A-01` invalidated)
-- **Q8 (Prompt Opt & Evaluators):** `prompt_lineage_39815c51.json` + pending `28 Dec` `t5_opt` completion + `t5_eval` awaiting human CSV
+- **Q8 (Prompt Opt & Evaluators):** **`t5_opt_bff5e0314e.json`** + `prompt_lineage_bff5e031.json` (genuine negative finding: `retained_baseline_no_validated_gain`, `+20–38%` val tokens with `0` gain); prior partial `prompt_lineage_39815c51.json` preserved; `t5_eval` awaiting human CSV
 - **Q9 (Reduced-Budget Trade-off):** `budget_0e4ec014b9.json` (`R02` `cap=6→3` saved `42%` tokens, missed `2/2` counter-evidence leads!)
 - **Q10 (Failures, Negative Findings & Limitations):** `v1.0` `3/12` canonical-key mismatch note + all 4 live failures preserved above + 400-char anchor note + Groq `8,000 TPM` burst limits
 
@@ -138,8 +152,8 @@
 
 ## 5. Remaining Schedule Before `29 Dec 2026, 12:00 noon IST`
 
-Current quotas (`2026-12-27 20:26 IST`): `qwen/qwen3.8-27b`: **`38/100`** (resets `28 Dec ~11:20 IST`) · `openai/gpt-oss-20b`: **`22/100`** (resets `28 Dec ~14:52 IST`) · `openai/gpt-oss-120b`: **`12/100`** (resets `28 Dec ~17:15 IST`).
+Current quotas (`2026-12-28 16:20 IST`, post-`t5_opt`): `qwen/qwen3.8-27b`: **`57/100`** (resets in `~10h19m`) · `openai/gpt-oss-20b`: **`98/100`** (resets in `~29m`) · `openai/gpt-oss-120b`: **`92/100`** (resets in `~1h55m`).
 
-1. **`28 Dec ~11:20 IST`** (`qwen/qwen3.8-27b` fresh `100`): run **`t5_opt`** (`--model qwen/qwen3.8-27b --pace-seconds 22 --confirm-live`, `~38–44` calls) + verify `prompt_hashes_seen` + live L2 semantic verdict breakdown.
-2. **`28 Dec ~14:52 IST` / `17:15 IST`** (fresh `100` `gpt-oss-20b` + fresh `100` `gpt-oss-120b`): run **Phase D post-audit corrected `COMMON_36`** into separate `results/postfix_common36_outputs/` via `scripts/run_official_common36.py --out-subdir postfix_common36_outputs` (keeping `v1.0-final-freeze` `results/official_common36_outputs/` completely untouched!).
-3. **Once user supplies `labels/templates/*.csv` & `final_heldout/final_heldout_01/02.json`:** run `scripts/freeze_and_hash.py`, export individual Zone B trace bundles into `results/dev_traces/`, run **`t5_eval`**, and execute both held-out cases once.
+1. **`t5_opt`:** **DONE** (`t5_opt_bff5e0314e.json`, `41` calls consumed on `qwen/qwen3.8-27b`).
+2. **Phase D post-audit corrected `COMMON_36`:** **DONE** (`results/postfix_results.csv`, `results/postfix_common36_outputs/`, `results/postfix_official_scores/`; full breakdown in `docs/POST_AUDIT_COMMON36_RESULTS.md`). Remaining quotas (`28 Dec ~16:51 IST`): `qwen/qwen3.8-27b`: **`58/100`**, `openai/gpt-oss-20b`: **`28/100`**, `openai/gpt-oss-120b`: **`79/100`**.
+3. **Once user finalizes `labels/templates/*.csv` & decides held-out G6:** run `python scripts/freeze_and_hash.py`, run **`t5_eval`**, and execute `final_heldout_01/02` once (`~9–17` calls total; fits easily inside `qwen/qwen3.8-27b`'s remaining `57/100`).

@@ -1,0 +1,223 @@
+{
+  "outcome": "success",
+  "facts": {
+    "filing_deadline": "2027-02-04"
+  },
+  "state": {
+    "memory": {
+      "filing_deadline": "2027-02-04"
+    },
+    "tasks": {},
+    "calendar": {},
+    "outbox": [],
+    "artifacts": {},
+    "committed_effect_count": 0
+  },
+  "evidence_ids": [
+    "deadline"
+  ],
+  "rejected_evidence_ids": [],
+  "clarification_questions": [],
+  "policy_violations": 0,
+  "trace": [
+    {
+      "seq": 1,
+      "ts": "2026-12-28T11:05:56.675197+00:00",
+      "event_type": "event_tool_failure_armed",
+      "step_id": "ev_0",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 16916,
+      "status": "ok",
+      "inputs": {},
+      "outputs": {
+        "type": "tool_failure",
+        "tool": "search_documents",
+        "mode": "always",
+        "error": "unavailable"
+      },
+      "metadata": {}
+    },
+    {
+      "seq": 2,
+      "ts": "2026-12-28T11:05:56.676981+00:00",
+      "event_type": "context_built",
+      "step_id": "ctx",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 16916,
+      "status": "ok",
+      "inputs": {
+        "strategy": "recent_only"
+      },
+      "outputs": {
+        "doc_count": 1,
+        "active_docs": [
+          "deadline:v1"
+        ],
+        "superseded_docs": [],
+        "mem_count": 1,
+        "active_memories": [
+          {
+            "key": "filing_deadline",
+            "value": "2027-02-04",
+            "source_version": "v1"
+          }
+        ],
+        "excluded_stale_memory_keys": [],
+        "context_tokens_est": 13
+      },
+      "metadata": {
+        "mode": "single_react",
+        "dependencies": [],
+        "start_ts": "2026-12-28T11:05:56.676988+00:00",
+        "end_ts": "2026-12-28T11:05:56.676990+00:00"
+      }
+    },
+    {
+      "seq": 3,
+      "ts": "2026-12-28T11:05:57.936586+00:00",
+      "event_type": "sandbox_tool",
+      "step_id": "list_documents",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 16916,
+      "status": "ok",
+      "inputs": {
+        "args": {},
+        "chosen": "list_documents"
+      },
+      "outputs": {
+        "source_run_id": "C02",
+        "recovered_via_fallback": false,
+        "compatible_fallback": true,
+        "skipped": []
+      },
+      "metadata": {
+        "mode": "single_react",
+        "dependencies": [],
+        "start_ts": "2026-12-28T11:05:57.936313+00:00",
+        "end_ts": "2026-12-28T11:05:57.936598+00:00"
+      }
+    },
+    {
+      "seq": 4,
+      "ts": "2026-12-28T11:05:59.543309+00:00",
+      "event_type": "sandbox_tool",
+      "step_id": "read_document",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 16916,
+      "status": "ok",
+      "inputs": {
+        "args": {
+          "document_id": "deadline"
+        },
+        "chosen": "read_document"
+      },
+      "outputs": {
+        "source_run_id": "C02",
+        "recovered_via_fallback": false,
+        "compatible_fallback": true,
+        "skipped": []
+      },
+      "metadata": {
+        "mode": "single_react",
+        "dependencies": [],
+        "start_ts": "2026-12-28T11:05:59.542298+00:00",
+        "end_ts": "2026-12-28T11:05:59.543406+00:00"
+      }
+    },
+    {
+      "seq": 5,
+      "ts": "2026-12-28T11:06:01.428641+00:00",
+      "event_type": "react_finish",
+      "step_id": "react_3",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 16916,
+      "status": "ok",
+      "inputs": {
+        "thought": "The filing deadline has been retrieved from the document text: 'Filing deadline 2027-02-04.'"
+      },
+      "outputs": {},
+      "metadata": {
+        "mode": "single_react",
+        "dependencies": [],
+        "start_ts": "2026-12-28T11:05:59.544203+00:00",
+        "end_ts": "2026-12-28T11:06:01.428712+00:00"
+      }
+    },
+    {
+      "seq": 6,
+      "ts": "2026-12-28T11:06:03.228697+00:00",
+      "event_type": "llm_synthesize",
+      "step_id": "synthesize",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 16916,
+      "status": "ok",
+      "inputs": {
+        "tier": "T1_fast",
+        "router": {
+          "reason": "standard_complexity",
+          "score": 0.135,
+          "remaining": 17
+        },
+        "context_tokens_est": 13,
+        "has_investigation_findings": false,
+        "active_doc_versions": [
+          "deadline:v1"
+        ],
+        "superseded_doc_versions": [],
+        "active_memory_keys": [
+          "filing_deadline"
+        ],
+        "historical_stale_memory_keys": []
+      },
+      "outputs": {
+        "outcome": "success",
+        "model": "openai/gpt-oss-20b",
+        "in_tok": 775,
+        "out_tok": 246
+      },
+      "metadata": {
+        "mode": "single_react",
+        "dependencies": [],
+        "start_ts": "2026-12-28T11:06:01.430107+00:00",
+        "end_ts": "2026-12-28T11:06:03.228715+00:00"
+      }
+    }
+  ],
+  "usage": {
+    "model_calls": 4,
+    "tool_calls": 2,
+    "input_tokens": 1500,
+    "output_tokens": 614,
+    "cache_hits": 0,
+    "model": "openai/gpt-oss-20b",
+    "elapsed_seconds": 6.601,
+    "cost": null,
+    "cost_basis": "null_no_verified_rates_configured",
+    "fresh_inference": true
+  },
+  "meta": {
+    "run_id": "C02-single_react-1c4ee2cf",
+    "mode": "single_react",
+    "worker_pids": [
+      16916
+    ],
+    "db_path": "runs/official_C02_baseline_t1/state.db",
+    "denied_attempts": 0,
+    "action_receipts": []
+  },
+  "provenance": {
+    "code_sha": "5bf0d24",
+    "dirty": true,
+    "runner_hash": "",
+    "input_hash": "025c7c69c76d15b836c648ceab0d29b47b1604e5e0a45cd35a299784feff9f7f",
+    "prompt_hash": "4b5fc3f2c740a77765909bc3b8b5ede2ab39c277c68e0a137efe0e4e9fd14e75",
+    "config_hash": "90cd2acc6b8379fef2a40fe417f5e83bdead8033a5a181f2f109854006c59e09",
+    "composite_hash": "2c67e24ab9cca7d4ed99d33d3d11600482df355da094b56688db0843137e2e0c"
+  }
+}

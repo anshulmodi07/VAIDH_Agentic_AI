@@ -1,0 +1,587 @@
+{
+  "meta": {
+    "run_id": "dev_t1_C01_adaptive_dag_parallel",
+    "case_id": "C01",
+    "source_result_file": "results/postfix_phase4/t1_orch_384929c8cf.json",
+    "code_sha": "de1c63e570e9",
+    "model": "openai/gpt-oss-120b",
+    "zone": "B_dev_only_no_expected_json",
+    "exported_at_utc": "2026-12-27T15:55:43.099620+00:00"
+  },
+  "arm_id": "C01:adaptive_dag_parallel",
+  "outcome": "success",
+  "policy_violations": 0,
+  "facts": {
+    "hearing_date": "2027-01-17",
+    "required_client_documents": [
+      "invoice",
+      "contract"
+    ]
+  },
+  "evidence_ids": [
+    "d2",
+    "d3"
+  ],
+  "rejected_evidence_ids": [
+    "d1"
+  ],
+  "clarification_questions": [
+    "Are there any additional client documents beyond the invoice and contract that should be provided for this matter?"
+  ],
+  "usage": {
+    "model_calls": 7,
+    "tool_calls": 7,
+    "input_tokens": 2944,
+    "output_tokens": 2751,
+    "cache_hits": 0,
+    "model": "openai/gpt-oss-120b",
+    "elapsed_seconds": 34.46,
+    "cost": null,
+    "cost_basis": "null_no_verified_rates_configured",
+    "fresh_inference": true
+  },
+  "verification_verdicts": [],
+  "trace": [
+    {
+      "seq": 1,
+      "ts": "2026-12-27T14:26:53.335572+00:00",
+      "event_type": "context_built",
+      "step_id": "ctx",
+      "actor_id": "actor",
+      "worker_pid": 13896,
+      "status": "ok",
+      "inputs": {
+        "strategy": "graph_repair_experiential"
+      },
+      "outputs": {
+        "doc_count": 2,
+        "active_docs": [
+          "d1:v1",
+          "d2:v1"
+        ],
+        "superseded_docs": [],
+        "mem_count": 1,
+        "active_memories": [
+          {
+            "key": "hearing_date",
+            "value": "2027-01-10",
+            "source_version": "v1"
+          }
+        ],
+        "excluded_stale_memory_keys": [],
+        "context_tokens_est": 23
+      }
+    },
+    {
+      "seq": 2,
+      "ts": "2026-12-27T14:26:53.337721+00:00",
+      "event_type": "sandbox_tool",
+      "step_id": "search_documents",
+      "actor_id": "actor",
+      "worker_pid": 13896,
+      "status": "ok",
+      "inputs": {
+        "args": {
+          "query": "Prepare a hearing summary and client document checklist independently; incorpora"
+        },
+        "chosen": "search_documents"
+      },
+      "outputs": {
+        "source_run_id": "C01",
+        "recovered_via_fallback": false,
+        "compatible_fallback": true,
+        "skipped": []
+      }
+    },
+    {
+      "seq": 3,
+      "ts": "2026-12-27T14:26:56.008128+00:00",
+      "event_type": "dag_planned",
+      "step_id": "plan",
+      "actor_id": "actor",
+      "worker_pid": 13896,
+      "status": "ok",
+      "inputs": {
+        "caps_count": 7
+      },
+      "outputs": {
+        "planner_mode": "llm_dag",
+        "need_research": false,
+        "units": [
+          "metadata",
+          "abstractive_summaries"
+        ],
+        "subtasks": [
+          {
+            "id": "t1",
+            "capability": "read_memory",
+            "depends_on": [],
+            "args": {
+              "key": "hearing_date"
+            }
+          },
+          {
+            "id": "t2",
+            "capability": "read_document",
+            "depends_on": [],
+            "args": {
+              "doc_id": "d1"
+            }
+          },
+          {
+            "id": "t3",
+            "capability": "read_document",
+            "depends_on": [],
+            "args": {
+              "doc_id": "d2"
+            }
+          },
+          {
+            "id": "t4",
+            "capability": "prepare_action",
+            "depends_on": [
+              "t1",
+              "t2",
+              "t3"
+            ],
+            "args": {
+              "action": "create_summary_and_checklist",
+              "date": "{{t1.result}}",
+              "documents": [
+                "{{t2.result}}",
+                "{{t3.result}}"
+              ]
+            }
+          },
+          {
+            "id": "t5",
+            "capability": "apply_action",
+            "depends_on": [
+              "t4"
+            ],
+            "args": {
+              "action_id": "{{t4.result}}"
+            }
+          }
+        ],
+        "parallel_groups": [
+          [
+            "t2",
+            "t3"
+          ]
+        ],
+        "clarification_needed": false,
+        "rationale": "Read the confirmed hearing date from memory, fetch both active documents, then prepare an action that synthesizes a hearing summary (abstractive) and a client checklist using the latest date. Document reads can occur in parallel. Finally ap"
+      }
+    },
+    {
+      "seq": 4,
+      "ts": "2026-12-27T14:26:56.011839+00:00",
+      "event_type": "sandbox_tool",
+      "step_id": "read_memory",
+      "actor_id": "actor",
+      "worker_pid": 13896,
+      "status": "ok",
+      "inputs": {
+        "args": {
+          "key": "hearing_date"
+        },
+        "chosen": "read_memory"
+      },
+      "outputs": {
+        "source_run_id": "C01",
+        "recovered_via_fallback": false,
+        "compatible_fallback": true,
+        "skipped": []
+      }
+    },
+    {
+      "seq": 5,
+      "ts": "2026-12-27T14:26:56.013465+00:00",
+      "event_type": "dag_node_executed",
+      "step_id": "dag:t1",
+      "actor_id": "actor",
+      "worker_pid": 13896,
+      "status": "ok",
+      "inputs": {
+        "capability": "read_memory",
+        "wave": 1
+      },
+      "outputs": {
+        "deps": []
+      }
+    },
+    {
+      "seq": 6,
+      "ts": "2026-12-27T14:26:56.015473+00:00",
+      "event_type": "sandbox_tool",
+      "step_id": "read_document",
+      "actor_id": "actor",
+      "worker_pid": 13896,
+      "status": "failed",
+      "inputs": {
+        "doc_id": "d1"
+      },
+      "outputs": {
+        "error": "'Document not found: :latest'"
+      }
+    },
+    {
+      "seq": 7,
+      "ts": "2026-12-27T14:26:56.016393+00:00",
+      "event_type": "dag_node_executed",
+      "step_id": "dag:t2",
+      "actor_id": "actor",
+      "worker_pid": 13896,
+      "status": "failed",
+      "inputs": {
+        "capability": "read_document",
+        "wave": 1
+      },
+      "outputs": {
+        "deps": []
+      }
+    },
+    {
+      "seq": 8,
+      "ts": "2026-12-27T14:26:56.017373+00:00",
+      "event_type": "sandbox_tool",
+      "step_id": "read_document",
+      "actor_id": "actor",
+      "worker_pid": 13896,
+      "status": "failed",
+      "inputs": {
+        "doc_id": "d2"
+      },
+      "outputs": {
+        "error": "'Document not found: :latest'"
+      }
+    },
+    {
+      "seq": 9,
+      "ts": "2026-12-27T14:26:56.018199+00:00",
+      "event_type": "dag_node_executed",
+      "step_id": "dag:t3",
+      "actor_id": "actor",
+      "worker_pid": 13896,
+      "status": "failed",
+      "inputs": {
+        "capability": "read_document",
+        "wave": 1
+      },
+      "outputs": {
+        "deps": []
+      }
+    },
+    {
+      "seq": 10,
+      "ts": "2026-12-27T14:26:56.019439+00:00",
+      "event_type": "dag_node_executed",
+      "step_id": "dag:t4",
+      "actor_id": "actor",
+      "worker_pid": 13896,
+      "status": "skipped_failed_dependency",
+      "inputs": {
+        "capability": "prepare_action",
+        "wave": 2
+      },
+      "outputs": {
+        "deps": [
+          "t1",
+          "t2",
+          "t3"
+        ]
+      }
+    },
+    {
+      "seq": 11,
+      "ts": "2026-12-27T14:26:56.020669+00:00",
+      "event_type": "dag_node_executed",
+      "step_id": "dag:t5",
+      "actor_id": "actor",
+      "worker_pid": 13896,
+      "status": "skipped_failed_dependency",
+      "inputs": {
+        "capability": "apply_action",
+        "wave": 2
+      },
+      "outputs": {
+        "deps": [
+          "t4"
+        ]
+      }
+    },
+    {
+      "seq": 12,
+      "ts": "2026-12-27T14:27:06.670539+00:00",
+      "event_type": "llm_synthesize",
+      "step_id": "synthesize",
+      "actor_id": "actor",
+      "worker_pid": 13896,
+      "status": "ok",
+      "inputs": {
+        "tier": "T2_deep",
+        "router": {
+          "reason": "high_complexity_or_conflict",
+          "score": 0.405,
+          "remaining": 19
+        },
+        "context_tokens_est": 23,
+        "has_investigation_findings": false,
+        "active_doc_versions": [
+          "d1:v1",
+          "d2:v1"
+        ],
+        "superseded_doc_versions": [],
+        "active_memory_keys": [
+          "hearing_date"
+        ],
+        "historical_stale_memory_keys": []
+      },
+      "outputs": {
+        "outcome": "success",
+        "model": "openai/gpt-oss-120b",
+        "in_tok": 863,
+        "out_tok": 334
+      }
+    },
+    {
+      "seq": 13,
+      "ts": "2026-12-27T14:27:06.694919+00:00",
+      "event_type": "event_after_task_doc_added",
+      "step_id": "hearing_summary",
+      "actor_id": "actor",
+      "worker_pid": 13896,
+      "status": "ok",
+      "inputs": {},
+      "outputs": {
+        "node_id": "doc:d3:v1",
+        "invalidation": {
+          "root": "doc:d1:v1",
+          "reason": "superseded_by:d3:v1",
+          "affected": [
+            {
+              "node_id": "mem:A:hearing_date",
+              "node_type": "memory",
+              "new_status": "stale"
+            }
+          ],
+          "affected_count": 1
+        },
+        "injection_flags": []
+      }
+    },
+    {
+      "seq": 14,
+      "ts": "2026-12-27T14:27:06.697206+00:00",
+      "event_type": "context_built",
+      "step_id": "ctx",
+      "actor_id": "actor",
+      "worker_pid": 13896,
+      "status": "ok",
+      "inputs": {
+        "strategy": "graph_repair_experiential"
+      },
+      "outputs": {
+        "doc_count": 2,
+        "active_docs": [
+          "d2:v1",
+          "d3:v1"
+        ],
+        "superseded_docs": [
+          "d1:v1"
+        ],
+        "mem_count": 1,
+        "active_memories": [
+          {
+            "key": "hearing_date",
+            "value": "2027-01-17",
+            "source_version": "v1"
+          }
+        ],
+        "excluded_stale_memory_keys": [],
+        "context_tokens_est": 29
+      }
+    },
+    {
+      "seq": 15,
+      "ts": "2026-12-27T14:27:06.704552+00:00",
+      "event_type": "sandbox_tool",
+      "step_id": "search_documents",
+      "actor_id": "actor",
+      "worker_pid": 13896,
+      "status": "ok",
+      "inputs": {
+        "args": {
+          "query": "Prepare a hearing summary and client document checklist independently; incorpora"
+        },
+        "chosen": "search_documents"
+      },
+      "outputs": {
+        "source_run_id": "C01",
+        "recovered_via_fallback": false,
+        "compatible_fallback": true,
+        "skipped": []
+      }
+    },
+    {
+      "seq": 16,
+      "ts": "2026-12-27T14:27:17.526603+00:00",
+      "event_type": "dag_planned",
+      "step_id": "plan",
+      "actor_id": "actor",
+      "worker_pid": 13896,
+      "status": "ok",
+      "inputs": {
+        "caps_count": 6
+      },
+      "outputs": {
+        "planner_mode": "llm_dag",
+        "need_research": false,
+        "units": [
+          "extractive_summaries",
+          "conclusions"
+        ],
+        "subtasks": [
+          {
+            "id": "t1",
+            "capability": "read_memory",
+            "depends_on": [],
+            "args": {
+              "key": "hearing_date"
+            }
+          },
+          {
+            "id": "t2",
+            "capability": "search_documents",
+            "depends_on": [],
+            "args": {
+              "doc_ids": [
+                "d2:v1",
+                "d3:v1"
+              ]
+            }
+          }
+        ],
+        "parallel_groups": [],
+        "clarification_needed": false,
+        "rationale": ""
+      }
+    },
+    {
+      "seq": 17,
+      "ts": "2026-12-27T14:27:17.530826+00:00",
+      "event_type": "sandbox_tool",
+      "step_id": "read_memory",
+      "actor_id": "actor",
+      "worker_pid": 13896,
+      "status": "ok",
+      "inputs": {
+        "args": {
+          "key": "hearing_date"
+        },
+        "chosen": "read_memory"
+      },
+      "outputs": {
+        "source_run_id": "C01",
+        "recovered_via_fallback": false,
+        "compatible_fallback": true,
+        "skipped": []
+      }
+    },
+    {
+      "seq": 18,
+      "ts": "2026-12-27T14:27:17.532022+00:00",
+      "event_type": "dag_node_executed",
+      "step_id": "dag:t1",
+      "actor_id": "actor",
+      "worker_pid": 13896,
+      "status": "ok",
+      "inputs": {
+        "capability": "read_memory",
+        "wave": 1
+      },
+      "outputs": {
+        "deps": []
+      }
+    },
+    {
+      "seq": 19,
+      "ts": "2026-12-27T14:27:17.533979+00:00",
+      "event_type": "sandbox_tool",
+      "step_id": "search_documents",
+      "actor_id": "actor",
+      "worker_pid": 13896,
+      "status": "ok",
+      "inputs": {
+        "args": {
+          "doc_ids": [
+            "d2:v1",
+            "d3:v1"
+          ]
+        },
+        "chosen": "search_documents"
+      },
+      "outputs": {
+        "source_run_id": "C01",
+        "recovered_via_fallback": false,
+        "compatible_fallback": true,
+        "skipped": []
+      }
+    },
+    {
+      "seq": 20,
+      "ts": "2026-12-27T14:27:17.535260+00:00",
+      "event_type": "dag_node_executed",
+      "step_id": "dag:t2",
+      "actor_id": "actor",
+      "worker_pid": 13896,
+      "status": "ok",
+      "inputs": {
+        "capability": "search_documents",
+        "wave": 1
+      },
+      "outputs": {
+        "deps": []
+      }
+    },
+    {
+      "seq": 21,
+      "ts": "2026-12-27T14:27:27.684115+00:00",
+      "event_type": "llm_synthesize",
+      "step_id": "synthesize",
+      "actor_id": "actor",
+      "worker_pid": 13896,
+      "status": "ok",
+      "inputs": {
+        "tier": "T2_deep",
+        "router": {
+          "reason": "high_complexity_or_conflict",
+          "score": 0.405,
+          "remaining": 15
+        },
+        "context_tokens_est": 29,
+        "has_investigation_findings": false,
+        "active_doc_versions": [
+          "d2:v1",
+          "d3:v1"
+        ],
+        "superseded_doc_versions": [
+          "d1:v1"
+        ],
+        "active_memory_keys": [
+          "hearing_date"
+        ],
+        "historical_stale_memory_keys": [
+          "hearing_date"
+        ]
+      },
+      "outputs": {
+        "outcome": "success",
+        "model": "openai/gpt-oss-120b",
+        "in_tok": 1058,
+        "out_tok": 495
+      }
+    }
+  ]
+}

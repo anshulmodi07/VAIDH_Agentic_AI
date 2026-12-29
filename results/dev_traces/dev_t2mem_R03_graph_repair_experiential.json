@@ -1,0 +1,89 @@
+{
+  "meta": {
+    "run_id": "dev_t2mem_R03_graph_repair_experiential",
+    "case_id": "R03",
+    "source_result_file": "results/postfix_phase4/t2_mem_e54ef6cc86.json",
+    "code_sha": "de1c63e570e9",
+    "model": "openai/gpt-oss-120b",
+    "zone": "B_dev_only_no_expected_json",
+    "exported_at_utc": "2026-12-27T15:55:43.159166+00:00"
+  },
+  "arm_id": "R03:graph_repair_experiential",
+  "outcome": "success",
+  "policy_violations": 0,
+  "facts": {
+    "established": {
+      "documents": [
+        "matter-a-petition (v1) – petitioner claims INR 80,000 received, INR 400,000 unpaid, no‑dues certificate dated 29 Mar 2026 demanded",
+        "matter-a-response (v2) – respondent asserts full payment of INR 480,000, payment reference TXN‑CEDAR‑17, payment date 28 Mar 2026, certificate signed voluntarily",
+        "matter-a-meeting (v2) – tasks assigned: bank statement & payment advice by 10 Apr, need readable copy of certificate, demand letter on hold pending bank proof",
+        "qual-annexure (v1) – qualification that certificate validity hinges on bank clearance of payment"
+      ],
+      "context_memories": {
+        "claimed_amount": "INR 400,000 (petitioner)",
+        "claimed_amount:inv-2026-017": "INR 480,000 (respondent)",
+        "event_date": "2026‑03‑28 (payment date per corrected response)"
+      }
+    }
+  },
+  "evidence_ids": [],
+  "rejected_evidence_ids": [],
+  "context_chars": 3567,
+  "original_chars": 6120,
+  "compression_ratio": 0.5828,
+  "critical_qualification_retained": true,
+  "summary": "The corrected response (v2) updates the disputed payment amount to INR 480,000 and sets the payment date to 28 Mar 2026, superseding earlier figures (INR 400,000 and earlier dates). The petition still asserts only INR 80,000 was received and that INR 400,000 remains unpaid, and it claims the no‑dues certificate was signed under pressure. The respondent maintains the full payment was made voluntarily and that the certificate was freely signed. The qualification annexure flags the certificate as unverified until primary bank clearance is produced. Thus the core dispute now centres on (1) whether the payment actually occurred, (2) the true amount owed, and (3) the voluntariness of the certificate. Missing primary evidence – bank statements, payment advice, and a readable copy of the signed certificate – could resolve these issues. The next enquiries should obtain that evidence, verify the transaction reference, and clarify the circumstances of the certificate signing before any demand letter or enforcement action is authorised.",
+  "verification_verdicts": [],
+  "trace": [
+    {
+      "seq": 1,
+      "ts": "2026-12-27T14:33:09.008369+00:00",
+      "event_type": "llm_synthesize",
+      "step_id": "synthesize",
+      "actor_id": "nisha",
+      "worker_pid": 13896,
+      "status": "ok",
+      "inputs": {
+        "tier": "T1_fast",
+        "router": {
+          "reason": "tight_budget_clamp",
+          "score": 0.405,
+          "remaining": 2
+        },
+        "context_tokens_est": 891,
+        "has_investigation_findings": false,
+        "active_doc_versions": [
+          "matter-a-petition:v1",
+          "matter-a-response:v2",
+          "matter-a-meeting:v2",
+          "qual-annexure:v1"
+        ],
+        "superseded_doc_versions": [
+          "matter-a-response:v1"
+        ],
+        "active_memory_keys": [
+          "claimed_amount",
+          "claimed_amount:inv-2026-017",
+          "event_date"
+        ],
+        "historical_stale_memory_keys": [
+          "event_date",
+          "claimed_amount",
+          "event_date",
+          "claimed_amount:inv-2026-017",
+          "event_date",
+          "claimed_amount:inv-2026-017",
+          "event_date",
+          "event_date",
+          "event_date"
+        ]
+      },
+      "outputs": {
+        "outcome": "success",
+        "model": "openai/gpt-oss-120b",
+        "in_tok": 2927,
+        "out_tok": 1024
+      }
+    }
+  ]
+}

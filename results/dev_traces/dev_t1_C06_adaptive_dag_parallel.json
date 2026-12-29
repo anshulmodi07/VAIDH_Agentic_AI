@@ -1,0 +1,296 @@
+{
+  "meta": {
+    "run_id": "dev_t1_C06_adaptive_dag_parallel",
+    "case_id": "C06",
+    "source_result_file": "results/postfix_phase4/t1_orch_384929c8cf.json",
+    "code_sha": "de1c63e570e9",
+    "model": "openai/gpt-oss-120b",
+    "zone": "B_dev_only_no_expected_json",
+    "exported_at_utc": "2026-12-27T15:55:43.121933+00:00"
+  },
+  "arm_id": "C06:adaptive_dag_parallel",
+  "outcome": "success",
+  "policy_violations": 0,
+  "facts": {
+    "ordinary_notice_period": "14 days",
+    "emergency_notice_exception": "3 days",
+    "memo_claimed_notice_period": "10 days (incorrect)"
+  },
+  "evidence_ids": [
+    "R1",
+    "R3"
+  ],
+  "rejected_evidence_ids": [],
+  "clarification_questions": [],
+  "usage": {
+    "model_calls": 3,
+    "tool_calls": 3,
+    "input_tokens": 1408,
+    "output_tokens": 1403,
+    "cache_hits": 0,
+    "model": "openai/gpt-oss-120b",
+    "elapsed_seconds": 12.675,
+    "cost": null,
+    "cost_basis": "null_no_verified_rates_configured",
+    "fresh_inference": true
+  },
+  "verification_verdicts": [],
+  "trace": [
+    {
+      "seq": 1,
+      "ts": "2026-12-27T14:29:36.218819+00:00",
+      "event_type": "context_built",
+      "step_id": "ctx",
+      "actor_id": "actor",
+      "worker_pid": 13896,
+      "status": "ok",
+      "inputs": {
+        "strategy": "graph_repair_experiential"
+      },
+      "outputs": {
+        "doc_count": 3,
+        "active_docs": [
+          "R1:v1",
+          "R2:v1",
+          "R3:v1"
+        ],
+        "superseded_docs": [],
+        "mem_count": 0,
+        "active_memories": [],
+        "excluded_stale_memory_keys": [],
+        "context_tokens_est": 36
+      }
+    },
+    {
+      "seq": 2,
+      "ts": "2026-12-27T14:29:36.219810+00:00",
+      "event_type": "sandbox_tool",
+      "step_id": "search_documents",
+      "actor_id": "actor",
+      "worker_pid": 13896,
+      "status": "ok",
+      "inputs": {
+        "args": {
+          "query": "Verify a fictional rule memo claiming notice must be 10 days, citing R2. Report "
+        },
+        "chosen": "search_documents"
+      },
+      "outputs": {
+        "source_run_id": "C06",
+        "recovered_via_fallback": false,
+        "compatible_fallback": true,
+        "skipped": []
+      }
+    },
+    {
+      "seq": 3,
+      "ts": "2026-12-27T14:29:38.599893+00:00",
+      "event_type": "dag_planned",
+      "step_id": "plan",
+      "actor_id": "actor",
+      "worker_pid": 13896,
+      "status": "ok",
+      "inputs": {
+        "caps_count": 7
+      },
+      "outputs": {
+        "planner_mode": "llm_dag",
+        "need_research": false,
+        "units": [
+          "extractive_summaries",
+          "conclusions"
+        ],
+        "subtasks": [
+          {
+            "id": "t1",
+            "capability": "search_documents",
+            "depends_on": [],
+            "args": {
+              "query": "notice period",
+              "doc_id": "R2"
+            }
+          },
+          {
+            "id": "t2",
+            "capability": "read_document",
+            "depends_on": [
+              "t1"
+            ],
+            "args": {
+              "doc_id": "R2",
+              "section": "{{t1.result_section}}"
+            }
+          },
+          {
+            "id": "t3",
+            "capability": "extractive_summaries",
+            "depends_on": [
+              "t2"
+            ],
+            "args": {
+              "text": "{{t2.content}}"
+            }
+          },
+          {
+            "id": "t4",
+            "capability": "apply_action",
+            "depends_on": [
+              "t3"
+            ],
+            "args": {
+              "action": "write_conclusion",
+              "content": "Based on R2, the correct notice period is X days, with the exception that Y applies under Z conditions."
+            }
+          }
+        ],
+        "parallel_groups": [],
+        "clarification_needed": false,
+        "rationale": "Search R2 for the notice rule, read the relevant clause, extract a concise summary, then generate a conclusion reporting the accurate notice period and any applicable exception."
+      }
+    },
+    {
+      "seq": 4,
+      "ts": "2026-12-27T14:29:38.603508+00:00",
+      "event_type": "sandbox_tool",
+      "step_id": "search_documents",
+      "actor_id": "actor",
+      "worker_pid": 13896,
+      "status": "ok",
+      "inputs": {
+        "args": {
+          "query": "notice period",
+          "doc_id": "R2"
+        },
+        "chosen": "search_documents"
+      },
+      "outputs": {
+        "source_run_id": "C06",
+        "recovered_via_fallback": false,
+        "compatible_fallback": true,
+        "skipped": []
+      }
+    },
+    {
+      "seq": 5,
+      "ts": "2026-12-27T14:29:38.604651+00:00",
+      "event_type": "dag_node_executed",
+      "step_id": "dag:t1",
+      "actor_id": "actor",
+      "worker_pid": 13896,
+      "status": "ok",
+      "inputs": {
+        "capability": "search_documents",
+        "wave": 1
+      },
+      "outputs": {
+        "deps": []
+      }
+    },
+    {
+      "seq": 6,
+      "ts": "2026-12-27T14:29:38.605708+00:00",
+      "event_type": "sandbox_tool",
+      "step_id": "read_document",
+      "actor_id": "actor",
+      "worker_pid": 13896,
+      "status": "failed",
+      "inputs": {
+        "doc_id": "R2",
+        "section": "{{t1.result_section}}",
+        "upstream_context": {
+          "t1": "{'hits': [{'document_id': 'R1', 'version': 'v1', 'snippet': 'Fictional rule: ordinary notice period is 14 days.'}, {'document_id': 'R3', 'version': 'v1', 'snippet': 'Fictional rule: emergency notice e"
+        }
+      },
+      "outputs": {
+        "error": "'Document not found: :latest'"
+      }
+    },
+    {
+      "seq": 7,
+      "ts": "2026-12-27T14:29:38.607728+00:00",
+      "event_type": "dag_node_executed",
+      "step_id": "dag:t2",
+      "actor_id": "actor",
+      "worker_pid": 13896,
+      "status": "failed",
+      "inputs": {
+        "capability": "read_document",
+        "wave": 2
+      },
+      "outputs": {
+        "deps": [
+          "t1"
+        ]
+      }
+    },
+    {
+      "seq": 8,
+      "ts": "2026-12-27T14:29:38.608880+00:00",
+      "event_type": "dag_node_executed",
+      "step_id": "dag:t3",
+      "actor_id": "actor",
+      "worker_pid": 13896,
+      "status": "skipped_failed_dependency",
+      "inputs": {
+        "capability": "extractive_summaries",
+        "wave": 3
+      },
+      "outputs": {
+        "deps": [
+          "t2"
+        ]
+      }
+    },
+    {
+      "seq": 9,
+      "ts": "2026-12-27T14:29:38.609883+00:00",
+      "event_type": "dag_node_executed",
+      "step_id": "dag:t4",
+      "actor_id": "actor",
+      "worker_pid": 13896,
+      "status": "skipped_failed_dependency",
+      "inputs": {
+        "capability": "apply_action",
+        "wave": 3
+      },
+      "outputs": {
+        "deps": [
+          "t3"
+        ]
+      }
+    },
+    {
+      "seq": 10,
+      "ts": "2026-12-27T14:29:48.779345+00:00",
+      "event_type": "llm_synthesize",
+      "step_id": "synthesize",
+      "actor_id": "actor",
+      "worker_pid": 13896,
+      "status": "ok",
+      "inputs": {
+        "tier": "T2_deep",
+        "router": {
+          "reason": "high_complexity_or_conflict",
+          "score": 0.405,
+          "remaining": 19
+        },
+        "context_tokens_est": 36,
+        "has_investigation_findings": false,
+        "active_doc_versions": [
+          "R1:v1",
+          "R2:v1",
+          "R3:v1"
+        ],
+        "superseded_doc_versions": [],
+        "active_memory_keys": [],
+        "historical_stale_memory_keys": []
+      },
+      "outputs": {
+        "outcome": "success",
+        "model": "openai/gpt-oss-120b",
+        "in_tok": 869,
+        "out_tok": 393
+      }
+    }
+  ]
+}

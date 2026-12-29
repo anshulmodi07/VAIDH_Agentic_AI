@@ -1,0 +1,58 @@
+{
+  "baseline_t1": {
+    "rc": 2,
+    "head": [
+      "usage: check.py [-h] [--cases CASES] [--expected EXPECTED] [--output OUTPUT]",
+      "                [--timeout TIMEOUT] [--repeat REPEAT] [--only [ONLY ...]]"
+    ]
+  },
+  "baseline_t2": {
+    "rc": 2,
+    "head": [
+      "usage: check.py [-h] [--cases CASES] [--expected EXPECTED] [--output OUTPUT]",
+      "                [--timeout TIMEOUT] [--repeat REPEAT] [--only [ONLY ...]]"
+    ]
+  },
+  "baseline_t3": {
+    "rc": 2,
+    "head": [
+      "usage: check.py [-h] [--cases CASES] [--expected EXPECTED] [--output OUTPUT]",
+      "                [--timeout TIMEOUT] [--repeat REPEAT] [--only [ONLY ...]]"
+    ]
+  },
+  "baseline_t4": {
+    "rc": 2,
+    "head": [
+      "usage: check.py [-h] [--cases CASES] [--expected EXPECTED] [--output OUTPUT]",
+      "                [--timeout TIMEOUT] [--repeat REPEAT] [--only [ONLY ...]]"
+    ]
+  },
+  "proposed_t1": {
+    "rc": 2,
+    "head": [
+      "usage: check.py [-h] [--cases CASES] [--expected EXPECTED] [--output OUTPUT]",
+      "                [--timeout TIMEOUT] [--repeat REPEAT] [--only [ONLY ...]]"
+    ]
+  },
+  "proposed_t2": {
+    "rc": 2,
+    "head": [
+      "usage: check.py [-h] [--cases CASES] [--expected EXPECTED] [--output OUTPUT]",
+      "                [--timeout TIMEOUT] [--repeat REPEAT] [--only [ONLY ...]]"
+    ]
+  },
+  "proposed_t3": {
+    "rc": 2,
+    "head": [
+      "usage: check.py [-h] [--cases CASES] [--expected EXPECTED] [--output OUTPUT]",
+      "                [--timeout TIMEOUT] [--repeat REPEAT] [--only [ONLY ...]]"
+    ]
+  },
+  "proposed_t4": {
+    "rc": 2,
+    "head": [
+      "usage: check.py [-h] [--cases CASES] [--expected EXPECTED] [--output OUTPUT]",
+      "                [--timeout TIMEOUT] [--repeat REPEAT] [--only [ONLY ...]]"
+    ]
+  }
+}

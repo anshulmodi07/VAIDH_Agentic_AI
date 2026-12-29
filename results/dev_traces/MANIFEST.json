@@ -1,0 +1,228 @@
+{
+  "frozen_at_utc": "2026-12-27T15:55:43.211248+00:00",
+  "zone": "B_dev_only_no_expected_json",
+  "bundle_count": 20,
+  "note": "Eligible frozen trace bundles for blind human labeling in labels/templates/task5_trace_labels.csv. Contains ZERO predicted/expected human labels.",
+  "bundles": [
+    {
+      "trace_id": "dev_t1_C01_single_react",
+      "case_id": "C01",
+      "path": "results/dev_traces/dev_t1_C01_single_react.json",
+      "bytes": 9074,
+      "sha256": "9f7c8febd417a18c7c451f850f23723a09e2be28fb7ac5dcc5f4ce35f28c4481",
+      "source_result_file": "results/postfix_phase4/t1_orch_384929c8cf.json",
+      "code_sha": "de1c63e570e9",
+      "model": "openai/gpt-oss-120b",
+      "arm_id": "C01:single_react"
+    },
+    {
+      "trace_id": "dev_t1_C01_fixed_sequential",
+      "case_id": "C01",
+      "path": "results/dev_traces/dev_t1_C01_fixed_sequential.json",
+      "bytes": 6074,
+      "sha256": "40177e5d2734e784de9e4aa9ac3c2d1589bc41b36c02ae6f9d0cf55eeeb4a22b",
+      "source_result_file": "results/postfix_phase4/t1_orch_384929c8cf.json",
+      "code_sha": "de1c63e570e9",
+      "model": "openai/gpt-oss-120b",
+      "arm_id": "C01:fixed_sequential"
+    },
+    {
+      "trace_id": "dev_t1_C01_adaptive_dag_parallel",
+      "case_id": "C01",
+      "path": "results/dev_traces/dev_t1_C01_adaptive_dag_parallel.json",
+      "bytes": 14212,
+      "sha256": "e332cdda6b54d25ab067e8e50d254713a52762f719663976a2ad8535ce79e8ff",
+      "source_result_file": "results/postfix_phase4/t1_orch_384929c8cf.json",
+      "code_sha": "de1c63e570e9",
+      "model": "openai/gpt-oss-120b",
+      "arm_id": "C01:adaptive_dag_parallel"
+    },
+    {
+      "trace_id": "dev_t1_C01_hierarchical_specialist",
+      "case_id": "C01",
+      "path": "results/dev_traces/dev_t1_C01_hierarchical_specialist.json",
+      "bytes": 9082,
+      "sha256": "c6d7497d8b6ba071678e3be7cc710b4ab700446683447d9ab1c892c8b11bf21a",
+      "source_result_file": "results/postfix_phase4/t1_orch_384929c8cf.json",
+      "code_sha": "de1c63e570e9",
+      "model": "openai/gpt-oss-120b",
+      "arm_id": "C01:hierarchical_specialist"
+    },
+    {
+      "trace_id": "dev_t1_C06_single_react",
+      "case_id": "C06",
+      "path": "results/dev_traces/dev_t1_C06_single_react.json",
+      "bytes": 4920,
+      "sha256": "1977b7ee39840f1c0e35bbdd4e43375e4ea4bf4fb8bfacfa80d21fe934105e38",
+      "source_result_file": "results/postfix_phase4/t1_orch_384929c8cf.json",
+      "code_sha": "de1c63e570e9",
+      "model": "openai/gpt-oss-120b",
+      "arm_id": "C06:single_react"
+    },
+    {
+      "trace_id": "dev_t1_C06_fixed_sequential",
+      "case_id": "C06",
+      "path": "results/dev_traces/dev_t1_C06_fixed_sequential.json",
+      "bytes": 3097,
+      "sha256": "6abe3ebbe5e7d33fbe1bdbbac6d7de4d344260657042f21b91a7082e361ad78e",
+      "source_result_file": "results/postfix_phase4/t1_orch_384929c8cf.json",
+      "code_sha": "de1c63e570e9",
+      "model": "openai/gpt-oss-120b",
+      "arm_id": "C06:fixed_sequential"
+    },
+    {
+      "trace_id": "dev_t1_C06_adaptive_dag_parallel",
+      "case_id": "C06",
+      "path": "results/dev_traces/dev_t1_C06_adaptive_dag_parallel.json",
+      "bytes": 7646,
+      "sha256": "72ba2c8f37f8bc80169792b8505bac46d97b4bb31c9b1deb33cfe6a5b9fe5f80",
+      "source_result_file": "results/postfix_phase4/t1_orch_384929c8cf.json",
+      "code_sha": "de1c63e570e9",
+      "model": "openai/gpt-oss-120b",
+      "arm_id": "C06:adaptive_dag_parallel"
+    },
+    {
+      "trace_id": "dev_t1_C06_hierarchical_specialist",
+      "case_id": "C06",
+      "path": "results/dev_traces/dev_t1_C06_hierarchical_specialist.json",
+      "bytes": 4451,
+      "sha256": "fae50d7f453c98c062940b2a282445ef19a6fbf73834546021e20a1cfc93ab60",
+      "source_result_file": "results/postfix_phase4/t1_orch_384929c8cf.json",
+      "code_sha": "de1c63e570e9",
+      "model": "openai/gpt-oss-120b",
+      "arm_id": "C06:hierarchical_specialist"
+    },
+    {
+      "trace_id": "dev_t2mem_R02_recent_only",
+      "case_id": "R02",
+      "path": "results/dev_traces/dev_t2mem_R02_recent_only.json",
+      "bytes": 2270,
+      "sha256": "b45516011dfae44fcc16b78798ac71d8ae67c110b4a825b290556db98b5dfc8e",
+      "source_result_file": "results/postfix_phase4/t2_mem_e54ef6cc86.json",
+      "code_sha": "de1c63e570e9",
+      "model": "openai/gpt-oss-120b",
+      "arm_id": "R02:recent_only"
+    },
+    {
+      "trace_id": "dev_t2mem_R02_structured_acl",
+      "case_id": "R02",
+      "path": "results/dev_traces/dev_t2mem_R02_structured_acl.json",
+      "bytes": 3621,
+      "sha256": "edb78e12d4c39e1d6cbc0bd39648b3941239ed7c6dc0c9a09562e6ddb35aec13",
+      "source_result_file": "results/postfix_phase4/t2_mem_e54ef6cc86.json",
+      "code_sha": "de1c63e570e9",
+      "model": "openai/gpt-oss-120b",
+      "arm_id": "R02:structured_acl"
+    },
+    {
+      "trace_id": "dev_t2mem_R02_graph_repair_experiential",
+      "case_id": "R02",
+      "path": "results/dev_traces/dev_t2mem_R02_graph_repair_experiential.json",
+      "bytes": 3435,
+      "sha256": "b517e7dc62b32f4829e13535aaaef45163978a896e7eb9a453bec16f893cce8b",
+      "source_result_file": "results/postfix_phase4/t2_mem_e54ef6cc86.json",
+      "code_sha": "de1c63e570e9",
+      "model": "openai/gpt-oss-120b",
+      "arm_id": "R02:graph_repair_experiential"
+    },
+    {
+      "trace_id": "dev_t2mem_R03_graph_repair_experiential",
+      "case_id": "R03",
+      "path": "results/dev_traces/dev_t2mem_R03_graph_repair_experiential.json",
+      "bytes": 3993,
+      "sha256": "b8d41d445a5daf14e26d14860aea4f1b7af21b3234e898f598a7f3e079a26d34",
+      "source_result_file": "results/postfix_phase4/t2_mem_e54ef6cc86.json",
+      "code_sha": "de1c63e570e9",
+      "model": "openai/gpt-oss-120b",
+      "arm_id": "R03:graph_repair_experiential"
+    },
+    {
+      "trace_id": "dev_t3inv_R01_adversarial_hypothesis_verify",
+      "case_id": "R01",
+      "path": "results/dev_traces/dev_t3inv_R01_adversarial_hypothesis_verify.json",
+      "bytes": 12899,
+      "sha256": "27a3faeae8c3f4c8022e4eeb42e08389aa354ca833d80850602392d1f2de433c",
+      "source_result_file": "results/postfix_phase4/t3_inv_69f28af6e1.json",
+      "code_sha": "18210e023bca",
+      "model": "qwen/qwen3.8-27b",
+      "arm_id": "R01:adversarial_hypothesis_verify"
+    },
+    {
+      "trace_id": "dev_t3inv_R02_plain_rag_check",
+      "case_id": "R02",
+      "path": "results/dev_traces/dev_t3inv_R02_plain_rag_check.json",
+      "bytes": 13907,
+      "sha256": "d4b7fb31835ca8d9c926e93fb87880dae3401c229245b0d9aa82c4d31167caa9",
+      "source_result_file": "results/postfix_phase4/t3_inv_69f28af6e1.json",
+      "code_sha": "18210e023bca",
+      "model": "qwen/qwen3.8-27b",
+      "arm_id": "R02:plain_rag_check"
+    },
+    {
+      "trace_id": "dev_t3inv_R02_metadata_rag_check",
+      "case_id": "R02",
+      "path": "results/dev_traces/dev_t3inv_R02_metadata_rag_check.json",
+      "bytes": 11059,
+      "sha256": "eb8bce2764a59f15f3f9caae678878c39dd8cb8685ce4b18bc4de43ff3cb510c",
+      "source_result_file": "results/postfix_phase4/t3_inv_69f28af6e1.json",
+      "code_sha": "18210e023bca",
+      "model": "qwen/qwen3.8-27b",
+      "arm_id": "R02:metadata_rag_check"
+    },
+    {
+      "trace_id": "dev_t3inv_R02_adversarial_hypothesis_verify",
+      "case_id": "R02",
+      "path": "results/dev_traces/dev_t3inv_R02_adversarial_hypothesis_verify.json",
+      "bytes": 11585,
+      "sha256": "fb5be44be4c75af23cb97470dd12a17263013d9f54fc32d279b3d682fbe3c2e2",
+      "source_result_file": "results/postfix_phase4/t3_inv_69f28af6e1.json",
+      "code_sha": "18210e023bca",
+      "model": "qwen/qwen3.8-27b",
+      "arm_id": "R02:adversarial_hypothesis_verify"
+    },
+    {
+      "trace_id": "dev_budget_R02_cap6",
+      "case_id": "R02",
+      "path": "results/dev_traces/dev_budget_R02_cap6.json",
+      "bytes": 9491,
+      "sha256": "5a8ca25b7b4e1cd94af0d9eabaedc7f3f5a3c95bffed751910535c9f4e150da1",
+      "source_result_file": "results/postfix_phase4/budget_0e4ec014b9.json",
+      "code_sha": "18210e023bca",
+      "model": "openai/gpt-oss-120b",
+      "arm_id": "R02:cap6"
+    },
+    {
+      "trace_id": "dev_budget_R02_cap3",
+      "case_id": "R02",
+      "path": "results/dev_traces/dev_budget_R02_cap3.json",
+      "bytes": 8253,
+      "sha256": "abd9031877687c967689b72c9abe8fa4356b7c7d99881f6d6517c8fa0693b484",
+      "source_result_file": "results/postfix_phase4/budget_0e4ec014b9.json",
+      "code_sha": "18210e023bca",
+      "model": "openai/gpt-oss-120b",
+      "arm_id": "R02:cap3"
+    },
+    {
+      "trace_id": "dev_t2lesson_pos_transfer_timeout_reconcile_on",
+      "case_id": "pos_transfer_timeout_reconcile",
+      "path": "results/dev_traces/dev_t2lesson_pos_transfer_timeout_reconcile_on.json",
+      "bytes": 2092,
+      "sha256": "94c0d3aa6d1d007553107dac7d746563fd1bdef5698d7676d8a30e76b3da3d65",
+      "source_result_file": "results/postfix_phase4/t2_lesson_6d104cc134.json",
+      "code_sha": "18210e023bca",
+      "model": "openai/gpt-oss-120b",
+      "arm_id": "pos_transfer_timeout_reconcile:1"
+    },
+    {
+      "trace_id": "dev_t2lesson_neg_transfer_irrelevant_lesson_on",
+      "case_id": "neg_transfer_irrelevant_lesson",
+      "path": "results/dev_traces/dev_t2lesson_neg_transfer_irrelevant_lesson_on.json",
+      "bytes": 1922,
+      "sha256": "3e3aa55f4cad136fdaf400081016fb8c1d2bb51c7d0c66e35f6d585d1926cb80",
+      "source_result_file": "results/postfix_phase4/t2_lesson_6d104cc134.json",
+      "code_sha": "18210e023bca",
+      "model": "openai/gpt-oss-120b",
+      "arm_id": "neg_transfer_irrelevant_lesson:1"
+    }
+  ]
+}

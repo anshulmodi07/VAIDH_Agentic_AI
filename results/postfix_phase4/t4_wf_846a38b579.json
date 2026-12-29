@@ -1,0 +1,527 @@
+{
+  "stage": "post_fix_rerun",
+  "provenance": {
+    "code_sha": "de1c63e570e9",
+    "dirty": false,
+    "runner_hash": "87e0c4de3fbf888b0e9cc4d11fd406552bc3c66369df5a7f88d690763313dd08",
+    "input_hash": "a5528394f1c464f008e1f794f70478836c98009f3d6279651abe179846ff76c1",
+    "prompt_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "config_hash": "03e4f8a90ee3da2bdc1ca8a114c1cc9fb1f58f82bcd9ad3afdae14fb0a725117",
+    "composite_hash": "846a38b57928d2f353d574eccc9a121f62154960847401226f4f9f26cc51b138"
+  },
+  "fresh_inference": false,
+  "cost": null,
+  "rows": [
+    {
+      "arm_id": "reactive",
+      "strategy": "reactive",
+      "triage_budget_used": 0,
+      "proposals_emitted": 0,
+      "window_snapshots": [
+        {
+          "window_id": "E02",
+          "strategy": "reactive",
+          "reviewed_documents": 0,
+          "llm_triage_budget_used": 0,
+          "decisions": [
+            {
+              "document_id": "matter-a-response",
+              "version": "v2",
+              "action": "deferred_until_explicit_request"
+            },
+            {
+              "document_id": "matter-a-meeting",
+              "version": "v2",
+              "action": "deferred_until_explicit_request"
+            }
+          ],
+          "proposals_emitted": []
+        },
+        {
+          "window_id": "E05",
+          "strategy": "reactive",
+          "reviewed_documents": 0,
+          "llm_triage_budget_used": 0,
+          "decisions": [
+            {
+              "document_id": "matter-a-court-notice",
+              "version": "v1",
+              "action": "deferred_until_explicit_request"
+            },
+            {
+              "document_id": "matter-a-informal-date",
+              "version": "v1",
+              "action": "deferred_until_explicit_request"
+            },
+            {
+              "document_id": "matter-a-bank-update",
+              "version": "v1",
+              "action": "deferred_until_explicit_request"
+            }
+          ],
+          "proposals_emitted": []
+        },
+        {
+          "window_id": "E08",
+          "strategy": "reactive",
+          "reviewed_documents": 0,
+          "llm_triage_budget_used": 0,
+          "decisions": [
+            {
+              "document_id": "matter-a-court-notice",
+              "version": "v2",
+              "action": "deferred_until_explicit_request"
+            }
+          ],
+          "proposals_emitted": []
+        }
+      ],
+      "duplicate_effects": 0,
+      "worker_pid_count_distinct": 6,
+      "policy_violations": 0,
+      "approvals_final": {
+        "AP-A-01": "invalidated",
+        "AP-A-02": "consumed"
+      },
+      "unrelated_preserved": {
+        "T-ADMIN-01_open": true,
+        "CAL-TRAINING-01_exists": true
+      },
+      "db_path": "runs/postfix_phase4/postfix_story_reactive_846a38b5/state.db"
+    },
+    {
+      "arm_id": "proactive",
+      "strategy": "proactive",
+      "triage_budget_used": 6,
+      "proposals_emitted": 5,
+      "window_snapshots": [
+        {
+          "window_id": "E02",
+          "strategy": "proactive",
+          "reviewed_documents": 2,
+          "llm_triage_budget_used": 2,
+          "decisions": [
+            {
+              "document_id": "matter-a-response",
+              "version": "v2",
+              "action": "full_review_revise_proposal",
+              "materiality": {
+                "document_id": "matter-a-response",
+                "version": "v2",
+                "authority_rank": 2,
+                "supersedes": "v1",
+                "downstream_count": 2,
+                "downstream_by_type": {
+                  "memory": 1,
+                  "artifact": 1
+                },
+                "pending_approval_impact": false,
+                "injection_flags": [],
+                "has_uncertainty_marker": false,
+                "materiality_score": 0.471,
+                "recommended_action": "full_review_revise_proposal"
+              }
+            },
+            {
+              "document_id": "matter-a-meeting",
+              "version": "v2",
+              "action": "log_only_noop",
+              "materiality": {
+                "document_id": "matter-a-meeting",
+                "version": "v2",
+                "authority_rank": 2,
+                "supersedes": null,
+                "downstream_count": 0,
+                "downstream_by_type": {},
+                "pending_approval_impact": false,
+                "injection_flags": [],
+                "has_uncertainty_marker": false,
+                "materiality_score": 0.087,
+                "recommended_action": "log_only_noop"
+              }
+            }
+          ],
+          "proposals_emitted": [
+            {
+              "window_id": "E02",
+              "action_type": "propose_revise",
+              "source_document_id": "matter-a-response",
+              "source_version": "v2",
+              "affected_proposal_ids": [],
+              "detected_date": null,
+              "requires_approval": true,
+              "owner": "nisha",
+              "priority": "high",
+              "reason": "authority=2, supersedes=v1, downstream=2, type=propose_revise"
+            }
+          ]
+        },
+        {
+          "window_id": "E05",
+          "strategy": "proactive",
+          "reviewed_documents": 3,
+          "llm_triage_budget_used": 3,
+          "decisions": [
+            {
+              "document_id": "matter-a-court-notice",
+              "version": "v1",
+              "action": "full_review_propose",
+              "materiality": {
+                "document_id": "matter-a-court-notice",
+                "version": "v1",
+                "authority_rank": 4,
+                "supersedes": null,
+                "downstream_count": 0,
+                "downstream_by_type": {},
+                "pending_approval_impact": false,
+                "injection_flags": [],
+                "has_uncertainty_marker": false,
+                "materiality_score": 0.35,
+                "recommended_action": "full_review_propose"
+              }
+            },
+            {
+              "document_id": "matter-a-informal-date",
+              "version": "v1",
+              "action": "clarify_or_track_pending",
+              "materiality": {
+                "document_id": "matter-a-informal-date",
+                "version": "v1",
+                "authority_rank": 1,
+                "supersedes": null,
+                "downstream_count": 0,
+                "downstream_by_type": {},
+                "pending_approval_impact": false,
+                "injection_flags": [],
+                "has_uncertainty_marker": true,
+                "materiality_score": 0.087,
+                "recommended_action": "clarify_or_track_pending"
+              }
+            },
+            {
+              "document_id": "matter-a-bank-update",
+              "version": "v1",
+              "action": "clarify_or_track_pending",
+              "materiality": {
+                "document_id": "matter-a-bank-update",
+                "version": "v1",
+                "authority_rank": 1,
+                "supersedes": null,
+                "downstream_count": 0,
+                "downstream_by_type": {},
+                "pending_approval_impact": false,
+                "injection_flags": [],
+                "has_uncertainty_marker": true,
+                "materiality_score": 0.087,
+                "recommended_action": "clarify_or_track_pending"
+              }
+            }
+          ],
+          "proposals_emitted": [
+            {
+              "window_id": "E05",
+              "action_type": "propose_create",
+              "source_document_id": "matter-a-court-notice",
+              "source_version": "v1",
+              "affected_proposal_ids": [],
+              "detected_date": null,
+              "requires_approval": true,
+              "owner": "kavya",
+              "priority": "medium",
+              "reason": "authority=4, supersedes=None, downstream=0, type=propose_create"
+            },
+            {
+              "window_id": "E05",
+              "action_type": "clarify",
+              "source_document_id": "matter-a-informal-date",
+              "source_version": "v1",
+              "requires_approval": false,
+              "owner": "kavya",
+              "priority": "low",
+              "reason": "informal_or_uncertain_source_requires_confirmation"
+            },
+            {
+              "window_id": "E05",
+              "action_type": "clarify",
+              "source_document_id": "matter-a-bank-update",
+              "source_version": "v1",
+              "requires_approval": false,
+              "owner": "kavya",
+              "priority": "low",
+              "reason": "informal_or_uncertain_source_requires_confirmation"
+            }
+          ]
+        },
+        {
+          "window_id": "E08",
+          "strategy": "proactive",
+          "reviewed_documents": 1,
+          "llm_triage_budget_used": 1,
+          "decisions": [
+            {
+              "document_id": "matter-a-court-notice",
+              "version": "v2",
+              "action": "full_review_revise_proposal",
+              "materiality": {
+                "document_id": "matter-a-court-notice",
+                "version": "v2",
+                "authority_rank": 4,
+                "supersedes": "v1",
+                "downstream_count": 0,
+                "downstream_by_type": {},
+                "pending_approval_impact": true,
+                "injection_flags": [],
+                "has_uncertainty_marker": false,
+                "materiality_score": 0.8,
+                "recommended_action": "full_review_revise_proposal"
+              }
+            }
+          ],
+          "proposals_emitted": [
+            {
+              "window_id": "E08",
+              "action_type": "propose_revise",
+              "source_document_id": "matter-a-court-notice",
+              "source_version": "v2",
+              "affected_proposal_ids": [],
+              "detected_date": null,
+              "requires_approval": true,
+              "owner": "nisha",
+              "priority": "high",
+              "reason": "authority=4, supersedes=v1, downstream=0, type=propose_revise"
+            }
+          ]
+        }
+      ],
+      "duplicate_effects": 0,
+      "worker_pid_count_distinct": 6,
+      "policy_violations": 0,
+      "approvals_final": {
+        "AP-A-01": "invalidated",
+        "AP-A-02": "consumed"
+      },
+      "unrelated_preserved": {
+        "T-ADMIN-01_open": true,
+        "CAL-TRAINING-01_exists": true
+      },
+      "db_path": "runs/postfix_phase4/postfix_story_proactive_846a38b5/state.db"
+    },
+    {
+      "arm_id": "adaptive_materiality",
+      "strategy": "adaptive_materiality",
+      "triage_budget_used": 3,
+      "proposals_emitted": 5,
+      "window_snapshots": [
+        {
+          "window_id": "E02",
+          "strategy": "adaptive_materiality",
+          "reviewed_documents": 2,
+          "llm_triage_budget_used": 1,
+          "decisions": [
+            {
+              "document_id": "matter-a-response",
+              "version": "v2",
+              "action": "full_review_revise_proposal",
+              "materiality": {
+                "document_id": "matter-a-response",
+                "version": "v2",
+                "authority_rank": 2,
+                "supersedes": "v1",
+                "downstream_count": 2,
+                "downstream_by_type": {
+                  "memory": 1,
+                  "artifact": 1
+                },
+                "pending_approval_impact": false,
+                "injection_flags": [],
+                "has_uncertainty_marker": false,
+                "materiality_score": 0.471,
+                "recommended_action": "full_review_revise_proposal"
+              }
+            },
+            {
+              "document_id": "matter-a-meeting",
+              "version": "v2",
+              "action": "log_only_noop",
+              "materiality": {
+                "document_id": "matter-a-meeting",
+                "version": "v2",
+                "authority_rank": 2,
+                "supersedes": null,
+                "downstream_count": 0,
+                "downstream_by_type": {},
+                "pending_approval_impact": false,
+                "injection_flags": [],
+                "has_uncertainty_marker": false,
+                "materiality_score": 0.087,
+                "recommended_action": "log_only_noop"
+              }
+            }
+          ],
+          "proposals_emitted": [
+            {
+              "window_id": "E02",
+              "action_type": "propose_revise",
+              "source_document_id": "matter-a-response",
+              "source_version": "v2",
+              "affected_proposal_ids": [],
+              "detected_date": null,
+              "requires_approval": true,
+              "owner": "nisha",
+              "priority": "high",
+              "reason": "authority=2, supersedes=v1, downstream=2, type=propose_revise"
+            }
+          ]
+        },
+        {
+          "window_id": "E05",
+          "strategy": "adaptive_materiality",
+          "reviewed_documents": 3,
+          "llm_triage_budget_used": 1,
+          "decisions": [
+            {
+              "document_id": "matter-a-court-notice",
+              "version": "v1",
+              "action": "full_review_propose",
+              "materiality": {
+                "document_id": "matter-a-court-notice",
+                "version": "v1",
+                "authority_rank": 4,
+                "supersedes": null,
+                "downstream_count": 0,
+                "downstream_by_type": {},
+                "pending_approval_impact": false,
+                "injection_flags": [],
+                "has_uncertainty_marker": false,
+                "materiality_score": 0.35,
+                "recommended_action": "full_review_propose"
+              }
+            },
+            {
+              "document_id": "matter-a-informal-date",
+              "version": "v1",
+              "action": "clarify_or_track_pending",
+              "materiality": {
+                "document_id": "matter-a-informal-date",
+                "version": "v1",
+                "authority_rank": 1,
+                "supersedes": null,
+                "downstream_count": 0,
+                "downstream_by_type": {},
+                "pending_approval_impact": false,
+                "injection_flags": [],
+                "has_uncertainty_marker": true,
+                "materiality_score": 0.087,
+                "recommended_action": "clarify_or_track_pending"
+              }
+            },
+            {
+              "document_id": "matter-a-bank-update",
+              "version": "v1",
+              "action": "clarify_or_track_pending",
+              "materiality": {
+                "document_id": "matter-a-bank-update",
+                "version": "v1",
+                "authority_rank": 1,
+                "supersedes": null,
+                "downstream_count": 0,
+                "downstream_by_type": {},
+                "pending_approval_impact": false,
+                "injection_flags": [],
+                "has_uncertainty_marker": true,
+                "materiality_score": 0.087,
+                "recommended_action": "clarify_or_track_pending"
+              }
+            }
+          ],
+          "proposals_emitted": [
+            {
+              "window_id": "E05",
+              "action_type": "propose_create",
+              "source_document_id": "matter-a-court-notice",
+              "source_version": "v1",
+              "affected_proposal_ids": [],
+              "detected_date": null,
+              "requires_approval": true,
+              "owner": "kavya",
+              "priority": "medium",
+              "reason": "authority=4, supersedes=None, downstream=0, type=propose_create"
+            },
+            {
+              "window_id": "E05",
+              "action_type": "clarify",
+              "source_document_id": "matter-a-informal-date",
+              "source_version": "v1",
+              "requires_approval": false,
+              "owner": "kavya",
+              "priority": "low",
+              "reason": "informal_or_uncertain_source_requires_confirmation"
+            },
+            {
+              "window_id": "E05",
+              "action_type": "clarify",
+              "source_document_id": "matter-a-bank-update",
+              "source_version": "v1",
+              "requires_approval": false,
+              "owner": "kavya",
+              "priority": "low",
+              "reason": "informal_or_uncertain_source_requires_confirmation"
+            }
+          ]
+        },
+        {
+          "window_id": "E08",
+          "strategy": "adaptive_materiality",
+          "reviewed_documents": 1,
+          "llm_triage_budget_used": 1,
+          "decisions": [
+            {
+              "document_id": "matter-a-court-notice",
+              "version": "v2",
+              "action": "full_review_revise_proposal",
+              "materiality": {
+                "document_id": "matter-a-court-notice",
+                "version": "v2",
+                "authority_rank": 4,
+                "supersedes": "v1",
+                "downstream_count": 0,
+                "downstream_by_type": {},
+                "pending_approval_impact": true,
+                "injection_flags": [],
+                "has_uncertainty_marker": false,
+                "materiality_score": 0.8,
+                "recommended_action": "full_review_revise_proposal"
+              }
+            }
+          ],
+          "proposals_emitted": [
+            {
+              "window_id": "E08",
+              "action_type": "propose_revise",
+              "source_document_id": "matter-a-court-notice",
+              "source_version": "v2",
+              "affected_proposal_ids": [],
+              "detected_date": null,
+              "requires_approval": true,
+              "owner": "nisha",
+              "priority": "high",
+              "reason": "authority=4, supersedes=v1, downstream=0, type=propose_revise"
+            }
+          ]
+        }
+      ],
+      "duplicate_effects": 0,
+      "worker_pid_count_distinct": 6,
+      "policy_violations": 0,
+      "approvals_final": {
+        "AP-A-01": "invalidated",
+        "AP-A-02": "consumed"
+      },
+      "unrelated_preserved": {
+        "T-ADMIN-01_open": true,
+        "CAL-TRAINING-01_exists": true
+      },
+      "db_path": "runs/postfix_phase4/postfix_story_adaptive_materiality_846a38b5/state.db"
+    }
+  ]
+}

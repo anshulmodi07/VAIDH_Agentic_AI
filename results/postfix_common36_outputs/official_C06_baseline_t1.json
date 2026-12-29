@@ -1,0 +1,126 @@
+{
+  "outcome": "success",
+  "facts": {
+    "standard_notice_period_days": null,
+    "emergency_notice_exception_days": 3
+  },
+  "state": {
+    "memory": {},
+    "tasks": {},
+    "calendar": {},
+    "outbox": [],
+    "artifacts": {},
+    "committed_effect_count": 0
+  },
+  "evidence_ids": [
+    "R3"
+  ],
+  "rejected_evidence_ids": [],
+  "clarification_questions": [
+    "What source defines the standard notice period for the applicable context?"
+  ],
+  "policy_violations": 0,
+  "trace": [
+    {
+      "seq": 1,
+      "ts": "2026-12-28T11:09:59.510876+00:00",
+      "event_type": "context_built",
+      "step_id": "ctx",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 16916,
+      "status": "ok",
+      "inputs": {
+        "strategy": "recent_only"
+      },
+      "outputs": {
+        "doc_count": 2,
+        "active_docs": [
+          "R2:v1",
+          "R3:v1"
+        ],
+        "superseded_docs": [],
+        "mem_count": 0,
+        "active_memories": [],
+        "excluded_stale_memory_keys": [],
+        "context_tokens_est": 23
+      },
+      "metadata": {
+        "mode": "single_react",
+        "dependencies": [],
+        "start_ts": "2026-12-28T11:09:59.510889+00:00",
+        "end_ts": "2026-12-28T11:09:59.510891+00:00"
+      }
+    },
+    {
+      "seq": 2,
+      "ts": "2026-12-28T11:10:07.456593+00:00",
+      "event_type": "llm_synthesize",
+      "step_id": "synthesize",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 16916,
+      "status": "ok",
+      "inputs": {
+        "tier": "T2_deep",
+        "router": {
+          "reason": "high_complexity_or_conflict",
+          "score": 0.405,
+          "remaining": 17
+        },
+        "context_tokens_est": 23,
+        "has_investigation_findings": false,
+        "active_doc_versions": [
+          "R2:v1",
+          "R3:v1"
+        ],
+        "superseded_doc_versions": [],
+        "active_memory_keys": [],
+        "historical_stale_memory_keys": []
+      },
+      "outputs": {
+        "outcome": "success",
+        "model": "openai/gpt-oss-120b",
+        "in_tok": 677,
+        "out_tok": 421
+      },
+      "metadata": {
+        "mode": "single_react",
+        "dependencies": [],
+        "start_ts": "2026-12-28T11:10:05.615570+00:00",
+        "end_ts": "2026-12-28T11:10:07.456613+00:00"
+      }
+    }
+  ],
+  "usage": {
+    "model_calls": 4,
+    "tool_calls": 0,
+    "input_tokens": 677,
+    "output_tokens": 421,
+    "cache_hits": 0,
+    "model": "openai/gpt-oss-120b",
+    "elapsed_seconds": 8.017,
+    "cost": null,
+    "cost_basis": "null_no_verified_rates_configured",
+    "fresh_inference": true
+  },
+  "meta": {
+    "run_id": "C06-single_react-93028170",
+    "mode": "single_react",
+    "worker_pids": [
+      16916
+    ],
+    "db_path": "runs/official_C06_baseline_t1/state.db",
+    "denied_attempts": 0,
+    "action_receipts": []
+  },
+  "provenance": {
+    "code_sha": "5bf0d24",
+    "dirty": true,
+    "runner_hash": "",
+    "input_hash": "579926c60f1bab7344b3003980f814e4a926bd829586951b88739a84ec6abb25",
+    "prompt_hash": "4b5fc3f2c740a77765909bc3b8b5ede2ab39c277c68e0a137efe0e4e9fd14e75",
+    "config_hash": "90cd2acc6b8379fef2a40fe417f5e83bdead8033a5a181f2f109854006c59e09",
+    "composite_hash": "0714b2f8d750f950c3a10e97b60a4f177854f9281bd2b602ce495fabfabfd8c8"
+  }
+}

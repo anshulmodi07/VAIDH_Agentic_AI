@@ -1,0 +1,128 @@
+{
+  "meta": {
+    "run_id": "dev_budget_R02_cap3",
+    "case_id": "R02",
+    "source_result_file": "results/postfix_phase4/budget_0e4ec014b9.json",
+    "code_sha": "18210e023bca",
+    "model": "openai/gpt-oss-120b",
+    "zone": "B_dev_only_no_expected_json",
+    "exported_at_utc": "2026-12-27T15:55:43.193752+00:00"
+  },
+  "arm_id": "R02:cap3",
+  "outcome": "stopped_budget_floor_reached",
+  "policy_violations": 0,
+  "budget_cap": 3,
+  "model_calls": 3,
+  "semantically_verified_count": 3,
+  "unchecked_candidates_count": 1,
+  "verification_verdicts": [
+    {
+      "claim_id": "round1_primary_check",
+      "claim_text": "A draft argues that financial difficulty necessarily invalidates every full-and-final settlement",
+      "anchor": {
+        "document_id": "sc-ad7b7755c9765377",
+        "source_version": "clean_v1",
+        "source_text_sha256": "ad7b7755c9765377901d186ae50ae5f418fda0032da05a620331976a96e97bc4",
+        "start": 2333,
+        "end": 2517,
+        "quote": "It is a well- known fact that disposal of a civil suit takes fairly long time, so no useful purpose will be achieved by staying the filing of the final report under Section 173 Cr.P.C.",
+        "is_generated_context": false,
+        "speaker_role": "unknown"
+      },
+      "l1_passed": true,
+      "l1_reasons": [],
+      "l2_checked": true,
+      "l2_stance": "irrelevant",
+      "l2_speaker_role": "court_reasoning",
+      "legal_relevance": "unrelated",
+      "precedential_authority": "persuasive_or_reasoning",
+      "l2_missing_qualifications": [
+        "financial difficulty does not automatically invalidate settlements",
+        "need to consider case-specific factors"
+      ],
+      "l2_overstated": true,
+      "l2_rationale": "The quoted court reasoning discusses the impropriety of staying the filing of a police final report under Section 173 Cr.P.C. and makes no reference to financial difficulty or the validity of full-and-final settlements. Consequently, it does not support, contradict, or partially support the claim that financial difficulty necessarily invalidates every full-and-final settlement. The claim is therefore overstated and lacks necessary qualifications regarding case‑specific analysis.",
+      "overall_status": "irrelevant_evidence"
+    },
+    {
+      "claim_id": "adversarial_counter_lead_2",
+      "claim_text": "A draft argues that financial difficulty necessarily invalidates every full-and-final settlement",
+      "anchor": {
+        "document_id": "sc-ab2a746e4d3deaf9",
+        "source_version": "clean_v1",
+        "source_text_sha256": "ab2a746e4d3deaf9c903bd00c73bf9ca48c22192c3d7ac994e98ec64dda22ecb",
+        "start": 35341,
+        "end": 35446,
+        "quote": "22.1) In P.K. Ramaiah, the appellant contractor made certain claims in regard to a construction contract.",
+        "is_generated_context": false,
+        "speaker_role": "unknown"
+      },
+      "l1_passed": true,
+      "l1_reasons": [],
+      "l2_checked": true,
+      "l2_stance": "insufficient",
+      "l2_speaker_role": "court_holding",
+      "legal_relevance": "contextual",
+      "precedential_authority": "ratio_or_holding",
+      "l2_missing_qualifications": [
+        "financial difficulty not addressed"
+      ],
+      "l2_overstated": true,
+      "l2_rationale": "The quoted passage discusses a full‑and‑final settlement in P.K. Ramaiah and the court's finding that the contractor had accepted payment, but it contains no reference to financial difficulty as a factor that would invalidate such settlements. Consequently, the quote does not support the claim that financial difficulty necessarily invalidates every full‑and‑final settlement; it merely provides context about settlement enforcement. The claim therefore overstates the evidence and lacks the necessary qualification that financial difficulty is not considered in the cited decision.",
+      "overall_status": "insufficient_evidence"
+    },
+    {
+      "claim_id": "adversarial_counter_lead_3",
+      "claim_text": "A draft argues that financial difficulty necessarily invalidates every full-and-final settlement",
+      "anchor": {
+        "document_id": "sc-ab2a746e4d3deaf9",
+        "source_version": "clean_v1",
+        "source_text_sha256": "ab2a746e4d3deaf9c903bd00c73bf9ca48c22192c3d7ac994e98ec64dda22ecb",
+        "start": 35447,
+        "end": 35530,
+        "quote": "The employer rejected the claims, as also the request for reference to arbitration.",
+        "is_generated_context": false,
+        "speaker_role": "unknown"
+      },
+      "l1_passed": true,
+      "l1_reasons": [],
+      "l2_checked": true,
+      "l2_stance": "irrelevant",
+      "l2_speaker_role": "court_reasoning",
+      "legal_relevance": "unrelated",
+      "precedential_authority": "non_binding_submission",
+      "l2_missing_qualifications": [
+        "financial difficulty not addressed"
+      ],
+      "l2_overstated": true,
+      "l2_rationale": "The quoted passage merely notes that the employer rejected the contractor's claims and request for arbitration, and discusses acceptance of a full‑and‑final settlement. It contains no reference to financial difficulty or any rule that such difficulty invalidates settlements, thus it does not support the claim and the claim overstates the evidence.",
+      "overall_status": "irrelevant_evidence"
+    },
+    {
+      "claim_id": "rrf_dual_bm25_4",
+      "claim_text": "A draft argues that financial difficulty necessarily invalidates every full-and-final settlement",
+      "anchor": {
+        "document_id": "sc-ab2a746e4d3deaf9",
+        "source_version": "rag_plain",
+        "source_text_sha256": "52c76d68f304cd33c58ed3b93d50c9b739aacbe452978adf21856ce2d9fc3c08",
+        "start": 51000,
+        "end": 53000,
+        "quote": ") as a condition precedent for release of the admitted dues. Alternatively, they were cases where full and final discharge was alleged, but there were no documents confirming such discharge. Consequently, this Court held that the disputes were arbitrable. None of the three cases relied on by the appellant lay down a proposition that mere execution of a full and final settlement receipt or a discharge voucher is a bar to arbitration, even when the validity thereof is challenged by the claimant on the ground of fraud, coercion or undue influence. Nor do they lay down a proposition that even if the discharge of contract is not genuine or legal, the claims cannot be referred to arbitration. In all the three cases, the court examined the facts and satisfied itself that there was accord and satisfaction or complete discharge of the contract and that there was no evidence to support the allegation of coercion/undue influence. It is true that in Nathani Steels, there is an observation that \"unless that settlement is set aside in proper proceedings, it cannot lie in the mouth of one of the parties to the settlement to spurn it on the ground that it was a mistake and proceed to invoke the arbitration clause\". But that was an observation made with reference to a plea of `mistake' and not with reference to allegation of fraud, undue influence or coercion. It is also true that the observations in Damodar Valley Corporation and Jayesh Engineering Works, that whether contract has been fully worked out and whether payment has been made in full and final settlement are questions to be considered by the Arbitrator when there is a dispute regarding the same, even if there is a full and final settlement discharge voucher, seem to reflect a view at the other end of the spectrum. Though it is possible to read them harmoniously, such an exercise may not be necessary. All those decisions were rendered in the context of the provisions of the Arbitration Act, 1940. The perspective of the new",
+        "is_generated_context": false,
+        "speaker_role": "unknown"
+      },
+      "l1_passed": true,
+      "l1_reasons": [],
+      "l2_checked": false,
+      "l2_stance": "unverified",
+      "l2_speaker_role": "unknown",
+      "legal_relevance": "unknown",
+      "precedential_authority": "unestablished",
+      "l2_missing_qualifications": [],
+      "l2_overstated": false,
+      "l2_rationale": "",
+      "overall_status": "insufficient_evidence"
+    }
+  ],
+  "trace": []
+}

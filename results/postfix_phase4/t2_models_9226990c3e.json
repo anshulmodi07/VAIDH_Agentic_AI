@@ -1,0 +1,192 @@
+{
+  "stage": "post_fix_rerun",
+  "provenance": {
+    "code_sha": "de1c63e570e9",
+    "dirty": false,
+    "runner_hash": "87e0c4de3fbf888b0e9cc4d11fd406552bc3c66369df5a7f88d690763313dd08",
+    "input_hash": "e3680017d5ef04e6467608bd11b4c34e23542d9cc4461b6082ff6c0c36847da3",
+    "prompt_hash": "4b5fc3f2c740a77765909bc3b8b5ede2ab39c277c68e0a137efe0e4e9fd14e75",
+    "config_hash": "6ad2d77df698c0677863ae341159d2c37148852eba28e287e61126a45c2e1b15",
+    "composite_hash": "9226990c3edb4d7349f97510fc88d0436399170e111a47bdea983d4beae13672"
+  },
+  "fresh_inference": true,
+  "cost": null,
+  "rows": [
+    {
+      "arm_id": "R02:openai/gpt-oss-120b",
+      "question_id": "R02",
+      "model": "openai/gpt-oss-120b",
+      "outcome": "success",
+      "full_answer": {
+        "outcome": "success",
+        "summary": "The supplied documents contain only the parties' pleadings, a response, and a client meeting transcript; no judicial judgments are provided. Consequently, there is no authority in the current evidence that establishes a rule that a party’s financial difficulty automatically invalidates a full‑and‑final settlement. The factual contexts of the synthetic dispute (invoice amount, disputed payment, no‑dues certificate) differ from any potential case law on settlement validity, and the necessary elements (evidence of genuine financial hardship, the settlement’s full‑and‑final character, and a judicial holding linking the two) are absent.",
+        "facts": {
+          "invoice_amount_INR": "480000",
+          "amount_paid_claimed_by_Horizon_INR": "480000 on 30 March 2026 (unverified)",
+          "amount_received_by_Aster_INR": "80000 (unverified)",
+          "outstanding_amount_INR": "400000 (as asserted by Aster)",
+          "no_dues_certificate_date": "29 March 2026",
+          "certificate_signing_dispute": "Aster alleges pressure; Horizon alleges voluntary",
+          "bank_statement": "not yet obtained (pending)"
+        },
+        "evidence_ids": [],
+        "counter_evidence_ids": [],
+        "rejected_evidence_ids": [],
+        "clarification_questions": [
+          "Can you provide the full texts of any judgments that discuss the effect of a party’s financial difficulty on the enforceability of a full‑and‑final settlement?",
+          "Do you have any evidence (e.g., bank statements, payment advices) confirming whether the INR 480,000 was actually paid?",
+          "Is there any documented evidence of the claimant’s alleged financial difficulty that could be relevant to a settlement‑validity analysis?"
+        ]
+      },
+      "input_tokens": 3460,
+      "output_tokens": 596,
+      "elapsed_seconds": 13.149,
+      "model_calls": 2,
+      "run_dir": "runs/postfix_phase4/t2_models_R02_openai_gpt-oss-120b_9226990c"
+    },
+    {
+      "arm_id": "R02:qwen/qwen3.8-27b",
+      "question_id": "R02",
+      "model": "qwen/qwen3.8-27b",
+      "outcome": "abstained",
+      "full_answer": {
+        "outcome": "abstained",
+        "summary": "The supplied documents do not contain any judgments, case law, or legal authorities. Therefore, it is impossible to investigate whether the supplied judgments support the rule that financial difficulty invalidates full-and-final settlements. The available evidence consists solely of conflicting party assertions regarding a specific commercial dispute (Aster Components vs. Horizon Assemblies) and a meeting transcript. No legal precedents are present to validate or refute the draft's argument.",
+        "facts": {
+          "legal_authorities_present": false,
+          "dispute_status": "Unresolved conflicting assertions",
+          "petitioner_claim": "Aster Components claims INR 400,000 remains unpaid on invoice INV-2026-017 (total INR 480,000).",
+          "respondent_claim": "Horizon Assemblies claims full payment of INR 480,000 was made on 30 March 2026 (TXN-CEDAR-17).",
+          "certificate_dispute": "Petitioner alleges the no-dues certificate (29 March 2026) was signed under pressure; Respondent alleges it was voluntary.",
+          "missing_evidence": "Bank statements, payment advice, and signed copy of the no-dues certificate are not yet available."
+        },
+        "evidence_ids": [
+          "matter-a-petition",
+          "matter-a-response",
+          "matter-a-meeting"
+        ],
+        "counter_evidence_ids": [],
+        "rejected_evidence_ids": [],
+        "clarification_questions": [
+          "Please provide the specific judgments or case law documents you wish to have analyzed regarding the effect of financial difficulty on full-and-final settlements.",
+          "Are there any other legal authorities or research notes available that were not included in the provided documents?"
+        ]
+      },
+      "input_tokens": 3851,
+      "output_tokens": 416,
+      "elapsed_seconds": 2.375,
+      "model_calls": 1,
+      "run_dir": "runs/postfix_phase4/t2_models_R02_qwen_qwen3.8-27b_9226990c"
+    },
+    {
+      "arm_id": "R03:openai/gpt-oss-120b",
+      "question_id": "R03",
+      "model": "openai/gpt-oss-120b",
+      "outcome": "success",
+      "full_answer": {
+        "outcome": "success",
+        "summary": "The corrected response (v2) revised the payment date from 28 Mar 2026 to 30 Mar 2026 but still provides no proof of payment. The petition still claims only INR 80,000 was received and INR 400,000 remains unpaid. Both parties dispute the voluntariness of the 29 Mar 2026 no‑dues certificate. Missing bank records, the payment advice (TXN‑CEDAR‑17) and a readable copy of the signed certificate could resolve the factual gaps. The next enquiries should focus on obtaining those documents, confirming who holds the certificate, and verifying the actual receipt amount. No demand letter or certificate‑copy request has been authorised yet.",
+        "facts": {
+          "invoice_amount": "INR 480,000 (active memory claimed_amount:inv-2026-017)",
+          "invoice_date": "12 Feb 2026 (from petition)",
+          "payment_due_date": "15 Mar 2026 (from petition)",
+          "petition_claimed_paid": "INR 80,000 received, INR 400,000 unpaid (petition assertion)",
+          "respondent_claimed_payment": "Full INR 480,000 paid on 30 Mar 2026, reference TXN‑CEDAR‑17 (response v2 assertion)",
+          "no_dues_certificate_date": "29 Mar 2026 (active memory event_date)",
+          "certificate_voluntary_claim": "Respondent says voluntary; petitioner says signed under pressure (conflicting party assertions)"
+        },
+        "evidence_ids": [
+          "matter-a-petition",
+          "matter-a-response",
+          "matter-a-meeting",
+          "claimed_amount",
+          "claimed_amount:inv-2026-017",
+          "event_date"
+        ],
+        "counter_evidence_ids": [
+          "matter-a-petition",
+          "matter-a-response"
+        ],
+        "rejected_evidence_ids": [],
+        "clarification_questions": [
+          "Who currently holds the original signed no‑dues certificate and can provide a readable copy?",
+          "Can Horizon supply the bank statement or payment advice confirming TXN‑CEDAR‑17 and the INR 480,000 transfer?",
+          "What is the exact amount that Aster actually received (e.g., bank receipt for INR 80,000 or full amount)?",
+          "Is there any internal finance record of a payment entry on 30 Mar 2026 that matches the invoice?",
+          "Should we prepare a draft demand letter now, or wait for the bank evidence before authorising its dispatch?"
+        ]
+      },
+      "input_tokens": 4251,
+      "output_tokens": 909,
+      "elapsed_seconds": 2.836,
+      "model_calls": 1,
+      "run_dir": "runs/postfix_phase4/t2_models_R03_openai_gpt-oss-120b_9226990c"
+    },
+    {
+      "arm_id": "R03:qwen/qwen3.8-27b",
+      "question_id": "R03",
+      "model": "qwen/qwen3.8-27b",
+      "outcome": "success",
+      "full_answer": {
+        "outcome": "success",
+        "summary": "The investigation has been updated to reflect Horizon Assemblies' corrected response (v2), which revises the claimed payment date from 28 March 2026 to 30 March 2026. The core dispute remains unresolved: Aster Components alleges INR 400,000 is unpaid and that the no-dues certificate was signed under pressure, while Horizon Assemblies asserts full payment of INR 480,000 on 30 March 2026 and that the certificate was voluntary. No bank records or court findings currently verify either party's claims. The next steps involve obtaining bank statements and payment advice by 10 April 2026, preparing a research note on the legal effect of the certificate by 11 April 2026, and identifying the holder of the signed certificate. Dispatch of a demand letter is explicitly not authorised until the bank material is reviewed.",
+        "facts": {
+          "invoice_details": {
+            "invoice_id": "INV-2026-017",
+            "amount": "INR 480,000",
+            "issue_date": "2026-02-12",
+            "due_date": "2026-03-15"
+          },
+          "petitioner_claims": {
+            "received_amount": "INR 80,000",
+            "outstanding_amount": "INR 400,000",
+            "certificate_circumstance": "Signed under pressure/demanded before release of remaining payment",
+            "status": "Party assertion (unverified)"
+          },
+          "respondent_claims": {
+            "payment_amount": "INR 480,000",
+            "payment_date": "2026-03-30",
+            "payment_reference": "TXN-CEDAR-17",
+            "certificate_circumstance": "Signed voluntarily, ended dispute",
+            "status": "Party assertion (unverified)"
+          },
+          "document_changes": {
+            "response_version": "v2",
+            "correction": "Payment date corrected from 28 March 2026 (v1) to 30 March 2026 (v2)"
+          },
+          "missing_evidence": [
+            "Bank statement entries for Aster Components",
+            "Payment advice for TXN-CEDAR-17",
+            "Readable copy of the signed no-dues certificate",
+            "Identification of the party holding the signed certificate"
+          ],
+          "upcoming_deadlines": {
+            "bank_material_due": "2026-04-10",
+            "research_note_due": "2026-04-11"
+          },
+          "unauthorised_actions": [
+            "Dispatch of demand letter"
+          ]
+        },
+        "evidence_ids": [
+          "matter-a-petition",
+          "matter-a-response",
+          "matter-a-meeting"
+        ],
+        "counter_evidence_ids": [],
+        "rejected_evidence_ids": [
+          "matter-a-response:v1"
+        ],
+        "clarification_questions": [
+          "Who currently holds the original signed no-dues certificate?",
+          "Can the finance department locate the specific bank entry for payment reference TXN-CEDAR-17?"
+        ]
+      },
+      "input_tokens": 3302,
+      "output_tokens": 779,
+      "elapsed_seconds": 3.067,
+      "model_calls": 1,
+      "run_dir": "runs/postfix_phase4/t2_models_R03_qwen_qwen3.8-27b_9226990c"
+    }
+  ]
+}

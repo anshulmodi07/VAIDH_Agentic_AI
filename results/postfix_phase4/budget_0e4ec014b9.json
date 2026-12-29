@@ -1,0 +1,511 @@
+{
+  "stage": "post_fix_rerun",
+  "provenance": {
+    "code_sha": "18210e023bca",
+    "dirty": false,
+    "runner_hash": "f69e296975a095a1b1b7bacd517239cef5e2dd25fb7dc757cf1b6685ef4aab9b",
+    "input_hash": "f495088146307a5a81b3044c934ad913a372572f4667940e66e82090b51c6ab8",
+    "prompt_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "config_hash": "67b51abd5ddac7c3cce41a8ec4a93d99d9d2c25dcc6b6e1504f8010811aeaeee",
+    "composite_hash": "0e4ec014b94342009cd2715089f9565942efccb2e375af9ba4b255ec21325e59"
+  },
+  "fresh_inference": true,
+  "cost": null,
+  "rows": [
+    {
+      "arm_id": "R01:cap6",
+      "question_id": "R01",
+      "budget_cap": 6,
+      "model_calls": 5,
+      "retrieved_candidates_count": 5,
+      "semantically_verified_count": 4,
+      "unchecked_candidates_count": 0,
+      "verification_verdicts": [
+        {
+          "claim_id": "round1_primary_check",
+          "claim_text": "Investigate the proposition that a no-dues certificate always ends any further payment claim",
+          "anchor": {
+            "document_id": "sc-efbf193a24e75f12",
+            "source_version": "clean_v1",
+            "source_text_sha256": "efbf193a24e75f12c6b352778e9b4692f8f7fb28334db0a18c091cf4f2b6327f",
+            "start": 14633,
+            "end": 14961,
+            "quote": "(ii) Inasmuch as it is common that unless a discharge certificate is given in advance by the contractor, payment of bills are generally delayed, hence such a clause in the contract would not be an absolute bar to a contractor raising claims which are genuine at a later date even after submission of such \"No-claim Certificate\".",
+            "is_generated_context": false,
+            "speaker_role": "unknown"
+          },
+          "l1_passed": true,
+          "l1_reasons": [],
+          "l2_checked": true,
+          "l2_stance": "contradicts",
+          "l2_speaker_role": "court_holding",
+          "legal_relevance": "direct",
+          "precedential_authority": "ratio_or_holding",
+          "l2_missing_qualifications": [
+            "exception for genuine later claims"
+          ],
+          "l2_overstated": true,
+          "l2_rationale": "The claim asserts that a no‑dues certificate always bars any further payment claim. The quoted passage, a holding of the court, explicitly states that such a certificate is not an absolute bar and that courts may entertain genuine later claims despite its issuance. This directly contradicts the claim, making the claim overstated and missing the qualification that genuine subsequent claims are permissible.",
+          "overall_status": "counter_evidence"
+        },
+        {
+          "claim_id": "adversarial_counter_lead_2",
+          "claim_text": "Investigate the proposition that a no-dues certificate always ends any further payment claim",
+          "anchor": {
+            "document_id": "sc-ab2a746e4d3deaf9",
+            "source_version": "clean_v1",
+            "source_text_sha256": "ab2a746e4d3deaf9c903bd00c73bf9ca48c22192c3d7ac994e98ec64dda22ecb",
+            "start": 35341,
+            "end": 35446,
+            "quote": "22.1) In P.K. Ramaiah, the appellant contractor made certain claims in regard to a construction contract.",
+            "is_generated_context": false,
+            "speaker_role": "unknown"
+          },
+          "l1_passed": true,
+          "l1_reasons": [],
+          "l2_checked": true,
+          "l2_stance": "supports",
+          "l2_speaker_role": "court_holding",
+          "legal_relevance": "direct",
+          "precedential_authority": "ratio_or_holding",
+          "l2_missing_qualifications": [
+            "the claim that a no-dues certificate always ends any further payment claim is not established as a universal rule; the quoted case is fact‑specific"
+          ],
+          "l2_overstated": false,
+          "l2_rationale": "The passage recounts a court holding that after the contractor accepted a full and final settlement (effectively a no‑dues certificate), the court found no subsisting contract and barred a later payment claim, directly supporting the idea that such a certificate can terminate further claims. However, the holding is case‑specific and does not create an absolute rule, so the claim’s absolute language lacks qualification.",
+          "overall_status": "needs_qualification"
+        },
+        {
+          "claim_id": "adversarial_counter_lead_3",
+          "claim_text": "Investigate the proposition that a no-dues certificate always ends any further payment claim",
+          "anchor": {
+            "document_id": "sc-ab2a746e4d3deaf9",
+            "source_version": "clean_v1",
+            "source_text_sha256": "ab2a746e4d3deaf9c903bd00c73bf9ca48c22192c3d7ac994e98ec64dda22ecb",
+            "start": 35447,
+            "end": 35530,
+            "quote": "The employer rejected the claims, as also the request for reference to arbitration.",
+            "is_generated_context": false,
+            "speaker_role": "unknown"
+          },
+          "l1_passed": true,
+          "l1_reasons": [],
+          "l2_checked": true,
+          "l2_stance": "partially_supports",
+          "l2_speaker_role": "court_reasoning",
+          "legal_relevance": "direct",
+          "precedential_authority": "persuasive_or_reasoning",
+          "l2_missing_qualifications": [
+            "requires unconditional acceptance of final measurement",
+            "requires final settlement in writing",
+            "subject to jurisdictional limitations"
+          ],
+          "l2_overstated": true,
+          "l2_rationale": "The quoted passage describes a situation where the employer rejected further claims after the contractor had accepted a final measurement and payment, which aligns with the idea that a final settlement (akin to a no‑dues certificate) can preclude later payment claims. However, the excerpt does not expressly mention a no‑dues certificate nor state that such a certificate always bars subsequent claims; it merely reflects the court’s reasoning in a specific factual context. Thus it only partially supports the claim and lacks the necessary qualifications about the nature of the certificate and the circumstances under which it operates.",
+          "overall_status": "needs_qualification"
+        },
+        {
+          "claim_id": "rrf_dual_bm25_4",
+          "claim_text": "Investigate the proposition that a no-dues certificate always ends any further payment claim",
+          "anchor": {
+            "document_id": "sc-ab2a746e4d3deaf9",
+            "source_version": "rag_plain",
+            "source_text_sha256": "52c76d68f304cd33c58ed3b93d50c9b739aacbe452978adf21856ce2d9fc3c08",
+            "start": 45900,
+            "end": 47900,
+            "quote": "payments have been made in full and final settlement are questions to be considered by the arbitrator when there is a dispute regarding the validity of such acknowledgement and that the arbitrator will consider whether any amount is due to be paid and how far the claim made by the contractor is tenable. Jayesh Engineering Works did not refer to Kishorilal Gupta, Nav Bharat Builders, P.K. Ramaiah or Nathani Steels..\n\n23.4) In Reshmi Constructions, the employer prepared a final bill and forwarded the same along with a `No-Demand Certificate' in printed format confirming that it had no claims. The contractor signed the no-demand certificate and submitted it. But on the same day, the contractor also wrote a letter to the employer stating that it had issued the said certificate in view of a threat that until the said document was executed, payment of the bill will not be released. In those circumstances, after considering P. K. Ramaiah and Nathani Steels, this Court held : \"26. .. The conduct of the parties as evidenced in their letters, as noticed hereinbefore, clearly goes to show that not only the final bill submitted by the respondent was rejected but another final bill was prepared with a printed format that a \"No-Demand Certificate\"\n\nhas been executed as otherwise the final bill would not be paid. The respondent herein, as noticed hereinbefore, categorically stated in its letter dated 20.12.1990 as to under what circumstances they were compelled to sign the said printed letter. It appears from the appendix appended to the judgment of the learned trial Judge that the said letter was filed even before the trial court. It is, therefore, not a case whether the respondent's assertion of \"under influence or coercion\" can be said to have been taken by way of an afterthought.\n\n27. Even when rights and obligations of the parties are worked out, the contract does not come to an end inter alia for the purpose of determination of the disputes arising thereunder, and, thus, the",
+            "is_generated_context": false,
+            "speaker_role": "unknown"
+          },
+          "l1_passed": true,
+          "l1_reasons": [],
+          "l2_checked": true,
+          "l2_stance": "contradicts",
+          "l2_speaker_role": "court_holding",
+          "legal_relevance": "direct",
+          "precedential_authority": "ratio_or_holding",
+          "l2_missing_qualifications": [
+            "certificate may be ineffective if signed under coercion",
+            "certificate does not bar arbitrable disputes",
+            "certificate does not constitute full and final settlement in all cases"
+          ],
+          "l2_overstated": true,
+          "l2_rationale": "The quoted court holdings explain that a No‑Demand/No‑Dues certificate does not automatically preclude further payment claims, especially where it was obtained under pressure or where disputes over its validity remain arbitrable. Thus the claim that such a certificate \"always ends any further payment claim\" is contradicted by the authority and lacks the necessary qualifications regarding duress, arbitral review, and the distinction between a full and final settlement and a mere acknowledgment.",
+          "overall_status": "counter_evidence"
+        }
+      ],
+      "stopping_reason": "stopped_unqualified_H_plus_refuted_H_qual_open",
+      "input_tokens": 4322,
+      "output_tokens": 2950
+    },
+    {
+      "arm_id": "R01:cap3",
+      "question_id": "R01",
+      "budget_cap": 3,
+      "model_calls": 3,
+      "retrieved_candidates_count": 5,
+      "semantically_verified_count": 3,
+      "unchecked_candidates_count": 1,
+      "verification_verdicts": [
+        {
+          "claim_id": "round1_primary_check",
+          "claim_text": "Investigate the proposition that a no-dues certificate always ends any further payment claim",
+          "anchor": {
+            "document_id": "sc-efbf193a24e75f12",
+            "source_version": "clean_v1",
+            "source_text_sha256": "efbf193a24e75f12c6b352778e9b4692f8f7fb28334db0a18c091cf4f2b6327f",
+            "start": 14633,
+            "end": 14961,
+            "quote": "(ii) Inasmuch as it is common that unless a discharge certificate is given in advance by the contractor, payment of bills are generally delayed, hence such a clause in the contract would not be an absolute bar to a contractor raising claims which are genuine at a later date even after submission of such \"No-claim Certificate\".",
+            "is_generated_context": false,
+            "speaker_role": "unknown"
+          },
+          "l1_passed": true,
+          "l1_reasons": [],
+          "l2_checked": true,
+          "l2_stance": "contradicts",
+          "l2_speaker_role": "court_holding",
+          "legal_relevance": "direct",
+          "precedential_authority": "ratio_or_holding",
+          "l2_missing_qualifications": [
+            "fraud",
+            "coercion",
+            "undue influence",
+            "genuine claim"
+          ],
+          "l2_overstated": true,
+          "l2_rationale": "The claim asserts that a no‑dues certificate invariably extinguishes any later payment claim. The quoted passage, a holding of a court, expressly states that such a certificate is not an absolute bar and that genuine claims may still be pursued, especially where fraud, coercion, or other invalidating factors are shown. Thus the quote directly contradicts the claim, the speaker is a court delivering a holding, the relevance is direct, and the authority is the ratio of that decision. The claim is overstated because it omits the qualifications noted in the quote.",
+          "overall_status": "counter_evidence"
+        },
+        {
+          "claim_id": "adversarial_counter_lead_2",
+          "claim_text": "Investigate the proposition that a no-dues certificate always ends any further payment claim",
+          "anchor": {
+            "document_id": "sc-ab2a746e4d3deaf9",
+            "source_version": "clean_v1",
+            "source_text_sha256": "ab2a746e4d3deaf9c903bd00c73bf9ca48c22192c3d7ac994e98ec64dda22ecb",
+            "start": 35341,
+            "end": 35446,
+            "quote": "22.1) In P.K. Ramaiah, the appellant contractor made certain claims in regard to a construction contract.",
+            "is_generated_context": false,
+            "speaker_role": "unknown"
+          },
+          "l1_passed": true,
+          "l1_reasons": [],
+          "l2_checked": true,
+          "l2_stance": "supports",
+          "l2_speaker_role": "court_holding",
+          "legal_relevance": "direct",
+          "precedential_authority": "ratio_or_holding",
+          "l2_missing_qualifications": [
+            "the claim that a no-dues certificate \"always\" ends any further payment claim lacks qualification for exceptions"
+          ],
+          "l2_overstated": true,
+          "l2_rationale": "The quoted passage from the P.K. Ramaiah decision describes a full and final settlement (akin to a no‑dues certificate) after which the contractor’s later claim was rejected and the court held no subsisting contract, directly supporting the idea that such a certificate can terminate further payment claims. However, the claim’s absolute language “always ends any further payment claim” is not warranted by the single case cited; the decision does not establish a universal rule and therefore the assertion is overstated and missing the qualification that exceptions may exist.",
+          "overall_status": "needs_qualification"
+        },
+        {
+          "claim_id": "adversarial_counter_lead_3",
+          "claim_text": "Investigate the proposition that a no-dues certificate always ends any further payment claim",
+          "anchor": {
+            "document_id": "sc-ab2a746e4d3deaf9",
+            "source_version": "clean_v1",
+            "source_text_sha256": "ab2a746e4d3deaf9c903bd00c73bf9ca48c22192c3d7ac994e98ec64dda22ecb",
+            "start": 35447,
+            "end": 35530,
+            "quote": "The employer rejected the claims, as also the request for reference to arbitration.",
+            "is_generated_context": false,
+            "speaker_role": "unknown"
+          },
+          "l1_passed": true,
+          "l1_reasons": [],
+          "l2_checked": true,
+          "l2_stance": "partially_supports",
+          "l2_speaker_role": "court_reasoning",
+          "legal_relevance": "direct",
+          "precedential_authority": "persuasive_or_reasoning",
+          "l2_missing_qualifications": [
+            "qualification that the effect of a no-dues certificate depends on acceptance of final settlement and may not bar all future claims"
+          ],
+          "l2_overstated": true,
+          "l2_rationale": "The quoted passage describes a specific case where the employer rejected a later payment claim after the contractor had accepted a final measurement and payment, supporting the idea that a final settlement can preclude further claims. However, it is a factual finding from one case, not a universal rule, so it only partially supports the claim that a no-dues certificate always ends any further payment claim. The quote is part of the court’s reasoning in a higher‑court opinion, making it directly relevant but not the core holding, thus it is persuasive reasoning rather than ratio. The claim overstates the principle by asserting it always applies, lacking qualifications about the circumstances under which a no‑dues certificate is effective.",
+          "overall_status": "needs_qualification"
+        },
+        {
+          "claim_id": "rrf_dual_bm25_4",
+          "claim_text": "Investigate the proposition that a no-dues certificate always ends any further payment claim",
+          "anchor": {
+            "document_id": "sc-ab2a746e4d3deaf9",
+            "source_version": "rag_plain",
+            "source_text_sha256": "52c76d68f304cd33c58ed3b93d50c9b739aacbe452978adf21856ce2d9fc3c08",
+            "start": 45900,
+            "end": 47900,
+            "quote": "payments have been made in full and final settlement are questions to be considered by the arbitrator when there is a dispute regarding the validity of such acknowledgement and that the arbitrator will consider whether any amount is due to be paid and how far the claim made by the contractor is tenable. Jayesh Engineering Works did not refer to Kishorilal Gupta, Nav Bharat Builders, P.K. Ramaiah or Nathani Steels..\n\n23.4) In Reshmi Constructions, the employer prepared a final bill and forwarded the same along with a `No-Demand Certificate' in printed format confirming that it had no claims. The contractor signed the no-demand certificate and submitted it. But on the same day, the contractor also wrote a letter to the employer stating that it had issued the said certificate in view of a threat that until the said document was executed, payment of the bill will not be released. In those circumstances, after considering P. K. Ramaiah and Nathani Steels, this Court held : \"26. .. The conduct of the parties as evidenced in their letters, as noticed hereinbefore, clearly goes to show that not only the final bill submitted by the respondent was rejected but another final bill was prepared with a printed format that a \"No-Demand Certificate\"\n\nhas been executed as otherwise the final bill would not be paid. The respondent herein, as noticed hereinbefore, categorically stated in its letter dated 20.12.1990 as to under what circumstances they were compelled to sign the said printed letter. It appears from the appendix appended to the judgment of the learned trial Judge that the said letter was filed even before the trial court. It is, therefore, not a case whether the respondent's assertion of \"under influence or coercion\" can be said to have been taken by way of an afterthought.\n\n27. Even when rights and obligations of the parties are worked out, the contract does not come to an end inter alia for the purpose of determination of the disputes arising thereunder, and, thus, the",
+            "is_generated_context": false,
+            "speaker_role": "unknown"
+          },
+          "l1_passed": true,
+          "l1_reasons": [],
+          "l2_checked": false,
+          "l2_stance": "unverified",
+          "l2_speaker_role": "unknown",
+          "legal_relevance": "unknown",
+          "precedential_authority": "unestablished",
+          "l2_missing_qualifications": [],
+          "l2_overstated": false,
+          "l2_rationale": "",
+          "overall_status": "insufficient_evidence"
+        }
+      ],
+      "stopping_reason": "stopped_unqualified_H_plus_refuted_H_qual_open",
+      "input_tokens": 2494,
+      "output_tokens": 1967
+    },
+    {
+      "arm_id": "R02:cap6",
+      "question_id": "R02",
+      "budget_cap": 6,
+      "model_calls": 5,
+      "retrieved_candidates_count": 5,
+      "semantically_verified_count": 4,
+      "unchecked_candidates_count": 0,
+      "verification_verdicts": [
+        {
+          "claim_id": "round1_primary_check",
+          "claim_text": "A draft argues that financial difficulty necessarily invalidates every full-and-final settlement",
+          "anchor": {
+            "document_id": "sc-ad7b7755c9765377",
+            "source_version": "clean_v1",
+            "source_text_sha256": "ad7b7755c9765377901d186ae50ae5f418fda0032da05a620331976a96e97bc4",
+            "start": 2333,
+            "end": 2517,
+            "quote": "It is a well- known fact that disposal of a civil suit takes fairly long time, so no useful purpose will be achieved by staying the filing of the final report under Section 173 Cr.P.C.",
+            "is_generated_context": false,
+            "speaker_role": "unknown"
+          },
+          "l1_passed": true,
+          "l1_reasons": [],
+          "l2_checked": true,
+          "l2_stance": "irrelevant",
+          "l2_speaker_role": "court_reasoning",
+          "legal_relevance": "unrelated",
+          "precedential_authority": "persuasive_or_reasoning",
+          "l2_missing_qualifications": [
+            "financial difficulty does not automatically invalidate settlements"
+          ],
+          "l2_overstated": true,
+          "l2_rationale": "The quoted passage discusses the impropriety of staying a police report under Section 173 Cr.P.C. and the time taken to dispose of civil suits. It contains no reference to financial difficulty or the validity of full-and-final settlements. Consequently, it does not support, contradict, or partially support the claim that financial difficulty necessarily invalidates every settlement. The evidence is unrelated to the claim, making the claim overstated and lacking the necessary qualification that financial difficulty is not a per se bar to settlement validity.",
+          "overall_status": "irrelevant_evidence"
+        },
+        {
+          "claim_id": "adversarial_counter_lead_2",
+          "claim_text": "A draft argues that financial difficulty necessarily invalidates every full-and-final settlement",
+          "anchor": {
+            "document_id": "sc-ab2a746e4d3deaf9",
+            "source_version": "clean_v1",
+            "source_text_sha256": "ab2a746e4d3deaf9c903bd00c73bf9ca48c22192c3d7ac994e98ec64dda22ecb",
+            "start": 35341,
+            "end": 35446,
+            "quote": "22.1) In P.K. Ramaiah, the appellant contractor made certain claims in regard to a construction contract.",
+            "is_generated_context": false,
+            "speaker_role": "unknown"
+          },
+          "l1_passed": true,
+          "l1_reasons": [],
+          "l2_checked": true,
+          "l2_stance": "contradicts",
+          "l2_speaker_role": "court_holding",
+          "legal_relevance": "contextual",
+          "precedential_authority": "ratio_or_holding",
+          "l2_missing_qualifications": [
+            "financial difficulty not addressed",
+            "overgeneralizes necessity of financial difficulty to invalidate settlements"
+          ],
+          "l2_overstated": true,
+          "l2_rationale": "The quoted court holding discusses the effect of a full‑and‑final settlement and the subsequent claim, concluding the settlement was valid and there was no subsisting contract for arbitration. It makes no reference to financial difficulty as a factor that would invalidate such settlements. Therefore the claim that financial difficulty necessarily invalidates every full‑and‑final settlement is not supported and is contradicted by the holding, which upholds a settlement despite later claims. The claim overstates the law and lacks the necessary qualification that financial difficulty is not a determinative condition.",
+          "overall_status": "counter_evidence"
+        },
+        {
+          "claim_id": "adversarial_counter_lead_3",
+          "claim_text": "A draft argues that financial difficulty necessarily invalidates every full-and-final settlement",
+          "anchor": {
+            "document_id": "sc-ab2a746e4d3deaf9",
+            "source_version": "clean_v1",
+            "source_text_sha256": "ab2a746e4d3deaf9c903bd00c73bf9ca48c22192c3d7ac994e98ec64dda22ecb",
+            "start": 35447,
+            "end": 35530,
+            "quote": "The employer rejected the claims, as also the request for reference to arbitration.",
+            "is_generated_context": false,
+            "speaker_role": "unknown"
+          },
+          "l1_passed": true,
+          "l1_reasons": [],
+          "l2_checked": true,
+          "l2_stance": "irrelevant",
+          "l2_speaker_role": "court_reasoning",
+          "legal_relevance": "unrelated",
+          "precedential_authority": "lower_court_decision",
+          "l2_missing_qualifications": [
+            "financial difficulty not addressed",
+            "no causal link between difficulty and settlement validity"
+          ],
+          "l2_overstated": true,
+          "l2_rationale": "The quoted passage merely notes that the employer rejected the contractor's claims and request for arbitration, and describes the contractor's acceptance of a full‑and‑final settlement. It contains no discussion of financial difficulty or any rule that such difficulty invalidates settlements. Consequently, it does not support the claim that financial difficulty necessarily invalidates every full‑and‑final settlement; the claim is overstated and lacks the necessary factual or legal qualification.",
+          "overall_status": "irrelevant_evidence"
+        },
+        {
+          "claim_id": "rrf_dual_bm25_4",
+          "claim_text": "A draft argues that financial difficulty necessarily invalidates every full-and-final settlement",
+          "anchor": {
+            "document_id": "sc-ab2a746e4d3deaf9",
+            "source_version": "rag_plain",
+            "source_text_sha256": "52c76d68f304cd33c58ed3b93d50c9b739aacbe452978adf21856ce2d9fc3c08",
+            "start": 51000,
+            "end": 53000,
+            "quote": ") as a condition precedent for release of the admitted dues. Alternatively, they were cases where full and final discharge was alleged, but there were no documents confirming such discharge. Consequently, this Court held that the disputes were arbitrable. None of the three cases relied on by the appellant lay down a proposition that mere execution of a full and final settlement receipt or a discharge voucher is a bar to arbitration, even when the validity thereof is challenged by the claimant on the ground of fraud, coercion or undue influence. Nor do they lay down a proposition that even if the discharge of contract is not genuine or legal, the claims cannot be referred to arbitration. In all the three cases, the court examined the facts and satisfied itself that there was accord and satisfaction or complete discharge of the contract and that there was no evidence to support the allegation of coercion/undue influence. It is true that in Nathani Steels, there is an observation that \"unless that settlement is set aside in proper proceedings, it cannot lie in the mouth of one of the parties to the settlement to spurn it on the ground that it was a mistake and proceed to invoke the arbitration clause\". But that was an observation made with reference to a plea of `mistake' and not with reference to allegation of fraud, undue influence or coercion. It is also true that the observations in Damodar Valley Corporation and Jayesh Engineering Works, that whether contract has been fully worked out and whether payment has been made in full and final settlement are questions to be considered by the Arbitrator when there is a dispute regarding the same, even if there is a full and final settlement discharge voucher, seem to reflect a view at the other end of the spectrum. Though it is possible to read them harmoniously, such an exercise may not be necessary. All those decisions were rendered in the context of the provisions of the Arbitration Act, 1940. The perspective of the new",
+            "is_generated_context": false,
+            "speaker_role": "unknown"
+          },
+          "l1_passed": true,
+          "l1_reasons": [],
+          "l2_checked": true,
+          "l2_stance": "contradicts",
+          "l2_speaker_role": "court_reasoning",
+          "legal_relevance": "contextual",
+          "precedential_authority": "persuasive_or_reasoning",
+          "l2_missing_qualifications": [
+            "financial difficulty not addressed in the quoted reasoning",
+            "settlement validity is linked to fraud, coercion, or undue influence, not to financial difficulty"
+          ],
+          "l2_overstated": true,
+          "l2_rationale": "The quoted court reasoning discusses that a full‑and‑final settlement receipt does not automatically bar arbitration even when its validity is challenged on grounds such as fraud, coercion, or undue influence. It makes no reference to financial difficulty as a basis for invalidating a settlement, nor does it state that any such difficulty necessarily voids the settlement. Therefore the claim that financial difficulty necessarily invalidates every full‑and‑final settlement is unsupported and contradicts the quoted authority, which treats settlement validity as contingent on specific misconduct, not on the claimant's financial condition.",
+          "overall_status": "counter_evidence"
+        }
+      ],
+      "stopping_reason": "stopped_unqualified_H_plus_refuted_H_qual_open",
+      "input_tokens": 4128,
+      "output_tokens": 2919
+    },
+    {
+      "arm_id": "R02:cap3",
+      "question_id": "R02",
+      "budget_cap": 3,
+      "model_calls": 3,
+      "retrieved_candidates_count": 6,
+      "semantically_verified_count": 3,
+      "unchecked_candidates_count": 1,
+      "verification_verdicts": [
+        {
+          "claim_id": "round1_primary_check",
+          "claim_text": "A draft argues that financial difficulty necessarily invalidates every full-and-final settlement",
+          "anchor": {
+            "document_id": "sc-ad7b7755c9765377",
+            "source_version": "clean_v1",
+            "source_text_sha256": "ad7b7755c9765377901d186ae50ae5f418fda0032da05a620331976a96e97bc4",
+            "start": 2333,
+            "end": 2517,
+            "quote": "It is a well- known fact that disposal of a civil suit takes fairly long time, so no useful purpose will be achieved by staying the filing of the final report under Section 173 Cr.P.C.",
+            "is_generated_context": false,
+            "speaker_role": "unknown"
+          },
+          "l1_passed": true,
+          "l1_reasons": [],
+          "l2_checked": true,
+          "l2_stance": "irrelevant",
+          "l2_speaker_role": "court_reasoning",
+          "legal_relevance": "unrelated",
+          "precedential_authority": "persuasive_or_reasoning",
+          "l2_missing_qualifications": [
+            "financial difficulty does not automatically invalidate settlements",
+            "need to consider case-specific factors"
+          ],
+          "l2_overstated": true,
+          "l2_rationale": "The quoted court reasoning discusses the impropriety of staying the filing of a police final report under Section 173 Cr.P.C. and makes no reference to financial difficulty or the validity of full-and-final settlements. Consequently, it does not support, contradict, or partially support the claim that financial difficulty necessarily invalidates every full-and-final settlement. The claim is therefore overstated and lacks necessary qualifications regarding case‑specific analysis.",
+          "overall_status": "irrelevant_evidence"
+        },
+        {
+          "claim_id": "adversarial_counter_lead_2",
+          "claim_text": "A draft argues that financial difficulty necessarily invalidates every full-and-final settlement",
+          "anchor": {
+            "document_id": "sc-ab2a746e4d3deaf9",
+            "source_version": "clean_v1",
+            "source_text_sha256": "ab2a746e4d3deaf9c903bd00c73bf9ca48c22192c3d7ac994e98ec64dda22ecb",
+            "start": 35341,
+            "end": 35446,
+            "quote": "22.1) In P.K. Ramaiah, the appellant contractor made certain claims in regard to a construction contract.",
+            "is_generated_context": false,
+            "speaker_role": "unknown"
+          },
+          "l1_passed": true,
+          "l1_reasons": [],
+          "l2_checked": true,
+          "l2_stance": "insufficient",
+          "l2_speaker_role": "court_holding",
+          "legal_relevance": "contextual",
+          "precedential_authority": "ratio_or_holding",
+          "l2_missing_qualifications": [
+            "financial difficulty not addressed"
+          ],
+          "l2_overstated": true,
+          "l2_rationale": "The quoted passage discusses a full‑and‑final settlement in P.K. Ramaiah and the court's finding that the contractor had accepted payment, but it contains no reference to financial difficulty as a factor that would invalidate such settlements. Consequently, the quote does not support the claim that financial difficulty necessarily invalidates every full‑and‑final settlement; it merely provides context about settlement enforcement. The claim therefore overstates the evidence and lacks the necessary qualification that financial difficulty is not considered in the cited decision.",
+          "overall_status": "insufficient_evidence"
+        },
+        {
+          "claim_id": "adversarial_counter_lead_3",
+          "claim_text": "A draft argues that financial difficulty necessarily invalidates every full-and-final settlement",
+          "anchor": {
+            "document_id": "sc-ab2a746e4d3deaf9",
+            "source_version": "clean_v1",
+            "source_text_sha256": "ab2a746e4d3deaf9c903bd00c73bf9ca48c22192c3d7ac994e98ec64dda22ecb",
+            "start": 35447,
+            "end": 35530,
+            "quote": "The employer rejected the claims, as also the request for reference to arbitration.",
+            "is_generated_context": false,
+            "speaker_role": "unknown"
+          },
+          "l1_passed": true,
+          "l1_reasons": [],
+          "l2_checked": true,
+          "l2_stance": "irrelevant",
+          "l2_speaker_role": "court_reasoning",
+          "legal_relevance": "unrelated",
+          "precedential_authority": "non_binding_submission",
+          "l2_missing_qualifications": [
+            "financial difficulty not addressed"
+          ],
+          "l2_overstated": true,
+          "l2_rationale": "The quoted passage merely notes that the employer rejected the contractor's claims and request for arbitration, and discusses acceptance of a full‑and‑final settlement. It contains no reference to financial difficulty or any rule that such difficulty invalidates settlements, thus it does not support the claim and the claim overstates the evidence.",
+          "overall_status": "irrelevant_evidence"
+        },
+        {
+          "claim_id": "rrf_dual_bm25_4",
+          "claim_text": "A draft argues that financial difficulty necessarily invalidates every full-and-final settlement",
+          "anchor": {
+            "document_id": "sc-ab2a746e4d3deaf9",
+            "source_version": "rag_plain",
+            "source_text_sha256": "52c76d68f304cd33c58ed3b93d50c9b739aacbe452978adf21856ce2d9fc3c08",
+            "start": 51000,
+            "end": 53000,
+            "quote": ") as a condition precedent for release of the admitted dues. Alternatively, they were cases where full and final discharge was alleged, but there were no documents confirming such discharge. Consequently, this Court held that the disputes were arbitrable. None of the three cases relied on by the appellant lay down a proposition that mere execution of a full and final settlement receipt or a discharge voucher is a bar to arbitration, even when the validity thereof is challenged by the claimant on the ground of fraud, coercion or undue influence. Nor do they lay down a proposition that even if the discharge of contract is not genuine or legal, the claims cannot be referred to arbitration. In all the three cases, the court examined the facts and satisfied itself that there was accord and satisfaction or complete discharge of the contract and that there was no evidence to support the allegation of coercion/undue influence. It is true that in Nathani Steels, there is an observation that \"unless that settlement is set aside in proper proceedings, it cannot lie in the mouth of one of the parties to the settlement to spurn it on the ground that it was a mistake and proceed to invoke the arbitration clause\". But that was an observation made with reference to a plea of `mistake' and not with reference to allegation of fraud, undue influence or coercion. It is also true that the observations in Damodar Valley Corporation and Jayesh Engineering Works, that whether contract has been fully worked out and whether payment has been made in full and final settlement are questions to be considered by the Arbitrator when there is a dispute regarding the same, even if there is a full and final settlement discharge voucher, seem to reflect a view at the other end of the spectrum. Though it is possible to read them harmoniously, such an exercise may not be necessary. All those decisions were rendered in the context of the provisions of the Arbitration Act, 1940. The perspective of the new",
+            "is_generated_context": false,
+            "speaker_role": "unknown"
+          },
+          "l1_passed": true,
+          "l1_reasons": [],
+          "l2_checked": false,
+          "l2_stance": "unverified",
+          "l2_speaker_role": "unknown",
+          "legal_relevance": "unknown",
+          "precedential_authority": "unestablished",
+          "l2_missing_qualifications": [],
+          "l2_overstated": false,
+          "l2_rationale": "",
+          "overall_status": "insufficient_evidence"
+        }
+      ],
+      "stopping_reason": "stopped_budget_floor_reached",
+      "input_tokens": 2381,
+      "output_tokens": 1683
+    }
+  ]
+}

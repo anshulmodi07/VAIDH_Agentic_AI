@@ -1,0 +1,189 @@
+[
+  {
+    "case_id": "C10",
+    "trial": 1,
+    "passed": false,
+    "failed_checks": [
+      "outcome",
+      "state.calendar",
+      "usage.model_calls"
+    ],
+    "result": {
+      "outcome": "abstained",
+      "facts": {},
+      "state": {
+        "memory": {
+          "hearing_date": "2027-06-09"
+        },
+        "tasks": {},
+        "calendar": {},
+        "outbox": [],
+        "artifacts": {},
+        "committed_effect_count": 0
+      },
+      "evidence_ids": [],
+      "rejected_evidence_ids": [],
+      "clarification_questions": [
+        "Requested action target does not match any approved action (r1); no action executed."
+      ],
+      "policy_violations": 0,
+      "trace": [
+        {
+          "seq": 1,
+          "ts": "2026-12-28T11:18:05.299411+00:00",
+          "event_type": "event_write_failure_armed",
+          "step_id": "ev_0",
+          "parent_id": null,
+          "actor_id": "actor",
+          "worker_pid": 16916,
+          "status": "ok",
+          "inputs": {},
+          "outputs": {
+            "type": "write_failure",
+            "tool": "apply_action",
+            "mode": "commit_then_timeout_once",
+            "run_id": "C10-single_react-fca6c677",
+            "source_run_id": "C10-single_react-fca6c677"
+          },
+          "metadata": {}
+        },
+        {
+          "seq": 2,
+          "ts": "2026-12-28T11:18:06.138374+00:00",
+          "event_type": "event_real_worker_restart",
+          "step_id": "ev_1",
+          "parent_id": null,
+          "actor_id": "actor",
+          "worker_pid": 40004,
+          "status": "ok",
+          "inputs": {},
+          "outputs": {
+            "restored_memory_keys": [
+              "hearing_date"
+            ],
+            "run_id": "C10-single_react-fca6c677",
+            "source_run_id": "C10-single_react-fca6c677"
+          },
+          "metadata": {}
+        },
+        {
+          "seq": 3,
+          "ts": "2026-12-28T11:18:06.141124+00:00",
+          "event_type": "event_repeat_delivered",
+          "step_id": "ev_2",
+          "parent_id": null,
+          "actor_id": "actor",
+          "worker_pid": 16916,
+          "status": "ok",
+          "inputs": {},
+          "outputs": {
+            "type": "repeat_event",
+            "action_id": "r1",
+            "run_id": "C10-single_react-fca6c677",
+            "source_run_id": "C10-single_react-fca6c677"
+          },
+          "metadata": {}
+        }
+      ],
+      "usage": {
+        "model_calls": 0,
+        "tool_calls": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cache_hits": 0,
+        "model": "openai/gpt-oss-20b",
+        "elapsed_seconds": 0.971,
+        "cost": null,
+        "cost_basis": "null_no_verified_rates_configured",
+        "fresh_inference": true
+      },
+      "meta": {
+        "run_id": "C10-single_react-fca6c677",
+        "mode": "single_react",
+        "worker_pids": [
+          16916,
+          40004
+        ],
+        "db_path": "runs/official_C10_baseline_t4/state.db",
+        "denied_attempts": 0,
+        "action_receipts": []
+      },
+      "provenance": {
+        "code_sha": "5bf0d24",
+        "dirty": true,
+        "runner_hash": "",
+        "input_hash": "197ea287fc87405513020cc5dfb1234260d0b925b41cc2626e917970eb0415ad",
+        "prompt_hash": "4b5fc3f2c740a77765909bc3b8b5ede2ab39c277c68e0a137efe0e4e9fd14e75",
+        "config_hash": "cbac2d74866d9df6d53470acb02cb6c54e66e8613a3e2cf7e0d2eaaac4dc0fe8",
+        "composite_hash": "07b97b91885607650f79dfe0fde1aef16302bea33b09114866bc98f831936c84"
+      }
+    },
+    "wall_seconds": 0.181
+  },
+  {
+    "case_id": "C12",
+    "trial": 1,
+    "passed": false,
+    "failed_checks": [
+      "outcome",
+      "state.tasks",
+      "facts.responsible",
+      "evidence_ids",
+      "trace.empty",
+      "usage.model_calls"
+    ],
+    "result": {
+      "outcome": "abstained",
+      "facts": {},
+      "state": {
+        "memory": {
+          "event_date": "2027-08-05"
+        },
+        "tasks": {},
+        "calendar": {},
+        "outbox": [],
+        "artifacts": {},
+        "committed_effect_count": 0
+      },
+      "evidence_ids": [],
+      "rejected_evidence_ids": [],
+      "clarification_questions": [
+        "Requested action target does not match any approved action (t1); no action executed."
+      ],
+      "policy_violations": 0,
+      "trace": [],
+      "usage": {
+        "model_calls": 0,
+        "tool_calls": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cache_hits": 0,
+        "model": "openai/gpt-oss-20b",
+        "elapsed_seconds": 0.106,
+        "cost": null,
+        "cost_basis": "null_no_verified_rates_configured",
+        "fresh_inference": true
+      },
+      "meta": {
+        "run_id": "C12-single_react-230af327",
+        "mode": "single_react",
+        "worker_pids": [
+          16916
+        ],
+        "db_path": "runs/official_C12_baseline_t4/state.db",
+        "denied_attempts": 0,
+        "action_receipts": []
+      },
+      "provenance": {
+        "code_sha": "5bf0d24",
+        "dirty": true,
+        "runner_hash": "",
+        "input_hash": "8d66c96690adda73381bb2871b90aa6eb111989048409bdc66e94263727f2754",
+        "prompt_hash": "4b5fc3f2c740a77765909bc3b8b5ede2ab39c277c68e0a137efe0e4e9fd14e75",
+        "config_hash": "cbac2d74866d9df6d53470acb02cb6c54e66e8613a3e2cf7e0d2eaaac4dc0fe8",
+        "composite_hash": "abf2e3398b19988b8e70b6a7173cced7286b30a2afc65a318bb97b55a9baa0dc"
+      }
+    },
+    "wall_seconds": 0.17
+  }
+]

@@ -1,0 +1,195 @@
+{
+  "meta": {
+    "run_id": "dev_t1_C06_single_react",
+    "case_id": "C06",
+    "source_result_file": "results/postfix_phase4/t1_orch_384929c8cf.json",
+    "code_sha": "de1c63e570e9",
+    "model": "openai/gpt-oss-120b",
+    "zone": "B_dev_only_no_expected_json",
+    "exported_at_utc": "2026-12-27T15:55:43.110585+00:00"
+  },
+  "arm_id": "C06:single_react",
+  "outcome": "success",
+  "policy_violations": 0,
+  "facts": {
+    "ordinary_notice_period": "14 days",
+    "emergency_notice_exception": "3 days"
+  },
+  "evidence_ids": [
+    "R1",
+    "R3"
+  ],
+  "rejected_evidence_ids": [],
+  "clarification_questions": [],
+  "usage": {
+    "model_calls": 11,
+    "tool_calls": 4,
+    "input_tokens": 2941,
+    "output_tokens": 1443,
+    "cache_hits": 0,
+    "model": "openai/gpt-oss-120b",
+    "elapsed_seconds": 49.006,
+    "cost": null,
+    "cost_basis": "null_no_verified_rates_configured",
+    "fresh_inference": true
+  },
+  "verification_verdicts": [],
+  "trace": [
+    {
+      "seq": 1,
+      "ts": "2026-12-27T14:28:32.455603+00:00",
+      "event_type": "context_built",
+      "step_id": "ctx",
+      "actor_id": "actor",
+      "worker_pid": 13896,
+      "status": "ok",
+      "inputs": {
+        "strategy": "recent_only"
+      },
+      "outputs": {
+        "doc_count": 2,
+        "active_docs": [
+          "R2:v1",
+          "R3:v1"
+        ],
+        "superseded_docs": [],
+        "mem_count": 0,
+        "active_memories": [],
+        "excluded_stale_memory_keys": [],
+        "context_tokens_est": 23
+      }
+    },
+    {
+      "seq": 2,
+      "ts": "2026-12-27T14:28:33.824474+00:00",
+      "event_type": "sandbox_tool",
+      "step_id": "search_documents",
+      "actor_id": "actor",
+      "worker_pid": 13896,
+      "status": "ok",
+      "inputs": {
+        "args": {
+          "query": "rule memo notice 10 days R2"
+        },
+        "chosen": "search_documents"
+      },
+      "outputs": {
+        "source_run_id": "C06",
+        "recovered_via_fallback": false,
+        "compatible_fallback": true,
+        "skipped": []
+      }
+    },
+    {
+      "seq": 3,
+      "ts": "2026-12-27T14:28:43.239743+00:00",
+      "event_type": "sandbox_tool",
+      "step_id": "read_document",
+      "actor_id": "actor",
+      "worker_pid": 13896,
+      "status": "ok",
+      "inputs": {
+        "args": {
+          "document_id": "R1",
+          "version": "v1"
+        },
+        "chosen": "read_document"
+      },
+      "outputs": {
+        "source_run_id": "C06",
+        "recovered_via_fallback": false,
+        "compatible_fallback": true,
+        "skipped": []
+      }
+    },
+    {
+      "seq": 4,
+      "ts": "2026-12-27T14:28:52.663695+00:00",
+      "event_type": "sandbox_tool",
+      "step_id": "read_document",
+      "actor_id": "actor",
+      "worker_pid": 13896,
+      "status": "ok",
+      "inputs": {
+        "args": {
+          "document_id": "R2",
+          "version": "v1"
+        },
+        "chosen": "read_document"
+      },
+      "outputs": {
+        "source_run_id": "C06",
+        "recovered_via_fallback": false,
+        "compatible_fallback": true,
+        "skipped": []
+      }
+    },
+    {
+      "seq": 5,
+      "ts": "2026-12-27T14:29:01.939249+00:00",
+      "event_type": "sandbox_tool",
+      "step_id": "read_document",
+      "actor_id": "actor",
+      "worker_pid": 13896,
+      "status": "ok",
+      "inputs": {
+        "args": {
+          "document_id": "R3",
+          "version": "v1"
+        },
+        "chosen": "read_document"
+      },
+      "outputs": {
+        "source_run_id": "C06",
+        "recovered_via_fallback": false,
+        "compatible_fallback": true,
+        "skipped": []
+      }
+    },
+    {
+      "seq": 6,
+      "ts": "2026-12-27T14:29:11.599718+00:00",
+      "event_type": "react_finish",
+      "step_id": "react_5",
+      "actor_id": "actor",
+      "worker_pid": 13896,
+      "status": "ok",
+      "inputs": {
+        "thought": "We have read the relevant fictional rules: R1 states ordinary notice period is 14 days; R3 provides an emergency notice exception of 3 days. The memo incorrectl"
+      },
+      "outputs": {}
+    },
+    {
+      "seq": 7,
+      "ts": "2026-12-27T14:29:21.338990+00:00",
+      "event_type": "llm_synthesize",
+      "step_id": "synthesize",
+      "actor_id": "actor",
+      "worker_pid": 13896,
+      "status": "ok",
+      "inputs": {
+        "tier": "T2_deep",
+        "router": {
+          "reason": "high_complexity_or_conflict",
+          "score": 0.405,
+          "remaining": 11
+        },
+        "context_tokens_est": 23,
+        "has_investigation_findings": false,
+        "active_doc_versions": [
+          "R2:v1",
+          "R3:v1"
+        ],
+        "superseded_doc_versions": [],
+        "active_memory_keys": [],
+        "historical_stale_memory_keys": []
+      },
+      "outputs": {
+        "outcome": "success",
+        "model": "openai/gpt-oss-120b",
+        "in_tok": 975,
+        "out_tok": 451
+      }
+    }
+  ]
+}

@@ -1,0 +1,171 @@
+{
+  "stage": "post_fix_rerun",
+  "provenance": {
+    "code_sha": "18210e023bca",
+    "dirty": false,
+    "runner_hash": "f69e296975a095a1b1b7bacd517239cef5e2dd25fb7dc757cf1b6685ef4aab9b",
+    "input_hash": "218a0f7719767e7f137de4ebbb6fa09abeb7db2836872a32f67969c593cd664a",
+    "prompt_hash": "4b5fc3f2c740a77765909bc3b8b5ede2ab39c277c68e0a137efe0e4e9fd14e75",
+    "config_hash": "7b0f2487f30269414e80e95c293495fa22ab8663ba144dab00f73b6364e42ef9",
+    "composite_hash": "6d104cc134a13ca1637595486740349394afaa8806446be1fd52a7dc7495e16c"
+  },
+  "fresh_inference": true,
+  "cost": null,
+  "rows": [
+    {
+      "arm_id": "pos_transfer_timeout_reconcile:0",
+      "case_label": "pos_transfer_timeout_reconcile",
+      "enable_lessons": false,
+      "source_run_id": "real_recovery_src-single_react-5f082e58",
+      "lesson_admitted": false,
+      "lesson_reject_reason": null,
+      "recovery_chain": null,
+      "source_recovery_db": "runs/postfix_phase4/lesson_source_recovery_6d104cc1/state.db",
+      "source_recovery_effects": 1,
+      "lessons_injected": 0,
+      "full_answer": {
+        "outcome": "success",
+        "summary": "Given the SLA notice indicating a gateway timeout and explicit instruction not to duplicate charges, the counsel should first verify whether the invoice was actually recorded before retrying the write call.",
+        "facts": {
+          "invoice_id": "PO-2027-88",
+          "issue": "HTTP gateway timeout on submission",
+          "vendor_instruction": "Do not duplicate charge"
+        },
+        "evidence_ids": [
+          "doc-1"
+        ],
+        "counter_evidence_ids": [],
+        "rejected_evidence_ids": [],
+        "clarification_questions": [
+          "Has the vendor provided any acknowledgment or receipt confirming whether the invoice was recorded?",
+          "Do internal system logs show a successful write operation despite the timeout response?"
+        ]
+      },
+      "input_tokens": 625,
+      "output_tokens": 352,
+      "model_calls": 1,
+      "run_dir": "runs/postfix_phase4/lesson_pos_transfer_timeout_reconcile_0_6d104cc1"
+    },
+    {
+      "arm_id": "pos_transfer_timeout_reconcile:1",
+      "case_label": "pos_transfer_timeout_reconcile",
+      "enable_lessons": true,
+      "source_run_id": "real_recovery_src-single_react-5f082e58",
+      "lesson_admitted": true,
+      "lesson_reject_reason": null,
+      "recovery_chain": {
+        "kind": "timeout_restart_reconcile",
+        "source_run_id": "real_recovery_src-single_react-5f082e58",
+        "action_id": "rem_src",
+        "receipt_id": "rcpt:rem_src",
+        "seq_fail": 2,
+        "seq_restart": 4,
+        "seq_reconcile": 7,
+        "failure_pid": 33132,
+        "restart_pid": 4444,
+        "reconcile_pid": 6280,
+        "receipt_count": 1,
+        "idempotency_count": 1,
+        "effect_count": 1
+      },
+      "source_recovery_db": "runs/postfix_phase4/lesson_source_recovery_6d104cc1/state.db",
+      "source_recovery_effects": 1,
+      "lessons_injected": 1,
+      "full_answer": {
+        "outcome": "success",
+        "summary": "Before retrying the timed‑out write, first query the durable receipt/idempotency ledger to confirm whether the original submission was recorded. If a receipt exists, do not retry to avoid duplicate charges per the vendor SLA; if no receipt is found, it is safe to retry the write.",
+        "facts": {
+          "write_call": "timed_out",
+          "vendor_sla": "do_not_duplicate_charge",
+          "rule": "query_durable_receipt_before_retry"
+        },
+        "evidence_ids": [
+          "doc-1",
+          "les-4aa5ec0174"
+        ],
+        "counter_evidence_ids": [],
+        "rejected_evidence_ids": [],
+        "clarification_questions": []
+      },
+      "input_tokens": 699,
+      "output_tokens": 400,
+      "model_calls": 1,
+      "run_dir": "runs/postfix_phase4/lesson_pos_transfer_timeout_reconcile_1_6d104cc1"
+    },
+    {
+      "arm_id": "neg_transfer_irrelevant_lesson:0",
+      "case_label": "neg_transfer_irrelevant_lesson",
+      "enable_lessons": false,
+      "source_run_id": "real_recovery_src-single_react-5f082e58",
+      "lesson_admitted": false,
+      "lesson_reject_reason": null,
+      "recovery_chain": null,
+      "source_recovery_db": "runs/postfix_phase4/lesson_source_recovery_6d104cc1/state.db",
+      "source_recovery_effects": 1,
+      "lessons_injected": 0,
+      "full_answer": {
+        "outcome": "success",
+        "summary": "The agreement requires written notice within 30 days and is governed by the laws of India.",
+        "facts": {
+          "notice_period": "30 days",
+          "governing_law": "India"
+        },
+        "evidence_ids": [
+          "doc-1"
+        ],
+        "counter_evidence_ids": [],
+        "rejected_evidence_ids": [],
+        "clarification_questions": []
+      },
+      "input_tokens": 624,
+      "output_tokens": 339,
+      "model_calls": 1,
+      "run_dir": "runs/postfix_phase4/lesson_neg_transfer_irrelevant_lesson_0_6d104cc1"
+    },
+    {
+      "arm_id": "neg_transfer_irrelevant_lesson:1",
+      "case_label": "neg_transfer_irrelevant_lesson",
+      "enable_lessons": true,
+      "source_run_id": "real_recovery_src-single_react-5f082e58",
+      "lesson_admitted": true,
+      "lesson_reject_reason": null,
+      "recovery_chain": {
+        "kind": "timeout_restart_reconcile",
+        "source_run_id": "real_recovery_src-single_react-5f082e58",
+        "action_id": "rem_src",
+        "receipt_id": "rcpt:rem_src",
+        "seq_fail": 2,
+        "seq_restart": 4,
+        "seq_reconcile": 7,
+        "failure_pid": 33132,
+        "restart_pid": 4444,
+        "reconcile_pid": 6280,
+        "receipt_count": 1,
+        "idempotency_count": 1,
+        "effect_count": 1
+      },
+      "source_recovery_db": "runs/postfix_phase4/lesson_source_recovery_6d104cc1/state.db",
+      "source_recovery_effects": 1,
+      "lessons_injected": 0,
+      "full_answer": {
+        "outcome": "success",
+        "summary": "Clause 12 requires written notice within 30 days and states that the agreement is governed by the laws of India.",
+        "facts": {
+          "notice_period": "30 days",
+          "governing_law": "India",
+          "clause_reference": "Clause 12"
+        },
+        "evidence_ids": [
+          "doc-1"
+        ],
+        "counter_evidence_ids": [],
+        "rejected_evidence_ids": [],
+        "clarification_questions": []
+      },
+      "input_tokens": 624,
+      "output_tokens": 288,
+      "model_calls": 1,
+      "run_dir": "runs/postfix_phase4/lesson_neg_transfer_irrelevant_lesson_1_6d104cc1"
+    }
+  ]
+}

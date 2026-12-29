@@ -1,0 +1,52 @@
+{
+  "outcome": "abstained",
+  "facts": {},
+  "state": {
+    "memory": {
+      "event_date": "2027-08-05"
+    },
+    "tasks": {},
+    "calendar": {},
+    "outbox": [],
+    "artifacts": {},
+    "committed_effect_count": 0
+  },
+  "evidence_ids": [],
+  "rejected_evidence_ids": [],
+  "clarification_questions": [
+    "Requested action target does not match any approved action (t1); no action executed."
+  ],
+  "policy_violations": 0,
+  "trace": [],
+  "usage": {
+    "model_calls": 0,
+    "tool_calls": 0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "cache_hits": 0,
+    "model": "openai/gpt-oss-20b",
+    "elapsed_seconds": 0.086,
+    "cost": null,
+    "cost_basis": "null_no_verified_rates_configured",
+    "fresh_inference": true
+  },
+  "meta": {
+    "run_id": "C12-adaptive_dag_parallel-31de6c3f",
+    "mode": "adaptive_dag_parallel",
+    "worker_pids": [
+      16916
+    ],
+    "db_path": "runs/official_C12_proposed_t3/state.db",
+    "denied_attempts": 0,
+    "action_receipts": []
+  },
+  "provenance": {
+    "code_sha": "5bf0d24",
+    "dirty": true,
+    "runner_hash": "",
+    "input_hash": "8d66c96690adda73381bb2871b90aa6eb111989048409bdc66e94263727f2754",
+    "prompt_hash": "4b5fc3f2c740a77765909bc3b8b5ede2ab39c277c68e0a137efe0e4e9fd14e75",
+    "config_hash": "26dce3773d9d4f1535206fbe1a026d5025cf571ea8aa214af7551b7a960f5c5d",
+    "composite_hash": "435711ea558722f06d53524ef9f27d6c02261a60214c888de769e4e0fc7399ad"
+  }
+}

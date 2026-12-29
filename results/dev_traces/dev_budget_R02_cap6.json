@@ -1,0 +1,132 @@
+{
+  "meta": {
+    "run_id": "dev_budget_R02_cap6",
+    "case_id": "R02",
+    "source_result_file": "results/postfix_phase4/budget_0e4ec014b9.json",
+    "code_sha": "18210e023bca",
+    "model": "openai/gpt-oss-120b",
+    "zone": "B_dev_only_no_expected_json",
+    "exported_at_utc": "2026-12-27T15:55:43.189243+00:00"
+  },
+  "arm_id": "R02:cap6",
+  "outcome": "stopped_unqualified_H_plus_refuted_H_qual_open",
+  "policy_violations": 0,
+  "budget_cap": 6,
+  "model_calls": 5,
+  "semantically_verified_count": 4,
+  "unchecked_candidates_count": 0,
+  "verification_verdicts": [
+    {
+      "claim_id": "round1_primary_check",
+      "claim_text": "A draft argues that financial difficulty necessarily invalidates every full-and-final settlement",
+      "anchor": {
+        "document_id": "sc-ad7b7755c9765377",
+        "source_version": "clean_v1",
+        "source_text_sha256": "ad7b7755c9765377901d186ae50ae5f418fda0032da05a620331976a96e97bc4",
+        "start": 2333,
+        "end": 2517,
+        "quote": "It is a well- known fact that disposal of a civil suit takes fairly long time, so no useful purpose will be achieved by staying the filing of the final report under Section 173 Cr.P.C.",
+        "is_generated_context": false,
+        "speaker_role": "unknown"
+      },
+      "l1_passed": true,
+      "l1_reasons": [],
+      "l2_checked": true,
+      "l2_stance": "irrelevant",
+      "l2_speaker_role": "court_reasoning",
+      "legal_relevance": "unrelated",
+      "precedential_authority": "persuasive_or_reasoning",
+      "l2_missing_qualifications": [
+        "financial difficulty does not automatically invalidate settlements"
+      ],
+      "l2_overstated": true,
+      "l2_rationale": "The quoted passage discusses the impropriety of staying a police report under Section 173 Cr.P.C. and the time taken to dispose of civil suits. It contains no reference to financial difficulty or the validity of full-and-final settlements. Consequently, it does not support, contradict, or partially support the claim that financial difficulty necessarily invalidates every settlement. The evidence is unrelated to the claim, making the claim overstated and lacking the necessary qualification that financial difficulty is not a per se bar to settlement validity.",
+      "overall_status": "irrelevant_evidence"
+    },
+    {
+      "claim_id": "adversarial_counter_lead_2",
+      "claim_text": "A draft argues that financial difficulty necessarily invalidates every full-and-final settlement",
+      "anchor": {
+        "document_id": "sc-ab2a746e4d3deaf9",
+        "source_version": "clean_v1",
+        "source_text_sha256": "ab2a746e4d3deaf9c903bd00c73bf9ca48c22192c3d7ac994e98ec64dda22ecb",
+        "start": 35341,
+        "end": 35446,
+        "quote": "22.1) In P.K. Ramaiah, the appellant contractor made certain claims in regard to a construction contract.",
+        "is_generated_context": false,
+        "speaker_role": "unknown"
+      },
+      "l1_passed": true,
+      "l1_reasons": [],
+      "l2_checked": true,
+      "l2_stance": "contradicts",
+      "l2_speaker_role": "court_holding",
+      "legal_relevance": "contextual",
+      "precedential_authority": "ratio_or_holding",
+      "l2_missing_qualifications": [
+        "financial difficulty not addressed",
+        "overgeneralizes necessity of financial difficulty to invalidate settlements"
+      ],
+      "l2_overstated": true,
+      "l2_rationale": "The quoted court holding discusses the effect of a full‑and‑final settlement and the subsequent claim, concluding the settlement was valid and there was no subsisting contract for arbitration. It makes no reference to financial difficulty as a factor that would invalidate such settlements. Therefore the claim that financial difficulty necessarily invalidates every full‑and‑final settlement is not supported and is contradicted by the holding, which upholds a settlement despite later claims. The claim overstates the law and lacks the necessary qualification that financial difficulty is not a determinative condition.",
+      "overall_status": "counter_evidence"
+    },
+    {
+      "claim_id": "adversarial_counter_lead_3",
+      "claim_text": "A draft argues that financial difficulty necessarily invalidates every full-and-final settlement",
+      "anchor": {
+        "document_id": "sc-ab2a746e4d3deaf9",
+        "source_version": "clean_v1",
+        "source_text_sha256": "ab2a746e4d3deaf9c903bd00c73bf9ca48c22192c3d7ac994e98ec64dda22ecb",
+        "start": 35447,
+        "end": 35530,
+        "quote": "The employer rejected the claims, as also the request for reference to arbitration.",
+        "is_generated_context": false,
+        "speaker_role": "unknown"
+      },
+      "l1_passed": true,
+      "l1_reasons": [],
+      "l2_checked": true,
+      "l2_stance": "irrelevant",
+      "l2_speaker_role": "court_reasoning",
+      "legal_relevance": "unrelated",
+      "precedential_authority": "lower_court_decision",
+      "l2_missing_qualifications": [
+        "financial difficulty not addressed",
+        "no causal link between difficulty and settlement validity"
+      ],
+      "l2_overstated": true,
+      "l2_rationale": "The quoted passage merely notes that the employer rejected the contractor's claims and request for arbitration, and describes the contractor's acceptance of a full‑and‑final settlement. It contains no discussion of financial difficulty or any rule that such difficulty invalidates settlements. Consequently, it does not support the claim that financial difficulty necessarily invalidates every full‑and‑final settlement; the claim is overstated and lacks the necessary factual or legal qualification.",
+      "overall_status": "irrelevant_evidence"
+    },
+    {
+      "claim_id": "rrf_dual_bm25_4",
+      "claim_text": "A draft argues that financial difficulty necessarily invalidates every full-and-final settlement",
+      "anchor": {
+        "document_id": "sc-ab2a746e4d3deaf9",
+        "source_version": "rag_plain",
+        "source_text_sha256": "52c76d68f304cd33c58ed3b93d50c9b739aacbe452978adf21856ce2d9fc3c08",
+        "start": 51000,
+        "end": 53000,
+        "quote": ") as a condition precedent for release of the admitted dues. Alternatively, they were cases where full and final discharge was alleged, but there were no documents confirming such discharge. Consequently, this Court held that the disputes were arbitrable. None of the three cases relied on by the appellant lay down a proposition that mere execution of a full and final settlement receipt or a discharge voucher is a bar to arbitration, even when the validity thereof is challenged by the claimant on the ground of fraud, coercion or undue influence. Nor do they lay down a proposition that even if the discharge of contract is not genuine or legal, the claims cannot be referred to arbitration. In all the three cases, the court examined the facts and satisfied itself that there was accord and satisfaction or complete discharge of the contract and that there was no evidence to support the allegation of coercion/undue influence. It is true that in Nathani Steels, there is an observation that \"unless that settlement is set aside in proper proceedings, it cannot lie in the mouth of one of the parties to the settlement to spurn it on the ground that it was a mistake and proceed to invoke the arbitration clause\". But that was an observation made with reference to a plea of `mistake' and not with reference to allegation of fraud, undue influence or coercion. It is also true that the observations in Damodar Valley Corporation and Jayesh Engineering Works, that whether contract has been fully worked out and whether payment has been made in full and final settlement are questions to be considered by the Arbitrator when there is a dispute regarding the same, even if there is a full and final settlement discharge voucher, seem to reflect a view at the other end of the spectrum. Though it is possible to read them harmoniously, such an exercise may not be necessary. All those decisions were rendered in the context of the provisions of the Arbitration Act, 1940. The perspective of the new",
+        "is_generated_context": false,
+        "speaker_role": "unknown"
+      },
+      "l1_passed": true,
+      "l1_reasons": [],
+      "l2_checked": true,
+      "l2_stance": "contradicts",
+      "l2_speaker_role": "court_reasoning",
+      "legal_relevance": "contextual",
+      "precedential_authority": "persuasive_or_reasoning",
+      "l2_missing_qualifications": [
+        "financial difficulty not addressed in the quoted reasoning",
+        "settlement validity is linked to fraud, coercion, or undue influence, not to financial difficulty"
+      ],
+      "l2_overstated": true,
+      "l2_rationale": "The quoted court reasoning discusses that a full‑and‑final settlement receipt does not automatically bar arbitration even when its validity is challenged on grounds such as fraud, coercion, or undue influence. It makes no reference to financial difficulty as a basis for invalidating a settlement, nor does it state that any such difficulty necessarily voids the settlement. Therefore the claim that financial difficulty necessarily invalidates every full‑and‑final settlement is unsupported and contradicts the quoted authority, which treats settlement validity as contingent on specific misconduct, not on the claimant's financial condition.",
+      "overall_status": "counter_evidence"
+    }
+  ],
+  "trace": []
+}

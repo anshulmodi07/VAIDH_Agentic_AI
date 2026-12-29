@@ -1,0 +1,120 @@
+{
+  "meta": {
+    "run_id": "dev_t1_C06_fixed_sequential",
+    "case_id": "C06",
+    "source_result_file": "results/postfix_phase4/t1_orch_384929c8cf.json",
+    "code_sha": "de1c63e570e9",
+    "model": "openai/gpt-oss-120b",
+    "zone": "B_dev_only_no_expected_json",
+    "exported_at_utc": "2026-12-27T15:55:43.116005+00:00"
+  },
+  "arm_id": "C06:fixed_sequential",
+  "outcome": "success",
+  "policy_violations": 0,
+  "facts": {
+    "notice_period": "14 days",
+    "emergency_notice_exception": "3 days",
+    "memo_claim_incorrect": true,
+    "mis_citation": "R2 pertains to payment deadlines, not notice periods"
+  },
+  "evidence_ids": [
+    "R1",
+    "R3"
+  ],
+  "rejected_evidence_ids": [],
+  "clarification_questions": [],
+  "usage": {
+    "model_calls": 1,
+    "tool_calls": 1,
+    "input_tokens": 717,
+    "output_tokens": 410,
+    "cache_hits": 0,
+    "model": "openai/gpt-oss-120b",
+    "elapsed_seconds": 1.737,
+    "cost": null,
+    "cost_basis": "null_no_verified_rates_configured",
+    "fresh_inference": true
+  },
+  "verification_verdicts": [],
+  "trace": [
+    {
+      "seq": 1,
+      "ts": "2026-12-27T14:29:27.973126+00:00",
+      "event_type": "context_built",
+      "step_id": "ctx",
+      "actor_id": "actor",
+      "worker_pid": 13896,
+      "status": "ok",
+      "inputs": {
+        "strategy": "graph_repair_experiential"
+      },
+      "outputs": {
+        "doc_count": 3,
+        "active_docs": [
+          "R1:v1",
+          "R2:v1",
+          "R3:v1"
+        ],
+        "superseded_docs": [],
+        "mem_count": 0,
+        "active_memories": [],
+        "excluded_stale_memory_keys": [],
+        "context_tokens_est": 36
+      }
+    },
+    {
+      "seq": 2,
+      "ts": "2026-12-27T14:29:27.974702+00:00",
+      "event_type": "sandbox_tool",
+      "step_id": "search_documents",
+      "actor_id": "actor",
+      "worker_pid": 13896,
+      "status": "ok",
+      "inputs": {
+        "args": {
+          "query": "Verify a fictional rule memo claiming notice must be 10 days, citing R2. Report "
+        },
+        "chosen": "search_documents"
+      },
+      "outputs": {
+        "source_run_id": "C06",
+        "recovered_via_fallback": false,
+        "compatible_fallback": true,
+        "skipped": []
+      }
+    },
+    {
+      "seq": 3,
+      "ts": "2026-12-27T14:29:29.589335+00:00",
+      "event_type": "llm_synthesize",
+      "step_id": "synthesize",
+      "actor_id": "actor",
+      "worker_pid": 13896,
+      "status": "ok",
+      "inputs": {
+        "tier": "T2_deep",
+        "router": {
+          "reason": "high_complexity_or_conflict",
+          "score": 0.405,
+          "remaining": 20
+        },
+        "context_tokens_est": 36,
+        "has_investigation_findings": false,
+        "active_doc_versions": [
+          "R1:v1",
+          "R2:v1",
+          "R3:v1"
+        ],
+        "superseded_doc_versions": [],
+        "active_memory_keys": [],
+        "historical_stale_memory_keys": []
+      },
+      "outputs": {
+        "outcome": "success",
+        "model": "openai/gpt-oss-120b",
+        "in_tok": 717,
+        "out_tok": 410
+      }
+    }
+  ]
+}

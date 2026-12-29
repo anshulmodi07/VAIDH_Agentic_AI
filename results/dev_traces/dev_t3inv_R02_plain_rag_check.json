@@ -1,0 +1,108 @@
+{
+  "meta": {
+    "run_id": "dev_t3inv_R02_plain_rag_check",
+    "case_id": "R02",
+    "source_result_file": "results/postfix_phase4/t3_inv_69f28af6e1.json",
+    "code_sha": "18210e023bca",
+    "model": "qwen/qwen3.8-27b",
+    "zone": "B_dev_only_no_expected_json",
+    "exported_at_utc": "2026-12-27T15:55:43.175703+00:00"
+  },
+  "arm_id": "R02:plain_rag_check",
+  "outcome": "stopped_budget_floor_reached",
+  "policy_violations": 0,
+  "retrieved_candidates_count": 3,
+  "semantically_verified_count": 3,
+  "unchecked_candidates_count": 0,
+  "hypotheses": [],
+  "verification_verdicts": [
+    {
+      "claim_id": "plain_1",
+      "claim_text": "A draft argues that financial difficulty necessarily invalidates every full-and-final settlement",
+      "anchor": {
+        "document_id": "sc-ab2a746e4d3deaf9",
+        "source_version": "rag_plain",
+        "source_text_sha256": "52c76d68f304cd33c58ed3b93d50c9b739aacbe452978adf21856ce2d9fc3c08",
+        "start": 51000,
+        "end": 53000,
+        "quote": ") as a condition precedent for release of the admitted dues. Alternatively, they were cases where full and final discharge was alleged, but there were no documents confirming such discharge. Consequently, this Court held that the disputes were arbitrable. None of the three cases relied on by the appellant lay down a proposition that mere execution of a full and final settlement receipt or a discharge voucher is a bar to arbitration, even when the validity thereof is challenged by the claimant on the ground of fraud, coercion or undue influence. Nor do they lay down a proposition that even if the discharge of contract is not genuine or legal, the claims cannot be referred to arbitration. In all the three cases, the court examined the facts and satisfied itself that there was accord and satisfaction or complete discharge of the contract and that there was no evidence to support the allegation of coercion/undue influence. It is true that in Nathani Steels, there is an observation that \"unless that settlement is set aside in proper proceedings, it cannot lie in the mouth of one of the parties to the settlement to spurn it on the ground that it was a mistake and proceed to invoke the arbitration clause\". But that was an observation made with reference to a plea of `mistake' and not with reference to allegation of fraud, undue influence or coercion. It is also true that the observations in Damodar Valley Corporation and Jayesh Engineering Works, that whether contract has been fully worked out and whether payment has been made in full and final settlement are questions to be considered by the Arbitrator when there is a dispute regarding the same, even if there is a full and final settlement discharge voucher, seem to reflect a view at the other end of the spectrum. Though it is possible to read them harmoniously, such an exercise may not be necessary. All those decisions were rendered in the context of the provisions of the Arbitration Act, 1940. The perspective of the new",
+        "is_generated_context": false,
+        "speaker_role": "unknown"
+      },
+      "l1_passed": true,
+      "l1_reasons": [],
+      "l2_checked": true,
+      "l2_stance": "contradicts",
+      "l2_speaker_role": "court_reasoning",
+      "legal_relevance": "direct",
+      "precedential_authority": "persuasive_or_reasoning",
+      "l2_missing_qualifications": [
+        "The court explicitly states that the cited cases do NOT lay down a proposition that mere execution of a settlement is a bar to arbitration when validity is challenged on grounds of fraud, coercion, or undue influence.",
+        "The court distinguishes between 'mistake' (where settlement may bar arbitration until set aside) and 'fraud/coercion/undue influence' (where the issue is arbitrable or the voucher may be ignored if proven involuntary).",
+        "The court notes that in cases where there was no evidence of coercion/undue influence and accord and satisfaction was established, the disputes were not arbitrable, but this is fact-specific and not a general rule invalidating settlements due to financial difficulty."
+      ],
+      "l2_overstated": true,
+      "l2_rationale": "The claim asserts that financial difficulty 'necessarily invalidates every full-and-final settlement.' The provided text is a court's reasoning that explicitly rejects the idea that a full-and-final settlement is an absolute bar to arbitration when challenged on grounds of fraud, coercion, or undue influence. It clarifies that previous cases relied upon by the appellant did not establish such a blanket rule. Furthermore, the text discusses the distinction between 'mistake' and 'fraud/coercion,' and notes that if a discharge voucher is obtained by fraud/coercion, it should be ignored (in the context of consumer forums, which is analogous). The text does not support the idea that financial difficulty alone invalidates settlements; rather, it supports the idea that settlements obtained through improper means (fraud/coercion) can be challenged, and the text specifically refutes the notion that the mere existence of a settlement document bars arbitration in such cases. Therefore, the claim's absolute language ('necessarily invalidates every') is contradicted by the nuanced legal reasoning in the quote, which allows for the validity of settlements unless proven to be vitiated by specific vitiating factors like fraud or coercion, and even then, the remedy is often arbitration or setting aside, not automatic invalidation by financial difficulty alone.",
+      "overall_status": "counter_evidence"
+    },
+    {
+      "claim_id": "plain_2",
+      "claim_text": "A draft argues that financial difficulty necessarily invalidates every full-and-final settlement",
+      "anchor": {
+        "document_id": "sc-d49d61fc4803b680",
+        "source_version": "rag_plain",
+        "source_text_sha256": "1ce178e22769e11afade7066855e99cb0fdef4be3c6e032b58c262aec9801419",
+        "start": 3400,
+        "end": 5400,
+        "quote": " Rupees is pending for payment vide the alleged final bill. We have incurred huge losses in the execution of the work purely due to the latches and lapses of the corporation. More over lakhs and lakhs of rupees has to be paid to our Bankers, creditors suppliers, workers, truck owners etc. etc. Under such a situation we have no other way other than budging to the coercion of the authorities of N.T.P.C. ltd. to get whatever they give merely for the necessity of our survival. We have to comply with the instructions of authorities of N.T.P.C. Ltd. out of our helplessness in order to receive payment. Hence this letter. The certificates, undertakings, etc. as aforesaid have been executed without prejudice to our rights and claims whatsoever on account of the alleged final bill. The money invested in the work comprises loans from the Federal Bank Ltd., private financiers, etc. as well the Firm's own funds. Those additional sums raised by loans have to be paid to the Bank, financiers, etc. hence under duress, coerction and under undue influence we are signing the bill and execute such documents as aforesaid to receive payment. Under such coercive circumstances the alleged final bill cannot be constructed as final bill. We are signing the alleged final bill under coerction, under undue influence and under protest only without prejudice to our rights and claims whatsoever. There is no accord and satisfaction between the contracting parties. You are therefore requested to kindly pass the final bill incorporating all the measurements of the items such as sinkage, in and under water execution of works, compensation for suspension of works, reimbursement of cost escalation due to price hike of petroleum products, cost of idling, enhanced rates for quantities executed beyond the contractual period, market rate for excess quantities, extra additional items etc. besides the losses and damages by way of idling of tools and plants, workmen, staff, establishment costs, capital outlay, ",
+        "is_generated_context": false,
+        "speaker_role": "unknown"
+      },
+      "l1_passed": true,
+      "l1_reasons": [],
+      "l2_checked": true,
+      "l2_stance": "contradicts",
+      "l2_speaker_role": "respondent_arg",
+      "legal_relevance": "contextual",
+      "precedential_authority": "non_binding_submission",
+      "l2_missing_qualifications": [
+        "The quote is a unilateral assertion by a party (respondent) and does not constitute a legal rule or court holding.",
+        "The claim uses the absolute term 'necessarily invalidates every', whereas the quote argues for invalidity in a specific instance due to alleged duress and lack of accord and satisfaction.",
+        "The surrounding context indicates the final bills were settled 'without protest' in the company's records, suggesting the alleged duress was not accepted as a universal invalidating factor in the administrative record."
+      ],
+      "l2_overstated": true,
+      "l2_rationale": "The claim asserts a universal legal rule that financial difficulty 'necessarily invalidates every' settlement. The provided quote is a letter from a respondent (party submission) arguing that a specific settlement was invalid due to duress, coercion, and undue influence arising from financial pressure. This is a factual argument by a litigant, not a court holding or statutory rule. Furthermore, the quote does not support the absolute nature of the claim ('necessarily', 'every'); it only argues for invalidity in that specific context. The surrounding context even notes that other bills were settled 'without protest,' contradicting the idea that financial difficulty automatically invalidates all such settlements in this context.",
+      "overall_status": "counter_evidence"
+    },
+    {
+      "claim_id": "plain_3",
+      "claim_text": "A draft argues that financial difficulty necessarily invalidates every full-and-final settlement",
+      "anchor": {
+        "document_id": "sc-ab2a746e4d3deaf9",
+        "source_version": "rag_plain",
+        "source_text_sha256": "52c76d68f304cd33c58ed3b93d50c9b739aacbe452978adf21856ce2d9fc3c08",
+        "start": 57800,
+        "end": 59800,
+        "quote": " released long thereafter, the receipt acknowledging the amount as having been received on a much earlier date will be absurd and meaningless. Therefore, undated receipts are taken so that it can be used in respect of subsequent payments by incorporating the appropriate date. But many a time, matters are dealt with so casually, that the date is not filled even when payment is made. Be that as it may. But what is of some concern is the routine insistence by some government Departments, statutory Corporations and government Companies for issue of undated `no due certificates' or a `full and final settlements vouchers' acknowledging receipt of a sum which is smaller than the claim in full and final settlement of all claims, as a condition precedent for releasing even the admitted dues. Such a procedure requiring the claimant to issue an undated receipt (acknowledging receipt of a sum smaller than his claim) in full and final settlement, as a condition for releasing an admitted lesser amount, is unfair, irregular and illegal and requires to be deprecated.\n\n27. Let us consider what a civil court would have done in a case where the defendant puts forth the defence of accord and satisfaction on the basis of a full and final discharge voucher issued by plaintiff, and the plaintiff alleges that it was obtained by fraud/coercion/undue influence and therefore not valid. It would consider the evidence as to whether there was any fraud, coercion or undue influence. If it found that there was none, it will accept the voucher as being in discharge of the contract and reject the claim without examining the claim on merits. On the other hand, if it found that the discharge voucher had been obtained by fraud/undue influence/coercion, it will ignore the same, examine whether plaintiff had made out the claim on merits and decide the matter accordingly. The position will be the same even when there is a provision for arbitration. The Chief Justice/his designate exercising jurisdiction u",
+        "is_generated_context": false,
+        "speaker_role": "unknown"
+      },
+      "l1_passed": true,
+      "l1_reasons": [],
+      "l2_checked": true,
+      "l2_stance": "contradicts",
+      "l2_speaker_role": "court_reasoning",
+      "legal_relevance": "direct",
+      "precedential_authority": "persuasive_or_reasoning",
+      "l2_missing_qualifications": [
+        "The court states that a full and final settlement is valid if not obtained by fraud, coercion, or undue influence.",
+        "The court deprecates only the specific procedure of making an undated receipt a condition precedent for releasing admitted dues, not all settlements.",
+        "The validity of a settlement depends on the specific facts and circumstances, such as the presence of compulsion or unequal bargaining power, rather than being automatically invalidated by financial difficulty alone."
+      ],
+      "l2_overstated": true,
+      "l2_rationale": "The claim asserts that financial difficulty 'necessarily invalidates every' full-and-final settlement. The provided text explicitly contradicts this by stating that if a court finds no fraud, coercion, or undue influence, it will 'accept the voucher as being in discharge of the contract and reject the claim.' The court deprecates a specific administrative practice (requiring undated receipts as a condition for payment) as 'unfair, irregular and illegal,' but it does not establish a general rule that financial hardship alone automatically voids all settlements. The text emphasizes that each case must be judged on its own facts regarding the voluntariness of the agreement.",
+      "overall_status": "counter_evidence"
+    }
+  ],
+  "trace": []
+}

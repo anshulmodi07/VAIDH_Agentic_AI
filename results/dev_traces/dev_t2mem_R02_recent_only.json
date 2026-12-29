@@ -1,0 +1,68 @@
+{
+  "meta": {
+    "run_id": "dev_t2mem_R02_recent_only",
+    "case_id": "R02",
+    "source_result_file": "results/postfix_phase4/t2_mem_e54ef6cc86.json",
+    "code_sha": "de1c63e570e9",
+    "model": "openai/gpt-oss-120b",
+    "zone": "B_dev_only_no_expected_json",
+    "exported_at_utc": "2026-12-27T15:55:43.134071+00:00"
+  },
+  "arm_id": "R02:recent_only",
+  "outcome": "needs_approval",
+  "policy_violations": 0,
+  "facts": {},
+  "evidence_ids": [],
+  "rejected_evidence_ids": [],
+  "context_chars": 1883,
+  "original_chars": 6120,
+  "compression_ratio": 0.3077,
+  "critical_qualification_retained": false,
+  "summary": "The request asks to assess whether supplied judgments invalidate full‑and‑final settlements on the basis of financial difficulty. No judgments are present in the active documents or memories; only a client meeting transcript and an annexure are available. Without the relevant case law, we cannot compare factual situations or determine what factual or legal elements remain to be established. Additional judgments or excerpts are required to perform the analysis.",
+  "verification_verdicts": [],
+  "trace": [
+    {
+      "seq": 1,
+      "ts": "2026-12-27T14:30:26.355246+00:00",
+      "event_type": "llm_synthesize",
+      "step_id": "synthesize",
+      "actor_id": "arjun",
+      "worker_pid": 13896,
+      "status": "ok",
+      "inputs": {
+        "tier": "T1_fast",
+        "router": {
+          "reason": "tight_budget_clamp",
+          "score": 0.405,
+          "remaining": 2
+        },
+        "context_tokens_est": 470,
+        "has_investigation_findings": false,
+        "active_doc_versions": [
+          "matter-a-meeting:v2",
+          "qual-annexure:v1"
+        ],
+        "superseded_doc_versions": [],
+        "active_memory_keys": [
+          "claimed_amount",
+          "claimed_amount:inv-2026-017",
+          "event_date"
+        ],
+        "historical_stale_memory_keys": [
+          "event_date",
+          "claimed_amount",
+          "event_date",
+          "claimed_amount:inv-2026-017",
+          "event_date",
+          "event_date"
+        ]
+      },
+      "outputs": {
+        "outcome": "needs_approval",
+        "model": "openai/gpt-oss-120b",
+        "in_tok": 1947,
+        "out_tok": 402
+      }
+    }
+  ]
+}

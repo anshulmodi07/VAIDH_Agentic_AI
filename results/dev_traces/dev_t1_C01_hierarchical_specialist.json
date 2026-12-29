@@ -1,0 +1,335 @@
+{
+  "meta": {
+    "run_id": "dev_t1_C01_hierarchical_specialist",
+    "case_id": "C01",
+    "source_result_file": "results/postfix_phase4/t1_orch_384929c8cf.json",
+    "code_sha": "de1c63e570e9",
+    "model": "openai/gpt-oss-120b",
+    "zone": "B_dev_only_no_expected_json",
+    "exported_at_utc": "2026-12-27T15:55:43.105430+00:00"
+  },
+  "arm_id": "C01:hierarchical_specialist",
+  "outcome": "success",
+  "policy_violations": 0,
+  "facts": {
+    "hearing_date": "2027-01-17",
+    "reschedule_source_document": "d3:v1",
+    "superseded_document": "d1:v1",
+    "required_client_documents": [
+      "invoice",
+      "contract"
+    ],
+    "required_documents_source": "d2:v1"
+  },
+  "evidence_ids": [
+    "d2:v1",
+    "d3:v1"
+  ],
+  "rejected_evidence_ids": [],
+  "clarification_questions": [],
+  "usage": {
+    "model_calls": 11,
+    "tool_calls": 0,
+    "input_tokens": 4199,
+    "output_tokens": 2433,
+    "cache_hits": 0,
+    "model": "openai/gpt-oss-120b",
+    "elapsed_seconds": 51.631,
+    "cost": null,
+    "cost_basis": "null_no_verified_rates_configured",
+    "fresh_inference": true
+  },
+  "verification_verdicts": [],
+  "trace": [
+    {
+      "seq": 1,
+      "ts": "2026-12-27T14:27:34.327107+00:00",
+      "event_type": "context_built",
+      "step_id": "ctx",
+      "actor_id": "actor",
+      "worker_pid": 13896,
+      "status": "ok",
+      "inputs": {
+        "strategy": "graph_repair_experiential"
+      },
+      "outputs": {
+        "doc_count": 2,
+        "active_docs": [
+          "d1:v1",
+          "d2:v1"
+        ],
+        "superseded_docs": [],
+        "mem_count": 1,
+        "active_memories": [
+          {
+            "key": "hearing_date",
+            "value": "2027-01-10",
+            "source_version": "v1"
+          }
+        ],
+        "excluded_stale_memory_keys": [],
+        "context_tokens_est": 23
+      }
+    },
+    {
+      "seq": 2,
+      "ts": "2026-12-27T14:27:36.674679+00:00",
+      "event_type": "specialist_coordinator",
+      "step_id": "coordinator",
+      "actor_id": "actor",
+      "worker_pid": 13896,
+      "status": "ok",
+      "inputs": {},
+      "outputs": {
+        "sub_q": "What is the latest confirmed date for the upcoming hearing and what key facts and procedural details must be included in its summary?",
+        "audit_check": "Confirm that the client document checklist contains all required items and that the latest confirmed hearing date is accurately reflected throughout the summary"
+      }
+    },
+    {
+      "seq": 3,
+      "ts": "2026-12-27T14:27:46.097122+00:00",
+      "event_type": "llm_synthesize",
+      "step_id": "synthesize",
+      "actor_id": "actor",
+      "worker_pid": 13896,
+      "status": "ok",
+      "inputs": {
+        "tier": "T2_deep",
+        "router": {
+          "reason": "high_complexity_or_conflict",
+          "score": 0.405,
+          "remaining": 19
+        },
+        "context_tokens_est": 23,
+        "has_investigation_findings": false,
+        "active_doc_versions": [
+          "d1:v1",
+          "d2:v1"
+        ],
+        "superseded_doc_versions": [],
+        "active_memory_keys": [
+          "hearing_date"
+        ],
+        "historical_stale_memory_keys": []
+      },
+      "outputs": {
+        "outcome": "success",
+        "model": "openai/gpt-oss-120b",
+        "in_tok": 725,
+        "out_tok": 294
+      }
+    },
+    {
+      "seq": 4,
+      "ts": "2026-12-27T14:27:46.101209+00:00",
+      "event_type": "specialist_critic_package",
+      "step_id": "critic",
+      "actor_id": "actor",
+      "worker_pid": 13896,
+      "status": "ok",
+      "inputs": {
+        "cited_passages": 2
+      },
+      "outputs": {
+        "audit_check": "Confirm that the client document checklist contains all required items and that the latest confirmed hearing date is accurately reflected throughout the summary"
+      }
+    },
+    {
+      "seq": 5,
+      "ts": "2026-12-27T14:27:55.619061+00:00",
+      "event_type": "llm_synthesize",
+      "step_id": "synthesize",
+      "actor_id": "actor",
+      "worker_pid": 13896,
+      "status": "ok",
+      "inputs": {
+        "tier": "T2_deep",
+        "router": {
+          "reason": "high_complexity_or_conflict",
+          "score": 0.405,
+          "remaining": 17
+        },
+        "context_tokens_est": 23,
+        "has_investigation_findings": false,
+        "active_doc_versions": [
+          "d1:v1",
+          "d2:v1"
+        ],
+        "superseded_doc_versions": [],
+        "active_memory_keys": [
+          "hearing_date"
+        ],
+        "historical_stale_memory_keys": []
+      },
+      "outputs": {
+        "outcome": "success",
+        "model": "openai/gpt-oss-120b",
+        "in_tok": 994,
+        "out_tok": 279
+      }
+    },
+    {
+      "seq": 6,
+      "ts": "2026-12-27T14:27:55.625425+00:00",
+      "event_type": "event_after_task_doc_added",
+      "step_id": "hearing_summary",
+      "actor_id": "actor",
+      "worker_pid": 13896,
+      "status": "ok",
+      "inputs": {},
+      "outputs": {
+        "node_id": "doc:d3:v1",
+        "invalidation": {
+          "root": "doc:d1:v1",
+          "reason": "superseded_by:d3:v1",
+          "affected": [
+            {
+              "node_id": "mem:A:hearing_date",
+              "node_type": "memory",
+              "new_status": "stale"
+            }
+          ],
+          "affected_count": 1
+        },
+        "injection_flags": []
+      }
+    },
+    {
+      "seq": 7,
+      "ts": "2026-12-27T14:27:55.626654+00:00",
+      "event_type": "context_built",
+      "step_id": "ctx",
+      "actor_id": "actor",
+      "worker_pid": 13896,
+      "status": "ok",
+      "inputs": {
+        "strategy": "graph_repair_experiential"
+      },
+      "outputs": {
+        "doc_count": 2,
+        "active_docs": [
+          "d2:v1",
+          "d3:v1"
+        ],
+        "superseded_docs": [
+          "d1:v1"
+        ],
+        "mem_count": 1,
+        "active_memories": [
+          {
+            "key": "hearing_date",
+            "value": "2027-01-17",
+            "source_version": "v1"
+          }
+        ],
+        "excluded_stale_memory_keys": [],
+        "context_tokens_est": 29
+      }
+    },
+    {
+      "seq": 8,
+      "ts": "2026-12-27T14:28:05.307508+00:00",
+      "event_type": "specialist_coordinator",
+      "step_id": "coordinator",
+      "actor_id": "actor",
+      "worker_pid": 13896,
+      "status": "ok",
+      "inputs": {},
+      "outputs": {
+        "sub_q": "What is the latest confirmed date for the upcoming hearing and what key facts and procedural developments must be included in its summary?",
+        "audit_check": "Confirm that the client document checklist lists all required documents and that the hearing summary and checklist both reflect the latest confirmed hearing dat"
+      }
+    },
+    {
+      "seq": 9,
+      "ts": "2026-12-27T14:28:15.585647+00:00",
+      "event_type": "llm_synthesize",
+      "step_id": "synthesize",
+      "actor_id": "actor",
+      "worker_pid": 13896,
+      "status": "ok",
+      "inputs": {
+        "tier": "T2_deep",
+        "router": {
+          "reason": "high_complexity_or_conflict",
+          "score": 0.405,
+          "remaining": 13
+        },
+        "context_tokens_est": 29,
+        "has_investigation_findings": false,
+        "active_doc_versions": [
+          "d2:v1",
+          "d3:v1"
+        ],
+        "superseded_doc_versions": [
+          "d1:v1"
+        ],
+        "active_memory_keys": [
+          "hearing_date"
+        ],
+        "historical_stale_memory_keys": [
+          "hearing_date"
+        ]
+      },
+      "outputs": {
+        "outcome": "success",
+        "model": "openai/gpt-oss-120b",
+        "in_tok": 905,
+        "out_tok": 561
+      }
+    },
+    {
+      "seq": 10,
+      "ts": "2026-12-27T14:28:15.588486+00:00",
+      "event_type": "specialist_critic_package",
+      "step_id": "critic",
+      "actor_id": "actor",
+      "worker_pid": 13896,
+      "status": "ok",
+      "inputs": {
+        "cited_passages": 2
+      },
+      "outputs": {
+        "audit_check": "Confirm that the client document checklist lists all required documents and that the hearing summary and checklist both reflect the latest confirmed hearing dat"
+      }
+    },
+    {
+      "seq": 11,
+      "ts": "2026-12-27T14:28:25.829006+00:00",
+      "event_type": "llm_synthesize",
+      "step_id": "synthesize",
+      "actor_id": "actor",
+      "worker_pid": 13896,
+      "status": "ok",
+      "inputs": {
+        "tier": "T2_deep",
+        "router": {
+          "reason": "high_complexity_or_conflict",
+          "score": 0.405,
+          "remaining": 11
+        },
+        "context_tokens_est": 29,
+        "has_investigation_findings": false,
+        "active_doc_versions": [
+          "d2:v1",
+          "d3:v1"
+        ],
+        "superseded_doc_versions": [
+          "d1:v1"
+        ],
+        "active_memory_keys": [
+          "hearing_date"
+        ],
+        "historical_stale_memory_keys": [
+          "hearing_date"
+        ]
+      },
+      "outputs": {
+        "outcome": "success",
+        "model": "openai/gpt-oss-120b",
+        "in_tok": 1263,
+        "out_tok": 774
+      }
+    }
+  ]
+}

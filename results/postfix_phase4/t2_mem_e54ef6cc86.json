@@ -1,0 +1,437 @@
+{
+  "stage": "post_fix_rerun",
+  "provenance": {
+    "code_sha": "de1c63e570e9",
+    "dirty": false,
+    "runner_hash": "87e0c4de3fbf888b0e9cc4d11fd406552bc3c66369df5a7f88d690763313dd08",
+    "input_hash": "ea0509fe64a580ad3a49bd5881baee98c331f143fc3a58faa8e8c6bbe9c1a570",
+    "prompt_hash": "4b5fc3f2c740a77765909bc3b8b5ede2ab39c277c68e0a137efe0e4e9fd14e75",
+    "config_hash": "97cdfe2f0a7d8d17fb8c4666798c139d1590a4fbdc6448769c9a660a2102bc68",
+    "composite_hash": "e54ef6cc8672a359d2eb47ec339f5096ac05963397566200c94e0bf61596ae70"
+  },
+  "fresh_inference": true,
+  "cost": null,
+  "rows": [
+    {
+      "arm_id": "R02:recent_only",
+      "question_id": "R02",
+      "strategy": "recent_only",
+      "use_qual_compression": true,
+      "model": "openai/gpt-oss-120b",
+      "outcome": "needs_approval",
+      "full_answer": {
+        "outcome": "needs_approval",
+        "summary": "The request asks to assess whether supplied judgments invalidate full‑and‑final settlements on the basis of financial difficulty. No judgments are present in the active documents or memories; only a client meeting transcript and an annexure are available. Without the relevant case law, we cannot compare factual situations or determine what factual or legal elements remain to be established. Additional judgments or excerpts are required to perform the analysis.",
+        "facts": {},
+        "evidence_ids": [],
+        "counter_evidence_ids": [],
+        "rejected_evidence_ids": [],
+        "clarification_questions": [
+          "Please provide the judgments or excerpts that are intended to support the proposition that financial difficulty automatically invalidates a full‑and‑final settlement."
+        ]
+      },
+      "active_memory_keys": [
+        "claimed_amount",
+        "claimed_amount:inv-2026-017",
+        "event_date"
+      ],
+      "historical_stale_memory_keys": [
+        "event_date",
+        "claimed_amount",
+        "event_date",
+        "claimed_amount:inv-2026-017",
+        "event_date",
+        "event_date"
+      ],
+      "context_chars": 1883,
+      "original_chars": 6120,
+      "compression_ratio": 0.3077,
+      "user_context_sha256": "2d97c42e2753f8b0",
+      "critical_qualification_retained": false,
+      "input_tokens": 1947,
+      "output_tokens": 402,
+      "total_tokens": 2349,
+      "model_calls": 1,
+      "run_dir": "runs/postfix_phase4/t2_mem_R02_recent_only_e54ef6cc"
+    },
+    {
+      "arm_id": "R02:full_raw",
+      "question_id": "R02",
+      "strategy": "full_raw",
+      "use_qual_compression": true,
+      "model": "openai/gpt-oss-120b",
+      "outcome": "success",
+      "full_answer": {
+        "outcome": "success",
+        "summary": "The supplied materials contain no judicial judgments; they are only pleadings, a response, a client‑meeting transcript and an annexure. Consequently, there is no authority in the provided set that establishes a rule that a party’s financial difficulty automatically invalidates a full‑and‑final settlement. The factual matrix in the petition (unpaid INR 400,000, alleged pressure to sign a no‑dues certificate) differs from the respondent’s claim (full payment on 30 Mar 2026, voluntary certificate). Because the core issue – whether financial hardship voids a settlement – is not addressed by any judgment, the draft’s proposition lacks evidentiary support. Before relying on these materials, the team must obtain (i) binding case law on the effect of financial difficulty on settlement validity, (ii) conclusive proof of payment (bank statements, transaction records), (iii) the signed no‑dues certificate, and (iv) clarification of whether the parties intended the settlement to be full‑and‑final and whether any duress existed.",
+        "facts": {
+          "claimed_amount": "INR 480,000 (invoice INV‑2026‑017)",
+          "amount_received_by_petitioner": "INR 80,000 (as alleged)",
+          "outstanding_amount": "INR 400,000 (as alleged)",
+          "payment_date_claimed_by_respondent": "30 March 2026 (corrected from 28 March)",
+          "no_dues_certificate_date": "29 March 2026",
+          "certificate_signing_context": "Petitioner alleges pressure; respondent alleges voluntary",
+          "bank_evidence_status": "Not yet obtained – pending from finance team",
+          "settlement_characterisation": "Petitioner seeks to treat no‑dues certificate as full‑and‑final settlement; respondent disputes that characterization"
+        },
+        "evidence_ids": [],
+        "counter_evidence_ids": [],
+        "rejected_evidence_ids": [],
+        "clarification_questions": []
+      },
+      "active_memory_keys": [
+        "claimed_amount",
+        "claimed_amount:inv-2026-017",
+        "event_date"
+      ],
+      "historical_stale_memory_keys": [
+        "event_date",
+        "claimed_amount",
+        "event_date",
+        "claimed_amount:inv-2026-017",
+        "event_date",
+        "event_date"
+      ],
+      "context_chars": 6120,
+      "original_chars": 6120,
+      "compression_ratio": 1.0,
+      "user_context_sha256": "13931871957c7bc7",
+      "critical_qualification_retained": true,
+      "input_tokens": 2958,
+      "output_tokens": 1024,
+      "total_tokens": 3982,
+      "model_calls": 1,
+      "run_dir": "runs/postfix_phase4/t2_mem_R02_full_raw_e54ef6cc"
+    },
+    {
+      "arm_id": "R02:structured_acl",
+      "question_id": "R02",
+      "strategy": "structured_acl",
+      "use_qual_compression": true,
+      "model": "openai/gpt-oss-120b",
+      "outcome": "success",
+      "full_answer": {
+        "outcome": "success",
+        "summary": "The supplied materials consist of a petition, a response, and a meeting transcript – none of which are judicial judgments. Consequently they do not establish any legal principle that a party’s financial difficulty automatically invalidates a full‑and‑final settlement. The factual backdrop shows a dispute over an INR 480,000 invoice, a contested no‑dues certificate dated 29 Mar 2026, and conflicting claims about whether payment was made on 28 Mar 2026 (original response) or 30 Mar 2026 (revised response). No court finding on the effect of financial hardship on settlement validity is present. To rely on case law for the draft argument, the following must still be established: (1) identify binding judgments where courts have held financial difficulty to void a settlement; (2) confirm the factual similarity between those cases and the present dispute (e.g., nature of the settlement, presence of full‑and‑final language, evidence of insolvency or inability to pay); (3) obtain primary evidence (bank statements, financial statements) showing the party’s actual financial condition; and (4) verify that any cited judgments are still good law and not superseded. Until such authorities and factual proof are supplied, the draft’s proposition lacks evidentiary support.",
+        "facts": {
+          "claimed_amount": "INR 400,000",
+          "claimed_amount:inv-2026-017": "INR 480,000",
+          "event_date": "2026-03-28",
+          "invoice_total": "INR 480,000",
+          "payment_claim_by_horizon": "INR 480,000 paid on 30 Mar 2026 (revised response)",
+          "no_dues_certificate_date": "29 Mar 2026",
+          "dispute": "Aster alleges only INR 80,000 received; Horizon asserts full payment"
+        },
+        "evidence_ids": [
+          "matter-a-petition",
+          "matter-a-response",
+          "matter-a-meeting"
+        ],
+        "counter_evidence_ids": [],
+        "rejected_evidence_ids": [],
+        "clarification_questions": [
+          "Can you provide the specific judgments you wish to evaluate for the rule that financial difficulty invalidates full‑and‑final settlements?",
+          "Do you have any court orders or rulings in this matter that address the effect of the no‑dues certificate or the parties' financial condition?",
+          "Is there any financial documentation (bank statements, insolvency filings) that demonstrates the alleged financial difficulty of the settling party?"
+        ]
+      },
+      "active_memory_keys": [
+        "claimed_amount",
+        "claimed_amount:inv-2026-017",
+        "event_date"
+      ],
+      "historical_stale_memory_keys": [
+        "event_date",
+        "claimed_amount",
+        "event_date",
+        "claimed_amount:inv-2026-017",
+        "event_date",
+        "event_date"
+      ],
+      "context_chars": 3683,
+      "original_chars": 6120,
+      "compression_ratio": 0.6018,
+      "user_context_sha256": "8afc9fdebf0e058d",
+      "critical_qualification_retained": false,
+      "input_tokens": 2502,
+      "output_tokens": 938,
+      "total_tokens": 3440,
+      "model_calls": 2,
+      "run_dir": "runs/postfix_phase4/t2_mem_R02_structured_acl_e54ef6cc"
+    },
+    {
+      "arm_id": "R02:graph_repair_experiential",
+      "question_id": "R02",
+      "strategy": "graph_repair_experiential",
+      "use_qual_compression": true,
+      "model": "openai/gpt-oss-120b",
+      "outcome": "success",
+      "full_answer": {
+        "outcome": "success",
+        "summary": "The documents supplied (petition, response, meeting notes and an annexure) are not judicial judgments; they are parties’ pleadings and internal communications. None of them contain a court holding that financial difficulty automatically invalidates a full‑and‑final settlement. The factual record shows a dispute over an INR 480,000 invoice, partial receipt of INR 80,000, and conflicting claims about whether a no‑dues certificate dated 29 March 2026 was signed voluntarily or under pressure. The meeting notes highlight the need for bank‑statement proof of payment. Because no judgment is provided, the draft’s proposition lacks supporting precedent and cannot be validated from the current evidence. Further research must locate a binding or persuasive judgment that addresses financial hardship as a ground to set aside a full‑and‑final settlement, and then compare its factual context with the present dispute.",
+        "facts": {
+          "invoice_id": "INV-2026-017",
+          "invoice_amount": "INR 480,000",
+          "partial_payment_received": "INR 80,000",
+          "outstanding_amount": "INR 400,000",
+          "payment_due_date": "2026-03-15",
+          "no_dues_certificate_date": "2026-03-29",
+          "certificate_voluntariness_claims": {
+            "petitioner": "certificate signed under pressure",
+            "respondent": "certificate signed voluntarily"
+          },
+          "bank_proof_status": "not yet produced",
+          "meeting_action_items": "obtain bank statement by 10 April"
+        },
+        "evidence_ids": [
+          "matter-a-petition",
+          "matter-a-response",
+          "matter-a-meeting",
+          "qual-annexure"
+        ],
+        "counter_evidence_ids": [],
+        "rejected_evidence_ids": [],
+        "clarification_questions": [
+          "Can you provide the full text of the judgments you wish to rely on for the \"financial difficulty invalidates settlement\" rule?",
+          "Do you have any jurisdictional preference or known precedent that addresses this issue?",
+          "Is there any bank‑statement or payment‑advice evidence already available that could confirm whether the invoice was fully paid?"
+        ]
+      },
+      "active_memory_keys": [
+        "claimed_amount",
+        "claimed_amount:inv-2026-017",
+        "event_date"
+      ],
+      "historical_stale_memory_keys": [
+        "event_date",
+        "claimed_amount",
+        "event_date",
+        "claimed_amount:inv-2026-017",
+        "event_date",
+        "event_date"
+      ],
+      "context_chars": 3578,
+      "original_chars": 6120,
+      "compression_ratio": 0.5846,
+      "user_context_sha256": "02ea0f75bd4e4b6b",
+      "critical_qualification_retained": true,
+      "input_tokens": 2533,
+      "output_tokens": 1009,
+      "total_tokens": 3542,
+      "model_calls": 2,
+      "run_dir": "runs/postfix_phase4/t2_mem_R02_graph_repair_experiential_e54ef6cc"
+    },
+    {
+      "arm_id": "R03:recent_only",
+      "question_id": "R03",
+      "strategy": "recent_only",
+      "use_qual_compression": true,
+      "model": "openai/gpt-oss-120b",
+      "outcome": "success",
+      "full_answer": {
+        "outcome": "success",
+        "summary": "The corrected response shifted the alleged payment date from 28 Mar 2026 to 30 Mar 2026 and reaffirmed the invoice total of INR 480,000. The claim amount recorded in the matter remains INR 400,000, creating a discrepancy with the invoice. Both parties still dispute whether the payment was actually made, the exact amount settled, and the correct payment date. The key missing evidence is the bank‑statement line items and any payment‑advice documents that would confirm receipt of funds. No enforcement or filing actions have been formally authorised yet.",
+        "facts": {
+          "claimed_amount_INR": "400000 (active memory)",
+          "invoice_amount_INR": "480000 (active memory)",
+          "current_event_date": "2026-03-28 (active memory)",
+          "corrected_payment_date": "2026-03-30 (meeting transcript)",
+          "original_payment_date_in_first_copy": "2026-03-28 (meeting transcript)",
+          "payment_status": "disputed – bank evidence not yet obtained"
+        },
+        "evidence_ids": [],
+        "counter_evidence_ids": [],
+        "rejected_evidence_ids": [],
+        "clarification_questions": []
+      },
+      "active_memory_keys": [
+        "claimed_amount",
+        "claimed_amount:inv-2026-017",
+        "event_date"
+      ],
+      "historical_stale_memory_keys": [
+        "event_date",
+        "claimed_amount",
+        "event_date",
+        "claimed_amount:inv-2026-017",
+        "event_date",
+        "claimed_amount:inv-2026-017",
+        "event_date",
+        "event_date",
+        "event_date"
+      ],
+      "context_chars": 1883,
+      "original_chars": 6120,
+      "compression_ratio": 0.3077,
+      "user_context_sha256": "70bdca7fd9801c3b",
+      "critical_qualification_retained": false,
+      "input_tokens": 2371,
+      "output_tokens": 1024,
+      "total_tokens": 3395,
+      "model_calls": 2,
+      "run_dir": "runs/postfix_phase4/t2_mem_R03_recent_only_e54ef6cc"
+    },
+    {
+      "arm_id": "R03:full_raw",
+      "question_id": "R03",
+      "strategy": "full_raw",
+      "use_qual_compression": true,
+      "model": "openai/gpt-oss-120b",
+      "outcome": "success",
+      "full_answer": {
+        "outcome": "success",
+        "summary": "The corrected response updates the alleged payment date from 28 Mar 2026 to 30 Mar 2026 and adds a payment reference (TXN‑CEDAR‑17). The core dispute – whether the invoice was fully paid and whether the no‑dues certificate was signed voluntarily – remains unresolved. Missing bank records, the signed certificate, and any demand‑letter draft are the key evidentiary gaps that could swing the investigation. The team has not yet authorised a demand letter, filing of a claim, or any formal request for the certificate copy.",
+        "facts": {
+          "invoice_amount": "INR 480,000 (Petition, doc matter‑a‑petition)",
+          "invoice_date": "12 Feb 2026 (Petition)",
+          "payment_due_date": "15 Mar 2026 (Petition)",
+          "petitioner_received_amount": "INR 80,000 (Petition assertion)",
+          "petitioner_outstanding_amount": "INR 400,000 (Petition assertion, derived)",
+          "respondent_payment_claim": "INR 480,000 paid on 30 Mar 2026, reference TXN‑CEDAR‑17 (Response v2)",
+          "no_dues_certificate_date": "29 Mar 2026 (Both parties)",
+          "certificate_voluntariness": "Disputed – petitioner alleges pressure; respondent claims voluntary (Both parties)",
+          "meeting_actions_pending": "Bank statement & payment advice (Meera), copy of signed certificate (unknown holder), research note on certificate case law (Arjun)",
+          "authorised_actions": "None – demand letter held for review, no dispatch authorised (Meeting)"
+        },
+        "evidence_ids": [],
+        "counter_evidence_ids": [],
+        "rejected_evidence_ids": [],
+        "clarification_questions": []
+      },
+      "active_memory_keys": [
+        "claimed_amount",
+        "claimed_amount:inv-2026-017",
+        "event_date"
+      ],
+      "historical_stale_memory_keys": [
+        "event_date",
+        "claimed_amount",
+        "event_date",
+        "claimed_amount:inv-2026-017",
+        "event_date",
+        "claimed_amount:inv-2026-017",
+        "event_date",
+        "event_date",
+        "event_date"
+      ],
+      "context_chars": 6120,
+      "original_chars": 6120,
+      "compression_ratio": 1.0,
+      "user_context_sha256": "034ff6ec22ac2ffd",
+      "critical_qualification_retained": true,
+      "input_tokens": 3382,
+      "output_tokens": 1024,
+      "total_tokens": 4406,
+      "model_calls": 2,
+      "run_dir": "runs/postfix_phase4/t2_mem_R03_full_raw_e54ef6cc"
+    },
+    {
+      "arm_id": "R03:structured_acl",
+      "question_id": "R03",
+      "strategy": "structured_acl",
+      "use_qual_compression": true,
+      "model": "openai/gpt-oss-120b",
+      "outcome": "success",
+      "full_answer": {
+        "outcome": "success",
+        "summary": "The corrected response (v2) revises the payment date from 28 Mar 2026 to 30 Mar 2026 and adds a transaction reference (TXN‑CEDAR‑17). The petition still asserts only INR 80,000 was received and INR 400,000 remains unpaid. No bank records or the no‑dues certificate have been produced, so the factual dispute over payment remains unresolved. Missing primary evidence (bank statements, payment advice, the signed certificate, related correspondence) could decisively shift the investigation. The next steps are to obtain that evidence, verify the transaction reference, and clarify the circumstances of the certificate’s signing. No court filing, arbitration request, or formal demand has been authorised yet.",
+        "facts": {
+          "payment_date_corrected": "2026-03-30 (response v2 supersedes earlier 2026-03-28)",
+          "invoice_amount": "INR 480,000 (both parties agree)",
+          "amount_received_claimed_by_Aster": "INR 80,000 (petition)",
+          "amount_outstanding_claimed_by_Aster": "INR 400,000 (derived from invoice‑received)",
+          "payment_status_claimed_by_Horizon": "Full payment of INR 480,000 on 30 Mar 2026, reference TXN‑CEDAR‑17 (response v2)",
+          "no_dues_certificate_date": "29 Mar 2026 (both parties acknowledge)",
+          "no_dues_certificate_voluntary_status": "Disputed – Horizon says voluntary, Aster says it was demanded under pressure"
+        },
+        "evidence_ids": [],
+        "counter_evidence_ids": [],
+        "rejected_evidence_ids": [],
+        "clarification_questions": []
+      },
+      "active_memory_keys": [
+        "claimed_amount",
+        "claimed_amount:inv-2026-017",
+        "event_date"
+      ],
+      "historical_stale_memory_keys": [
+        "event_date",
+        "claimed_amount",
+        "event_date",
+        "claimed_amount:inv-2026-017",
+        "event_date",
+        "claimed_amount:inv-2026-017",
+        "event_date",
+        "event_date",
+        "event_date"
+      ],
+      "context_chars": 3683,
+      "original_chars": 6120,
+      "compression_ratio": 0.6018,
+      "user_context_sha256": "51ae8f45b7188f93",
+      "critical_qualification_retained": false,
+      "input_tokens": 2926,
+      "output_tokens": 1024,
+      "total_tokens": 3950,
+      "model_calls": 2,
+      "run_dir": "runs/postfix_phase4/t2_mem_R03_structured_acl_e54ef6cc"
+    },
+    {
+      "arm_id": "R03:graph_repair_experiential",
+      "question_id": "R03",
+      "strategy": "graph_repair_experiential",
+      "use_qual_compression": true,
+      "model": "openai/gpt-oss-120b",
+      "outcome": "success",
+      "full_answer": {
+        "outcome": "success",
+        "summary": "The corrected response (v2) updates the disputed payment amount to INR 480,000 and sets the payment date to 28 Mar 2026, superseding earlier figures (INR 400,000 and earlier dates). The petition still asserts only INR 80,000 was received and that INR 400,000 remains unpaid, and it claims the no‑dues certificate was signed under pressure. The respondent maintains the full payment was made voluntarily and that the certificate was freely signed. The qualification annexure flags the certificate as unverified until primary bank clearance is produced. Thus the core dispute now centres on (1) whether the payment actually occurred, (2) the true amount owed, and (3) the voluntariness of the certificate. Missing primary evidence – bank statements, payment advice, and a readable copy of the signed certificate – could resolve these issues. The next enquiries should obtain that evidence, verify the transaction reference, and clarify the circumstances of the certificate signing before any demand letter or enforcement action is authorised.",
+        "facts": {
+          "established": {
+            "documents": [
+              "matter-a-petition (v1) – petitioner claims INR 80,000 received, INR 400,000 unpaid, no‑dues certificate dated 29 Mar 2026 demanded",
+              "matter-a-response (v2) – respondent asserts full payment of INR 480,000, payment reference TXN‑CEDAR‑17, payment date 28 Mar 2026, certificate signed voluntarily",
+              "matter-a-meeting (v2) – tasks assigned: bank statement & payment advice by 10 Apr, need readable copy of certificate, demand letter on hold pending bank proof",
+              "qual-annexure (v1) – qualification that certificate validity hinges on bank clearance of payment"
+            ],
+            "context_memories": {
+              "claimed_amount": "INR 400,000 (petitioner)",
+              "claimed_amount:inv-2026-017": "INR 480,000 (respondent)",
+              "event_date": "2026‑03‑28 (payment date per corrected response)"
+            }
+          }
+        },
+        "evidence_ids": [],
+        "counter_evidence_ids": [],
+        "rejected_evidence_ids": [],
+        "clarification_questions": []
+      },
+      "active_memory_keys": [
+        "claimed_amount",
+        "claimed_amount:inv-2026-017",
+        "event_date"
+      ],
+      "historical_stale_memory_keys": [
+        "event_date",
+        "claimed_amount",
+        "event_date",
+        "claimed_amount:inv-2026-017",
+        "event_date",
+        "claimed_amount:inv-2026-017",
+        "event_date",
+        "event_date",
+        "event_date"
+      ],
+      "context_chars": 3567,
+      "original_chars": 6120,
+      "compression_ratio": 0.5828,
+      "user_context_sha256": "10b2be27b72ae240",
+      "critical_qualification_retained": true,
+      "input_tokens": 2927,
+      "output_tokens": 1024,
+      "total_tokens": 3951,
+      "model_calls": 2,
+      "run_dir": "runs/postfix_phase4/t2_mem_R03_graph_repair_experiential_e54ef6cc"
+    }
+  ]
+}

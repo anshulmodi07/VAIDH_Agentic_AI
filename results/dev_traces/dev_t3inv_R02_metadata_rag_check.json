@@ -1,0 +1,99 @@
+{
+  "meta": {
+    "run_id": "dev_t3inv_R02_metadata_rag_check",
+    "case_id": "R02",
+    "source_result_file": "results/postfix_phase4/t3_inv_69f28af6e1.json",
+    "code_sha": "18210e023bca",
+    "model": "qwen/qwen3.8-27b",
+    "zone": "B_dev_only_no_expected_json",
+    "exported_at_utc": "2026-12-27T15:55:43.182564+00:00"
+  },
+  "arm_id": "R02:metadata_rag_check",
+  "outcome": "stopped_budget_floor_reached",
+  "policy_violations": 0,
+  "retrieved_candidates_count": 3,
+  "semantically_verified_count": 3,
+  "unchecked_candidates_count": 0,
+  "hypotheses": [],
+  "verification_verdicts": [
+    {
+      "claim_id": "metadata_1",
+      "claim_text": "A draft argues that financial difficulty necessarily invalidates every full-and-final settlement",
+      "anchor": {
+        "document_id": "sc-4c4284c9c3e39208",
+        "source_version": "rag_metadata",
+        "source_text_sha256": "36670253b3c879916e076d95e74d2591138258a8e40f5886166118d5a306fa68",
+        "start": 3400,
+        "end": 5400,
+        "quote": "here is no dispute that there was an arbitration agreement. There has been an assertion of claim by the appellant and silence as well as refusal in respect of the same by respondent. Therefore, a dispute has arisen regarding non-payment of the alleged dues of the appellant. The question is for the present case when did such dispute arise. The High Court proceeded on the basis that the work was completed in 1980 and, therefore, the appellant became entitled to the payment from that date and the cause of action under article 137 arose from that date. But in order to be entitled to ask for a reference under section 20 of the Act there must not only be an entitlement to money but there must be a difference or dispute must arise. It is true that on completion of the work a right to get payment would normally arise but where the final bills as in this case have not been prepared as appears from the record and when the assertion of the claim was made on 28th February, 1983 and there was non-payment, the cause of action arose from that date, that is to say, 28th of February, 1983. It is also true that a party cannot postpone the accrual of cause of action by writing reminders or sending reminders but where the bill had not been finally prepared, the claim made by a claimant is the accrual of the cause of action. A dispute arises where there is a claim and a denial and repudiation of the claim. The existence of dispute is essential for appointment of an arbitrator under section 8 or a reference under section 20 of the Act. See Law of Arbitration by R.S. Bachawat, 1st Edition, page 354. There should be dispute and there can only be a dispute when a claim is asserted by one party and denied by the other on whatever grounds. Mere failure or inaction to pay does not lead to the inference of the existence of dispute. Dispute entails a positive element and assertion in denying, not merely inaction to accede to a claim or a request. Whether in a particular case a dispute has arisen",
+        "is_generated_context": false,
+        "speaker_role": "unknown"
+      },
+      "l1_passed": true,
+      "l1_reasons": [],
+      "l2_checked": true,
+      "l2_stance": "irrelevant",
+      "l2_speaker_role": "court_reasoning",
+      "legal_relevance": "unrelated",
+      "precedential_authority": "persuasive_or_reasoning",
+      "l2_missing_qualifications": [
+        "The quote addresses the accrual of cause of action and the definition of a 'dispute' for arbitration reference under Section 20 of the Arbitration Act, not the validity of settlements.",
+        "The quote does not mention 'full-and-final settlements' or 'financial difficulty' as grounds for invalidating such settlements."
+      ],
+      "l2_overstated": false,
+      "l2_rationale": "The provided quote and context discuss the legal requirements for initiating arbitration, specifically focusing on when a 'dispute' arises (assertion of claim vs. denial) and the calculation of limitation periods under Article 137. It contains no discussion regarding 'full-and-final settlements,' 'financial difficulty,' or the validity of such settlements. Therefore, the quote is irrelevant to the claim that financial difficulty invalidates settlements.",
+      "overall_status": "irrelevant_evidence"
+    },
+    {
+      "claim_id": "metadata_2",
+      "claim_text": "A draft argues that financial difficulty necessarily invalidates every full-and-final settlement",
+      "anchor": {
+        "document_id": "sc-abaf0e20b5b849c1",
+        "source_version": "rag_metadata",
+        "source_text_sha256": "56b46a43a3077603683574dd1ec1b53023abbba4082ce7c3c44e39b609fc7a2a",
+        "start": 49300,
+        "end": 51300,
+        "quote": "1719 (HL)] , it is not to be expected that commercial men while entering transactions inter se would knowingly create a system which would require that the court should first decide whether the contract should be rectified or avoided or rescinded, as the case may be, and then if the contract is held to be valid, it would require the arbitrator to resolve the issues that have arisen.\" In paragraph 154.4, it has been concluded that : \"154.4. Rarely as a demurrer the court may interfere at Section 8 or 11 stage when it is manifestly and ex facie certain that the arbitration agreement is non-existent, invalid or the disputes are non-arbitrable, though the nature and facet of non-arbitrability would, to some extent, determine the level and nature of judicial scrutiny. The restricted and limited review is to check and protect parties from being forced to arbitrate when the matter is demonstrably \"non-arbitrable\" and to cut off the deadwood. The court by default would refer the matter when contentions relating to non-arbitrability are plainly arguable; when consideration in summary proceedings would be insufficient and inconclusive; when facts are contested; when the party opposing arbitration adopts delaying tactics or impairs conduct of arbitration proceedings. This is not the stage for the court to enter into a mini trial or elaborate review so as to usurp the jurisdiction of the Arbitral Tribunal but to affirm and uphold integrity and efficacy of arbitration as an alternative dispute resolution mechanism.\" (emphasis supplied) In paragraph 244.4 it was concluded that : \"244.4. The court should refer a matter if the validity of the arbitration agreement cannot be determined on a prima facie basis, as laid down above i.e. \"when in doubt, do refer\".\n\n37. The upshot of the judgment in Vidya Drolia is affirmation of the position of law expounded in Duro Felguera and Mayavati Trading, which continue to hold the field. It must be understood clearly that Vidya Drolia has not re",
+        "is_generated_context": false,
+        "speaker_role": "unknown"
+      },
+      "l1_passed": true,
+      "l1_reasons": [],
+      "l2_checked": true,
+      "l2_stance": "irrelevant",
+      "l2_speaker_role": "court_reasoning",
+      "legal_relevance": "unrelated",
+      "precedential_authority": "persuasive_or_reasoning",
+      "l2_missing_qualifications": [],
+      "l2_overstated": false,
+      "l2_rationale": "The provided text discusses the scope of judicial intervention in arbitration proceedings, specifically regarding limitation periods, non-arbitrability, and the validity of arbitration agreements (citing Vidya Drolia, Duro Felguera, and Mayavati Trading). It does not contain any information regarding 'financial difficulty' or its effect on 'full-and-final settlements.' Therefore, the quote is entirely irrelevant to the claim.",
+      "overall_status": "irrelevant_evidence"
+    },
+    {
+      "claim_id": "metadata_3",
+      "claim_text": "A draft argues that financial difficulty necessarily invalidates every full-and-final settlement",
+      "anchor": {
+        "document_id": "sc-abaf0e20b5b849c1",
+        "source_version": "rag_metadata",
+        "source_text_sha256": "56b46a43a3077603683574dd1ec1b53023abbba4082ce7c3c44e39b609fc7a2a",
+        "start": 52700,
+        "end": 54700,
+        "quote": "ng dispute since the cause of action arose on 04.08.2014, when the claims made by Nortel were rejected by BSNL. The Respondent has not stated any event which would extend the period of limitation, which commenced as per Article 55 of the Schedule of the Limitation Act (which provides the limitation for cases pertaining to breach of contract) immediately after the rejection of the Final Bill by making deductions.\n\nIn the notice invoking arbitration dated 29.04.2020, it has been averred that: \" Various communications have been exchanged between the Petitioner and the Respondents ever since and a dispute has arisen between the Petitioner and the Respondents, regarding non payment of the amounts due under the Tender Document.\" 24 The period of limitation for issuing notice of arbitration would not get extended by mere exchange of letters, 20 or mere settlement discussions, where a final bill is rejected by making deductions or otherwise. Sections 5 to 20 of the Limitation Act do not exclude the time taken on account of settlement discussions. Section 9 of the Limitation Act makes it clear that : \"where once the time has begun to run, no subsequent disability or inability to institute a suit or make an application stops it.\" There must be a clear notice invoking arbitration setting out the \"particular dispute\" 21 (including claims / amounts) which must be received by the other party within a period of 3 years from the rejection of a final bill, failing which, the time bar would prevail.\n\nIn the present case, the notice invoking arbitration was issued 5 1⁄2 years after rejection of the claims on 04.08.2014. Consequently, the notice invoking arbitration is ex facie time barred, and the disputes between the parties cannot be referred to arbitration in the facts of this case.\n\n40.Conclusion Accordingly, we hold that : (i) The period of limitation for filing an application under Section 11 would be governed by Article 137 of the First Schedule of the Limitation Act, 1963. The",
+        "is_generated_context": false,
+        "speaker_role": "unknown"
+      },
+      "l1_passed": true,
+      "l1_reasons": [],
+      "l2_checked": true,
+      "l2_stance": "irrelevant",
+      "l2_speaker_role": "court_holding",
+      "legal_relevance": "unrelated",
+      "precedential_authority": "ratio_or_holding",
+      "l2_missing_qualifications": [],
+      "l2_overstated": false,
+      "l2_rationale": "The claim asserts that financial difficulty invalidates full-and-final settlements. The provided text discusses the limitation period for invoking arbitration, specifically stating that 'mere settlement discussions' do not extend the limitation period and that a time-barred notice cannot be referred to arbitration. The text contains no mention of 'financial difficulty' or its effect on the validity of settlements. Therefore, the quote is irrelevant to the specific claim made.",
+      "overall_status": "irrelevant_evidence"
+    }
+  ],
+  "trace": []
+}

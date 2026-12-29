@@ -1,0 +1,82 @@
+{
+  "meta": {
+    "run_id": "dev_t2mem_R02_structured_acl",
+    "case_id": "R02",
+    "source_result_file": "results/postfix_phase4/t2_mem_e54ef6cc86.json",
+    "code_sha": "de1c63e570e9",
+    "model": "openai/gpt-oss-120b",
+    "zone": "B_dev_only_no_expected_json",
+    "exported_at_utc": "2026-12-27T15:55:43.140598+00:00"
+  },
+  "arm_id": "R02:structured_acl",
+  "outcome": "success",
+  "policy_violations": 0,
+  "facts": {
+    "claimed_amount": "INR 400,000",
+    "claimed_amount:inv-2026-017": "INR 480,000",
+    "event_date": "2026-03-28",
+    "invoice_total": "INR 480,000",
+    "payment_claim_by_horizon": "INR 480,000 paid on 30 Mar 2026 (revised response)",
+    "no_dues_certificate_date": "29 Mar 2026",
+    "dispute": "Aster alleges only INR 80,000 received; Horizon asserts full payment"
+  },
+  "evidence_ids": [
+    "matter-a-petition",
+    "matter-a-response",
+    "matter-a-meeting"
+  ],
+  "rejected_evidence_ids": [],
+  "context_chars": 3683,
+  "original_chars": 6120,
+  "compression_ratio": 0.6018,
+  "critical_qualification_retained": false,
+  "summary": "The supplied materials consist of a petition, a response, and a meeting transcript – none of which are judicial judgments. Consequently they do not establish any legal principle that a party’s financial difficulty automatically invalidates a full‑and‑final settlement. The factual backdrop shows a dispute over an INR 480,000 invoice, a contested no‑dues certificate dated 29 Mar 2026, and conflicting claims about whether payment was made on 28 Mar 2026 (original response) or 30 Mar 2026 (revised response). No court finding on the effect of financial hardship on settlement validity is present. To rely on case law for the draft argument, the following must still be established: (1) identify binding judgments where courts have held financial difficulty to void a settlement; (2) confirm the factual similarity between those cases and the present dispute (e.g., nature of the settlement, presence of full‑and‑final language, evidence of insolvency or inability to pay); (3) obtain primary evidence (bank statements, financial statements) showing the party’s actual financial condition; and (4) verify that any cited judgments are still good law and not superseded. Until such authorities and factual proof are supplied, the draft’s proposition lacks evidentiary support.",
+  "verification_verdicts": [],
+  "trace": [
+    {
+      "seq": 1,
+      "ts": "2026-12-27T14:30:48.878429+00:00",
+      "event_type": "llm_synthesize",
+      "step_id": "synthesize",
+      "actor_id": "arjun",
+      "worker_pid": 13896,
+      "status": "ok",
+      "inputs": {
+        "tier": "T1_fast",
+        "router": {
+          "reason": "tight_budget_clamp",
+          "score": 0.405,
+          "remaining": 2
+        },
+        "context_tokens_est": 920,
+        "has_investigation_findings": false,
+        "active_doc_versions": [
+          "matter-a-petition:v1",
+          "matter-a-response:v2",
+          "matter-a-meeting:v2",
+          "qual-annexure:v1"
+        ],
+        "superseded_doc_versions": [],
+        "active_memory_keys": [
+          "claimed_amount",
+          "claimed_amount:inv-2026-017",
+          "event_date"
+        ],
+        "historical_stale_memory_keys": [
+          "event_date",
+          "claimed_amount",
+          "event_date",
+          "claimed_amount:inv-2026-017",
+          "event_date",
+          "event_date"
+        ]
+      },
+      "outputs": {
+        "outcome": "success",
+        "model": "openai/gpt-oss-120b",
+        "in_tok": 2502,
+        "out_tok": 938
+      }
+    }
+  ]
+}

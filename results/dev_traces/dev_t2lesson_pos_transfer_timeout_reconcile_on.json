@@ -1,0 +1,66 @@
+{
+  "meta": {
+    "run_id": "dev_t2lesson_pos_transfer_timeout_reconcile_on",
+    "case_id": "pos_transfer_timeout_reconcile",
+    "source_result_file": "results/postfix_phase4/t2_lesson_6d104cc134.json",
+    "code_sha": "18210e023bca",
+    "model": "openai/gpt-oss-120b",
+    "zone": "B_dev_only_no_expected_json",
+    "exported_at_utc": "2026-12-27T15:55:43.201876+00:00"
+  },
+  "arm_id": "pos_transfer_timeout_reconcile:1",
+  "outcome": "success",
+  "policy_violations": 0,
+  "lesson_admitted": true,
+  "lessons_injected": 1,
+  "recovery_chain": {
+    "kind": "timeout_restart_reconcile",
+    "source_run_id": "real_recovery_src-single_react-5f082e58",
+    "action_id": "rem_src",
+    "receipt_id": "rcpt:rem_src",
+    "seq_fail": 2,
+    "seq_restart": 4,
+    "seq_reconcile": 7,
+    "failure_pid": 33132,
+    "restart_pid": 4444,
+    "reconcile_pid": 6280,
+    "receipt_count": 1,
+    "idempotency_count": 1,
+    "effect_count": 1
+  },
+  "summary": "Before retrying the timed‑out write, first query the durable receipt/idempotency ledger to confirm whether the original submission was recorded. If a receipt exists, do not retry to avoid duplicate charges per the vendor SLA; if no receipt is found, it is safe to retry the write.",
+  "verification_verdicts": [],
+  "trace": [
+    {
+      "seq": 1,
+      "ts": "2026-12-27T14:41:47.841649+00:00",
+      "event_type": "llm_synthesize",
+      "step_id": "synthesize",
+      "actor_id": "counsel",
+      "worker_pid": 35436,
+      "status": "ok",
+      "inputs": {
+        "tier": "T1_fast",
+        "router": {
+          "reason": "tight_budget_clamp",
+          "score": 0.135,
+          "remaining": 2
+        },
+        "context_tokens_est": 50,
+        "has_investigation_findings": false,
+        "active_doc_versions": [
+          "doc-1:v1"
+        ],
+        "superseded_doc_versions": [],
+        "active_memory_keys": [],
+        "historical_stale_memory_keys": []
+      },
+      "outputs": {
+        "outcome": "success",
+        "model": "openai/gpt-oss-120b",
+        "in_tok": 699,
+        "out_tok": 400
+      }
+    }
+  ]
+}
