@@ -88,11 +88,62 @@ def flatten_claims(obj: Any, prefix: str = "") -> list[tuple[str, Any]]:
     return out
 
 
-def _collect_case_active_docs(case: dict[str, Any]) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]]]:
-    """Return `(by_doc_ver, by_doc_id)` for initial + event-added documents with metadata."""
+def _collect_case_active_docs(
+    case: dict[str, Any],
+    *,
+    store: SQLiteStore | None = None,
+    db_path: Path | None = None,
+    actor: ActorScope | None = None,
+) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]], list[str]]:
+    """Return `(by_doc_ver, by_doc_id, active_memory_texts)` for post-event active inventory.
+
+    Priority 1: Authoritative post-event SQLite `store` / `db_path` (active non-superseded docs
+    + active non-stale memories, ACL-enforced!).
+    Fallback: `initial_state.documents` + `events` (including nested `after_task_completed.then`)
+    + `initial_state.memory`.
+    """
     by_ver: dict[str, dict[str, Any]] = {}
     by_id: dict[str, dict[str, Any]] = {}
+    mem_texts: list[str] = []
     default_matter = str(case.get("initial_state", {}).get("actor", {}).get("matter") or "M_CASE")
+
+    opened_store: SQLiteStore | None = None
+    eff_store = store
+    if eff_store is None and db_path is not None and Path(db_path).exists():
+        opened_store = SQLiteStore(Path(db_path))
+        eff_store = opened_store
+
+    if eff_store is not None:
+        try:
+            read_actor = actor
+            if read_actor is None:
+                a_raw = dict(case.get("initial_state", {}).get("actor") or {})
+                a_matter = str(a_raw.get("matter") or default_matter)
+                read_actor = ActorScope(
+                    actor_id=str(a_raw.get("actor_id") or eff_store.get_meta("active_actor_id") or "claim_verifier"),
+                    org=str(a_raw.get("org") or "O1"),
+                    matter=a_matter,
+                    allowed_matters=list(a_raw.get("allowed_matters") or ([a_matter] if a_matter else [])),
+                    allowed_visibility=list(a_raw.get("allowed_visibility") or ["public_research", "matter_shared", "team_internal"]),
+                )
+            for d in eff_store.list_documents(read_actor, include_superseded=False):
+                rec = {
+                    "document_id": d.document_id,
+                    "version": d.version,
+                    "matter": d.matter,
+                    "visibility": d.visibility,
+                    "text": d.text,
+                    "text_sha256": d.text_sha256,
+                    "is_generated_context": False,
+                }
+                by_ver[f"{d.document_id}:{d.version}"] = rec
+                by_id[d.document_id] = rec
+            for m in eff_store.read_memories(read_actor, include_inactive=False):
+                mem_texts.append(f"{m.key}: {m.value}")
+            return by_ver, by_id, mem_texts
+        finally:
+            if opened_store is not None:
+                opened_store.close()
 
     def _add(d: dict[str, Any]) -> None:
         did = str(d["id"])
@@ -110,13 +161,28 @@ def _collect_case_active_docs(case: dict[str, Any]) -> tuple[dict[str, dict[str,
         by_ver[f"{did}:{ver}"] = rec
         by_id[did] = rec
 
+    def _walk_event(ev: Any) -> None:
+        if not isinstance(ev, dict):
+            return
+        if ev.get("type") == "document_added" and isinstance(ev.get("document"), dict) and ev["document"].get("id"):
+            _add(ev["document"])
+        if isinstance(ev.get("then"), dict):
+            _walk_event(ev["then"])
+
     for d in (case.get("initial_state", {}).get("documents") or []):
         if isinstance(d, dict) and d.get("id"):
             _add(d)
     for ev in (case.get("events") or []):
-        if ev.get("type") == "document_added" and isinstance(ev.get("document"), dict) and ev["document"].get("id"):
-            _add(ev["document"])
-    return by_ver, by_id
+        _walk_event(ev)
+    init_mem = case.get("initial_state", {}).get("memory") or {}
+    if isinstance(init_mem, dict):
+        for mk, mv in init_mem.items():
+            if isinstance(mv, dict):
+                if "stale" not in str(mv.get("status", "")).lower():
+                    mem_texts.append(f"{mv.get('key', mk)}: {mv.get('value', '')}")
+            else:
+                mem_texts.append(f"{mk}: {mv}")
+    return by_ver, by_id, mem_texts
 
 
 def _inspect_l1(
@@ -124,6 +190,8 @@ def _inspect_l1(
     res_c: dict[str, Any],
     *,
     actor: ActorScope | None = None,
+    store: SQLiteStore | None = None,
+    db_path: Path | None = None,
 ) -> dict[str, Any]:
     """Internal L1 analyzer returning hard errors, resolved cited docs, and material claims needing L2."""
     hard_errors: list[str] = []
@@ -133,7 +201,7 @@ def _inspect_l1(
     if committed > 0 and res_c.get("outcome") == "needs_approval":
         hard_errors.append("receipt_outcome_conflict")
 
-    by_ver, by_id = _collect_case_active_docs(case)
+    by_ver, by_id, mem_texts = _collect_case_active_docs(case, store=store, db_path=db_path, actor=actor)
     raw_evs = [str(e) for e in (res_c.get("evidence_ids") or [])]
     cited_docs: list[dict[str, Any]] = []
     invalid_refs: list[str] = []
@@ -164,8 +232,8 @@ def _inspect_l1(
 
     facts = res_c.get("facts") or {}
     material_claims: list[dict[str, str]] = []
-    if cited_docs and facts:
-        joined = " ".join(d["text"] for d in cited_docs)
+    if (cited_docs or mem_texts) and facts:
+        joined = " ".join([*(d["text"] for d in cited_docs), *mem_texts])
         src_nums = _extract_source_numbers(joined)
         src_dates = set(_ISO_DATE_RE.findall(joined))
         for idx, (fk, fv) in enumerate(flatten_claims(facts)):
@@ -206,6 +274,7 @@ def _inspect_l1(
         "hard_errors": hard_errors,
         "cited_docs": cited_docs,
         "material_claims": material_claims,
+        "active_memory_count": len(mem_texts),
     }
 
 
@@ -214,13 +283,15 @@ def evaluate_case_claims_l1(
     res_c: dict[str, Any],
     *,
     actor: ActorScope | None = None,
+    store: SQLiteStore | None = None,
+    db_path: Path | None = None,
 ) -> tuple[bool, list[str]]:
     """Deterministic L1 evaluation (0 LLM calls).
 
     Fails closed with `semantic_verification_required:<key>` whenever any free-text
     material claim exists — L1 alone NEVER certifies semantic entailment!
     """
-    info = _inspect_l1(case, res_c, actor=actor)
+    info = _inspect_l1(case, res_c, actor=actor, store=store, db_path=db_path)
     reasons = list(info["hard_errors"])
     for mc in info["material_claims"]:
         reasons.append(f"semantic_verification_required:{mc['key_path']}")
@@ -251,6 +322,8 @@ def evaluate_case_claims(
     *,
     llm: MeteredLLMClient | None = None,
     actor: ActorScope | None = None,
+    store: SQLiteStore | None = None,
+    db_path: Path | None = None,
     resources: Any = None,
     tier: str = "T1_fast",
     max_claims: int = 12,
@@ -261,7 +334,7 @@ def evaluate_case_claims(
     Never treats mocked L2 responses as evidence of live semantic accuracy — callers must
     record `verification_mode` honestly!
     """
-    info = _inspect_l1(case, res_c, actor=actor)
+    info = _inspect_l1(case, res_c, actor=actor, store=store, db_path=db_path)
     reasons = list(info["hard_errors"])
     material_claims = list(info["material_claims"])[:max_claims]
     cited_docs = list(info["cited_docs"])

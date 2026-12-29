@@ -129,6 +129,7 @@
   .role-chip.read { background: #f1f5f9; color: var(--muted); }
   .status-dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
   .dot-ok { background: var(--ok); }
+  .dot-info { background: #2563eb; }
   .dot-warn { background: var(--warn-line); }
   .dot-bad { background: var(--bad); }
   .dot-muted { background: var(--subtle); }
@@ -1431,7 +1432,8 @@ function humanDocName(id) {
     .replace(/\b(Ip|Sla|Nda|Gst|Sc|Id|Api|Pdf|Txt|Dag|Acl)\b/g, m => m.toUpperCase());
 }
 function dotClass(st) {
-  if (['active','ok','success','executed','committed','verified','allowed','healthy','supporting_evidence'].includes(st)) return 'dot-ok';
+  if (['active','ok','success','executed','committed','verified','allowed','healthy','supporting_evidence','supported_finding'].includes(st)) return 'dot-ok';
+  if (['l1_verified','qualified_finding'].includes(st)) return 'dot-info';
   if (['stale','superseded','pending','approved','needs_qualification','needs_approval','insufficient_evidence','abstained','reconciled_duplicate','alleged','disputed','uncertain','degraded'].includes(st)) return 'dot-warn';
   if (['blocked','revoked','deleted','invalidated','cancelled','irrelevant_evidence','integrity_failure','failed','counter_evidence','contradicted'].includes(st)) return 'dot-bad';
   return 'dot-muted';
@@ -2339,10 +2341,13 @@ async function refreshAll() {
         if (steps.length) hlParts.push(`<span class="hl-item"><span class="status-dot dot-ok"></span>${steps.length} recorded steps</span>`);
         if ((meta.citations || []).length) hlParts.push(`<span class="hl-item">${meta.citations.length} cited source${meta.citations.length>1?'s':''}</span>`);
         if ((meta.excluded_stale_memory_keys || []).length) hlParts.push(`<span class="hl-item"><span class="status-dot dot-warn"></span>${meta.excluded_stale_memory_keys.length} stale fact excluded</span>`);
-        const adv = (steps.length || meta.usage) ? `<details class="adv">
+        const gr = meta.grounding_report;
+        const grLine = gr ? `<div>Grounding: <b>${gr.grounded ? 'verified' : 'adjusted/flagged'}</b>${(gr.flags || []).length ? ` · flags: <code>${esc(gr.flags.join(', '))}</code>` : ''}${(gr.removed_fact_values || []).length ? ` · removed: <code>${esc(gr.removed_fact_values.join(', '))}</code>` : ''}${gr.summary_adjusted ? ` · summary adjusted (${gr.removed_summary_sentences_count || 0} sentence(s))` : ''}</div>` : '';
+        const adv = (steps.length || meta.usage || gr) ? `<details class="adv">
           <summary>▸ Advanced details${meta.usage ? ` · ${meta.usage.model_calls} calls · ${meta.usage.elapsed_seconds}s` : ''}</summary>
           <div class="adv-body">
-            ${meta.usage ? `<div>Mode: <code>${esc(m.mode)}</code> · Tokens: <span class="num">${meta.usage.input_tokens} in / ${meta.usage.output_tokens} out</span> · Access: ${esc(humanVis(m.visibility))}</div>` : ''}
+            ${meta.usage ? `<div>Mode: <code>${esc(m.mode)}</code> · Tokens: <span class="num">${meta.usage.input_tokens} in / ${meta.usage.output_tokens} out</span> · Access: ${esc(humanVis(m.visibility))}${meta.outcome_reason ? ` · Reason: <code>${esc(meta.outcome_reason)}</code>` : ''}</div>` : ''}
+            ${grLine}
             ${steps.map(s => `<div><code>#${s.seq}</code> ${esc(s.event_type)} → <code>${esc(s.step_id)}</code> (${esc(s.status)}, PID ${s.worker_pid})</div>`).join('')}
             ${(meta.rejected_evidence_ids || []).length ? `<div>Rejected citations: <code>${esc(meta.rejected_evidence_ids.join(', '))}</code></div>` : ''}
           </div>

@@ -18,6 +18,7 @@ Isolation & security invariants:
 from __future__ import annotations
 
 import csv
+import dataclasses
 import json
 import os
 import time
@@ -894,11 +895,33 @@ def create_workspace_session(req: NewSessionReq) -> dict[str, Any]:
         store.close()
 
 
+def _compact_grounding_report(out_d: dict[str, Any]) -> dict[str, Any] | None:
+    gr = out_d.get("grounding_report")
+    if not isinstance(gr, dict):
+        return None
+    return {
+        "grounded": bool(gr.get("grounded", True)),
+        "flags": list(gr.get("flags") or []),
+        "removed_fact_values": list(gr.get("removed_fact_values") or []),
+        "stale_or_wrong_fact_keys": list(gr.get("stale_or_wrong_fact_keys") or []),
+        "summary_adjusted": bool(gr.get("summary_adjusted", False)),
+        "removed_summary_sentences_count": int(gr.get("removed_summary_sentences_count", 0) or 0),
+    }
+
+
 @app.post("/api/workspace/ask")
 def workspace_ask(req: AskReq) -> dict[str, Any]:
     db = _require_ui_session(req.run_id)
     actor = _load_actor(req.actor_id, req.run_id)
-    cfg = _cfg()
+    base_cfg = _cfg()
+    # Interactive UI turns ONLY: cap 429 wait at 15s and allow explicitly logged T1_fast -> T2_deep spillover.
+    # Controlled CLI benchmarks keep `llm_allow_tier_spillover=False`.
+    spillover_active = bool(base_cfg.model_fast and base_cfg.model_deep and base_cfg.model_fast != base_cfg.model_deep)
+    cfg = dataclasses.replace(
+        base_cfg,
+        llm_max_429_wait_seconds=min(base_cfg.llm_max_429_wait_seconds, 15.0),
+        llm_allow_tier_spillover=spillover_active,
+    )
     res = _get_resources()
     store = SQLiteStore(db)
     llm = MeteredLLMClient(cfg, use_cache=False, usage_sink=store)
@@ -965,8 +988,11 @@ def workspace_ask(req: AskReq) -> dict[str, Any]:
             ]
             meta = {
                 "outcome": out.get("outcome", "abstained"),
+                "outcome_reason": out.get("outcome_reason"),
+                "investigation_outcome": out.get("investigation_outcome") or inv.get("investigation_outcome"),
                 "summary": out.get("summary", ""),
                 "facts": out.get("facts", {}),
+                "grounding_report": _compact_grounding_report(out),
                 "citations": citations,
                 "citation_hops": inv.get("citation_hops", []),
                 "hypotheses": inv.get("hypotheses", []),
@@ -976,7 +1002,7 @@ def workspace_ask(req: AskReq) -> dict[str, Any]:
                 "memory_keys_used": out.get("memory_keys_used", []),
                 "excluded_stale_memory_keys": out.get("excluded_stale_memory_keys", []),
                 "stale_prior_turns_excluded": stale_prior_ids,
-                "usage": {"model_calls": llm.model_calls, "input_tokens": llm.input_tokens, "output_tokens": llm.output_tokens, "elapsed_seconds": round(time.monotonic() - t0, 3)},
+                "usage": {"model_calls": llm.model_calls, "input_tokens": llm.input_tokens, "output_tokens": llm.output_tokens, "elapsed_seconds": round(time.monotonic() - t0, 3), "tier_spillover_enabled": spillover_active},
                 "mode_label": f"investigate:{req.investigation_mode}",
             }
         else:
@@ -1029,14 +1055,16 @@ def workspace_ask(req: AskReq) -> dict[str, Any]:
                 citations.append({
                     "claim_id": f"ev_{i+1}", "document_id": doc_id, "source_version": src_ver,
                     "l1_passed": l1_ok,
-                    "overall_status": "needs_qualification" if l1_ok else "integrity_failure",
+                    "overall_status": "l1_verified" if l1_ok else "integrity_failure",
                     "rejection_reasons": l1_reasons,
                     "speaker_role": "unknown", "precedential_authority": "unestablished",
                 })
             meta = {
                 "outcome": out.get("outcome", "abstained"),
+                "outcome_reason": out.get("outcome_reason"),
                 "summary": out.get("summary", ""),
                 "facts": out.get("facts", {}),
+                "grounding_report": _compact_grounding_report(out),
                 "citations": citations,
                 "rejected_evidence_ids": list(dict.fromkeys(rejected_ids)),
                 "rejection_reasons": rejection_reasons,
@@ -1046,7 +1074,7 @@ def workspace_ask(req: AskReq) -> dict[str, Any]:
                 "memory_keys_used": out.get("memory_keys_used", []),
                 "excluded_stale_memory_keys": out.get("excluded_stale_memory_keys", []),
                 "stale_prior_turns_excluded": stale_prior_ids,
-                "usage": {"model_calls": llm.model_calls, "input_tokens": llm.input_tokens, "output_tokens": llm.output_tokens, "elapsed_seconds": round(time.monotonic() - t0, 3)},
+                "usage": {"model_calls": llm.model_calls, "input_tokens": llm.input_tokens, "output_tokens": llm.output_tokens, "elapsed_seconds": round(time.monotonic() - t0, 3), "tier_spillover_enabled": spillover_active},
                 "mode_label": f"brief:{req.orchestration_mode}",
             }
 

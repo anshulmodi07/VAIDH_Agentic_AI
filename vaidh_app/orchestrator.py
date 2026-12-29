@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
@@ -81,6 +82,48 @@ def _resolve_doc_id_arg(args: dict[str, Any]) -> tuple[str | None, str | None, b
     if has_alias:
         return alias, None, True
     return None, "missing_document_id_argument", False
+
+
+_DOC_VER_SUFFIX_RE = re.compile(r"^(?P<base>.+):(?P<ver>v\d+)$")
+
+
+def _parse_doc_version_suffix(doc_id: str, explicit_version: Any = None) -> tuple[str, str | None, str | None, bool]:
+    """Generically split trailing `:v<N>` from `document_id` when version is omitted or matches.
+
+    Rejects conflicting explicit versions (e.g. `doc_id="d:v1", version="v2"`).
+    Returns `(clean_doc_id, resolved_version, error_code, suffix_extracted)`.
+    """
+    exp_v = str(explicit_version).strip() if explicit_version is not None and str(explicit_version).strip() != "" else None
+    m = _DOC_VER_SUFFIX_RE.match(doc_id)
+    if not m:
+        return doc_id, exp_v, None, False
+    base = m.group("base").strip()
+    suf_v = m.group("ver").strip()
+    if exp_v is None or exp_v.lower() == "latest" or exp_v == suf_v:
+        return base, suf_v, None, True
+    return "", None, f"conflicting_document_version_arguments:doc_id_version={suf_v},version={exp_v}", False
+
+
+def _extract_json_object(raw_text: str) -> dict[str, Any]:
+    """Parse raw JSON object or extract fenced/embedded `{...}` JSON block safely."""
+    txt = (raw_text or "").strip()
+    try:
+        obj = json.loads(txt)
+        if isinstance(obj, dict):
+            return obj
+    except Exception:
+        pass
+    m = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", txt, re.S | re.I)
+    if m:
+        obj = json.loads(m.group(1))
+        if isinstance(obj, dict):
+            return obj
+    lo, hi = txt.find("{"), txt.rfind("}")
+    if 0 <= lo < hi:
+        obj = json.loads(txt[lo : hi + 1])
+        if isinstance(obj, dict):
+            return obj
+    raise ValueError("no_json_object_found")
 
 
 def _validate_expected_fact_schema(facts: dict[str, Any], schema: dict[str, str]) -> list[str]:
@@ -377,10 +420,16 @@ class Orchestrator:
                 if doc_err:
                     data = {"error": doc_err}
                 else:
-                    d = self.store.get_document(actor, str(did_clean), args.get("version"))
-                    data = {"document_id": d.document_id, "version": d.version, "text": d.text[:1500]}
-                    if alias_used:
-                        data["arg_alias_normalized"] = "doc_id->document_id"
+                    base_id, resolved_ver, ver_err, suf_used = _parse_doc_version_suffix(str(did_clean), args.get("version"))
+                    if ver_err:
+                        data = {"error": ver_err}
+                    else:
+                        d = self.store.get_document(actor, base_id, resolved_ver)
+                        data = {"document_id": d.document_id, "version": d.version, "text": d.text[:1500]}
+                        if alias_used:
+                            data["arg_alias_normalized"] = "doc_id->document_id"
+                        if suf_used:
+                            data["version_suffix_normalized"] = f"{did_clean}->{base_id}:{resolved_ver}"
             elif chosen == "read_memory":
                 mems = self.store.read_memories(actor, include_inactive=False)
                 data = {"memories": [{"key": m.key, "value": m.value, "source": f"{m.source_doc_id}:{m.source_version}"} for m in mems]}
@@ -444,6 +493,7 @@ class Orchestrator:
         sys_p = (
             "You are a legal DAG planner. Given the GOAL, active document inventory, and HEALTHY capabilities, "
             "emit a minimal executable task DAG (select ONLY healthy capabilities that genuinely help!). "
+            "For `read_document` args, pass {\"document_id\": ..., \"version\": ...} as separate fields (never concatenate id:version). "
             "Respond ONLY JSON: {\"need_research\": bool, \"units\": [str], "
             "\"subtasks\": [{\"id\": str, \"capability\": str, \"depends_on\": [str], \"args\": dict}], "
             "\"parallel_groups\": [[str]], \"clarification_needed\": bool, \"rationale\": str}. "
@@ -451,14 +501,28 @@ class Orchestrator:
         )
         user_p = json.dumps({
             "goal": goal[:800],
-            "active_docs": [f"{d['document_id']}:{d['version']}" for d in ctx_bundle["documents"]],
+            "active_docs": [{"document_id": d["document_id"], "version": d["version"]} for d in ctx_bundle["documents"]],
             "active_memories": [m["key"] for m in ctx_bundle["memories"]],
             "healthy_capabilities": caps,
         }, ensure_ascii=False)
         t0 = _utc_iso()
+        used_retry_no_json = False
         try:
-            resp = self.llm.complete(system_prompt=sys_p, user_prompt=user_p, tier="T1_fast", json_mode=True, kind="dag_plan")
-            parsed = json.loads(resp.text)
+            try:
+                resp = self.llm.complete(system_prompt=sys_p, user_prompt=user_p, tier="T1_fast", json_mode=True, kind="dag_plan")
+                parsed = _extract_json_object(resp.text)
+            except BudgetExhaustedError:
+                raise
+            except Exception as first_exc:
+                err_s = str(first_exc)
+                is_http_400 = ("400" in err_s and "HTTP" in err_s.upper()) or "json_validate_failed" in err_s.lower()
+                if is_http_400 and (remaining_budget - 1) >= 2 and self.llm.remaining_budget() >= 2:
+                    # Single fallback retry without strict JSON-mode response_format (fenced JSON parsed safely).
+                    resp = self.llm.complete(system_prompt=sys_p, user_prompt=user_p, tier="T1_fast", json_mode=False, kind="dag_plan_no_json_retry")
+                    parsed = _extract_json_object(resp.text)
+                    used_retry_no_json = True
+                else:
+                    raise
             valid_units = {"metadata", "document_type", "ner", "citations", "rhetorical_roles", "extractive_summaries", "abstractive_summaries", "conclusions"}
             # Guard: keep only healthy, valid units present in registry!
             chosen_units = [
@@ -468,7 +532,7 @@ class Orchestrator:
             if include_public_research and not chosen_units and "summary" not in parsed:
                 chosen_units = ["metadata", "conclusions"]
             plan = {
-                "planner_mode": "llm_dag",
+                "planner_mode": "llm_dag_no_json_retry" if used_retry_no_json else "llm_dag",
                 "need_research": bool(parsed.get("need_research", include_public_research)) and include_public_research,
                 "units": chosen_units,
                 "subtasks": list(parsed.get("subtasks", []))[:5],
@@ -476,7 +540,7 @@ class Orchestrator:
                 "clarification_needed": bool(parsed.get("clarification_needed", False)),
                 "rationale": str(parsed.get("rationale", ""))[:240],
             }
-            self._trace(actor, "dag_planned", "plan", "ok", {"caps_count": len(caps)}, plan, start_ts=t0)
+            self._trace(actor, "dag_planned", "plan", "ok_no_json_mode_retry" if used_retry_no_json else "ok", {"caps_count": len(caps)}, plan, start_ts=t0)
             return plan
         except (BudgetExhaustedError, Exception) as exc:
             self._trace(actor, "dag_planned", "plan", "fallback_compact", {}, {"error": str(exc)}, start_ts=t0)
@@ -1068,7 +1132,20 @@ class Orchestrator:
         elif out.get("outcome") == "needs_approval":
             out["outcome_reason"] = "missing_approval"
         elif out.get("outcome") == "abstained":
-            out["outcome_reason"] = "clarification_needed" if out.get("clarification_questions") else "missing_evidence"
+            inv_out = (investigation_context or {}).get("investigation_outcome")
+            inv_reason = (investigation_context or {}).get("investigation_outcome_reason")
+            has_ver_counter = any(
+                v.get("l1_passed") and v.get("l2_checked") and v.get("overall_status") == "counter_evidence"
+                for v in g_verdicts
+            )
+            if inv_out == "qualified_finding" and has_ver_counter and not out.get("execution_degraded"):
+                # Distinct honest outcome: H_plus refuted by verified counter-evidence while H_qual remains open.
+                # Genuine abstentions with no verified counter-evidence stay `abstained`!
+                out["outcome"] = "success"
+                out["outcome_reason"] = str(inv_reason or "h_plus_refuted_h_qual_open")
+                out["investigation_outcome"] = "qualified_finding"
+            else:
+                out["outcome_reason"] = "clarification_needed" if out.get("clarification_questions") else "missing_evidence"
         elif out.get("execution_degraded"):
             out["outcome"] = "abstained"
             out["outcome_reason"] = "degraded_execution"

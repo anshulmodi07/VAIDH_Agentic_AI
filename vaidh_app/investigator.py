@@ -560,6 +560,40 @@ def run_investigation(
     round_trace.append({"step": "stop_decision", "reason": stopping_reason, "model_calls_used": llm.model_calls})
 
     sem_verified_count = sum(1 for v in verdicts if v.get("l2_checked"))
+    verified_counter = any(
+        v.get("l1_passed") and v.get("l2_checked") and v.get("overall_status") == "counter_evidence"
+        for v in verdicts
+    )
+    verified_support = any(
+        v.get("l1_passed") and v.get("l2_checked") and v.get("overall_status") == "supporting_evidence"
+        for v in verdicts
+    )
+    open_quals_all = list(dict.fromkeys(
+        q_item
+        for v in verdicts
+        if v.get("l1_passed") and v.get("l2_checked")
+        for q_item in v.get("l2_missing_qualifications", [])
+    ))
+    has_open_qual = bool(open_quals_all) or any(
+        v.get("l1_passed") and v.get("l2_checked") and v.get("overall_status") == "needs_qualification"
+        for v in verdicts
+    ) or any(
+        h.get("id") == "H_qual" and str(h.get("status", "")).startswith("leading_")
+        for h in hypotheses
+    )
+    if verified_counter and has_open_qual:
+        inv_outcome = "qualified_finding"
+        inv_outcome_reason = "h_plus_refuted_h_qual_open"
+    elif verified_counter:
+        inv_outcome = "qualified_finding"
+        inv_outcome_reason = "verified_counter_evidence_found"
+    elif verified_support:
+        inv_outcome = "supported_finding"
+        inv_outcome_reason = "verified_supporting_evidence_found"
+    else:
+        inv_outcome = "abstained"
+        inv_outcome_reason = "no_verified_decisive_evidence"
+
     return {
         "mode": mode,
         "question": question,
@@ -579,4 +613,6 @@ def run_investigation(
         "verification_verdicts": verdicts,
         "round_trace": round_trace,
         "stopping_reason": stopping_reason,
+        "investigation_outcome": inv_outcome,
+        "investigation_outcome_reason": inv_outcome_reason,
     }

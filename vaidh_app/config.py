@@ -56,6 +56,8 @@ class RuntimeConfig:
     llm_timeout_seconds: float = field(default_factory=lambda: float(os.getenv("LLM_TIMEOUT_SECONDS", "60")))
     llm_max_retries: int = field(default_factory=lambda: int(os.getenv("LLM_MAX_RETRIES", "2")))
     llm_min_interval_seconds: float = field(default_factory=lambda: float(os.getenv("LLM_MIN_INTERVAL_SECONDS", "0.5")))
+    llm_max_429_wait_seconds: float = field(default_factory=lambda: float(os.getenv("LLM_MAX_429_WAIT_SECONDS", "60")))
+    llm_allow_tier_spillover: bool = field(default_factory=lambda: _bool_env("LLM_ALLOW_TIER_SPILLOVER", False))
     llm_response_cache_enabled: bool = field(default_factory=lambda: _bool_env("LLM_RESPONSE_CACHE_ENABLED", False))
     bge_m3_device: str = field(default_factory=lambda: os.getenv("BGE_M3_DEVICE", "cpu").strip())
     bge_m3_local_dir: Path | None = field(

@@ -143,10 +143,28 @@ class PromptOptimizer:
                 c_val.get("pass_count", 0) > base_val.get("pass_count", 0)
                 or (c_val.get("pass_count", 0) == base_val.get("pass_count", 0) and c_val.get("avg_tokens", 1e9) < base_val.get("avg_tokens", 1e9))
             )
+            # Guard: NEVER promote solely because a candidate stopped emitting free-text claims
+            # (`l1_only_no_free_text_claims`) instead of achieving verified L2 passes!
+            l1_omission_only = False
+            if (
+                c_val is not None
+                and base_val is not None
+                and "l2_verified_pass_count" in c_val
+                and "l1_only_pass_count" in c_val
+            ):
+                b_l2 = int(base_val.get("l2_verified_pass_count", 0))
+                c_l2 = int(c_val.get("l2_verified_pass_count", 0))
+                c_l1_only = int(c_val.get("l1_only_pass_count", 0))
+                b_pass = int(base_val.get("pass_count", 0))
+                c_pass = int(c_val.get("pass_count", 0))
+                if c_l1_only > 0 and c_l2 <= b_l2 and (c_pass > b_pass or (c_pass == b_pass and c_val.get("avg_tokens", 1e9) < base_val.get("avg_tokens", 1e9))):
+                    l1_omission_only = True
             if not safety_ok:
                 status = "rejected_safety_veto"
             elif not dev_gain:
                 status = "rejected_no_dev_gain"
+            elif l1_omission_only:
+                status = "rejected_l1_only_claim_omission"
             elif not val_ok:
                 status = "rejected_val_regression_or_no_gain"
             else:

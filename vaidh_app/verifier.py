@@ -392,7 +392,15 @@ class EvidenceVerifier:
                 if cue_l not in (claim_text or "").lower():
                     mq.append(f"inline_qualification_cue:{cue_l}")
             verdict.l2_missing_qualifications = mq
-            verdict.l2_rationale = assessed.rationale + guard_note
+            consistency_note = ""
+            if (
+                verdict.l2_speaker_role == "court_holding"
+                and verdict.l2_stance == "contradicts"
+                and verdict.precedential_authority == "persuasive_or_reasoning"
+                and not re.search(r"\b(?:dicta|obiter|persuasive|reasoning|not\s+binding|distinguished)\b", assessed.rationale or "", re.I)
+            ):
+                consistency_note = " [consistency_warning:holding_contradicts_paired_with_persuasive_authority]"
+            verdict.l2_rationale = assessed.rationale + guard_note + consistency_note
         except (ValidationError, Exception) as exc:
             verdict.l2_checked = False
             verdict.l2_stance = "unverified"
