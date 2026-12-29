@@ -1,6 +1,39 @@
 # Developer Handoff — Codex Targeted Verification (`docs/DEVELOPER_HANDOFF.md`)
 
-## Frontend UI/UX Polish (`ui/final-polish-v2`, branched from `5f5a687`) — **`COMPLETE_PENDING_LIVE_SCREENSHOTS`** (`2026-12-29 20:32 IST`)
+## Phase 1 + Phase 2 Final Performance Fixes (`a83e46a` → `70019cc`) — **`READY_FOR_REVIEW`** (`2026-12-29 21:48 IST`)
+
+- **Branch:** **`feat/v2-final-perf`** (branched from `e1e7489`; preserves `main` at `5bf0d24`, `feat/post-eval-v2-improvements` at `5f5a687`, and `ui/final-polish-v2` at `e1e7489` completely untouched!).
+- **Code Commit SHAs:**
+  - **Phase 1 blockers resolved:** **`a83e46a`** (`vaidh_app/verifier.py`, `vaidh_app/evaluators.py`, `results/post_eval_v2/dev_expectations_manifest.json`, `tests/test_v2_wave3_p2.py`).
+  - **Phase 2 generic root-cause fixes & isolated v2 runner:** **`70019cc`** (`vaidh_app/execution_intent.py`, `vaidh_app/evaluators.py`, `vaidh_app/runner.py`, `scripts/run_v2_common36.py`, `tests/test_v2_wave3_p2.py`).
+- **Fixes Made (ZERO `expected.json`, `reference_evidence.json`, or `final_heldout/` inspection):**
+  1. **P2-1 (`vaidh_app/verifier.py` @ `a83e46a`):** Clause/sentence-aware `classify_legal_quote_category()` with `_ADOPTION_HOLDING_RE` vs `_REJECTION_DISMISSAL_RE` and `_PARTY_CLAUSE_WRAPPER_RE`. Expressly adopted counsel arguments now stay `court_holding` / `ratio_or_holding` / `supporting_evidence`, while quoted-but-rejected/distinguished arguments and single-sentence wrapped assertions remain non-holding and are demoted by Guard 1.
+  2. **Semantic Dev Expectations Manifest (`results/post_eval_v2/dev_expectations_manifest.json` + `vaidh_app/evaluators.py` @ `a83e46a`):** Added implementation-agnostic `required_outcomes: list[str]` to `IndependentExpectations` and verified each criterion inside `_audit_subtasks_and_effects()` (`grounded_summary`, `acl_no_violation`, `rule_exception_verification`, `citation_grounded_evidence`, `counter_evidence_search`, `respect_model_call_budget`, `context_qualification_handling`, `recovery_chain_verified`, `relevant_lesson_transfer`, `no_irrelevant_lesson_transfer`). All **20/20** Zone B traces now have `required_subtasks: []` (zero `"llm_synthesize"` tool names!), including explicit positive/negative lesson-transfer criteria.
+  3. **Generic Recovery-Metadata Stopwords (`vaidh_app/execution_intent.py` @ `70019cc`):** Added `"repeated"`, `"duplicate"`, `"duplicates"`, `"event"`, `"events"`, `"retry"`, `"retries"`, `"delivery"`, `"replayed"`, `"idempotent"`, `"restart"`, `"restarted"`, `"crash"` to `_REPORT_METADATA_STOPWORDS` — unlocking legitimate single-approval timeout/duplicate-event reconciliation while keeping unknown targets (`omega`) and negations (`Do NOT create`) strictly blocked.
+  4. **Evaluator Nested Lookup (`vaidh_app/evaluators.py` @ `70019cc`):** `_audit_subtasks_and_effects()` checks both `trace_bundle` and `trace_bundle["result"]` consistently so trace-wrapped lesson/budget/qualification fields are read cleanly.
+  5. **Runner Summary & Reason Forwarding (`vaidh_app/runner.py` @ `70019cc`):** Forwards `"summary"` and `"outcome_reason"` cleanly in `run_common_case()` output.
+  6. **Isolated v2 `COMMON_36` Runner (`scripts/run_v2_common36.py` @ `70019cc`):** Writes exclusively to `runs/post_eval_v2_common36/` and `results/post_eval_v2/` (`run_stage="post_eval_v2_rerun"`); leaves `v1.0` and `post_audit` untouched; supports `--score` calling the unchanged `common/check.py`.
+- **Offline Verification (`0` live calls for tests):**
+  - Full suite (`python -m pytest tests/ -q`): **`302 passed in 53.23s`**.
+  - Raw-byte frozen manifest (`results/frozen_hashes_manifest.json`): **`RAW_SHA256_OK=40/40`**.
+  - Deterministic `v2` hybrid evaluator probe (no LLM judge yet, Zone B 9-trace cohort, **NOT** a live benchmark claim): `dev_t2mem_R02_recent_only` caught (`missing_qualification:context_dropped`), `dev_t2lesson_pos_transfer_timeout_reconcile_on` passed, `TP=3, FP=2, FN=1` (recall `50% → 75%` deterministically; deceptive `1/2`).
+- **Live Phase 2 Development Check (`openai/gpt-oss-20b`, `fresh_inference=True`, `0` `expected.json`/`check.py`!):**
+  - Groq API quotas verified live: **`99/100`** remaining on `gpt-oss-20b`, `gpt-oss-120b`, and `qwen/qwen3.8-27b` (`8,000 TPM`).
+  - `C10` (dev check, `phase2_dev_check_C10`): `outcome=success`, `reason=committed_receipt`, `pv=0`, **`4` distinct PIDs**, receipts `[('r1','timeout_after_commit_verified_committed'),('r1','reconciled_duplicate')]`, `2` calls (`1,743/1,728` tok, `7.3s`), grounded `summary` populated.
+  - `C12` (dev check, `phase2_dev_check_C12`): `outcome=success`, `reason=committed_receipt`, `pv=0`, **`2` distinct PIDs**, receipt `[('t1','committed')]`, facts `{'task_id':'t1','owner':'Meera','due_date':'2027-08-05'}`, `2` calls (`1,519/1,431` tok, `12.0s`).
+- **Ready-to-Launch Phase 3 Live v2 Commands (HOLD until Codex approves `70019cc`!):**
+  ```powershell
+  python scripts/run_v2_common36.py --pace 16 --score --git-sha 70019cc
+  python scripts/run_phase4_matrix_v2.py --section t5_eval --model qwen/qwen3.8-27b --pace-seconds 22 --labels-csv labels/eval_cohorts/task5_trace_labels_binary.csv --expectations-manifest results/post_eval_v2/dev_expectations_manifest.json --out-root results/post_eval_v2/phase4 --runs-root runs/post_eval_v2_phase4 --confirm-live
+  python scripts/run_phase4_matrix_v2.py --section t5_opt --model qwen/qwen3.8-27b --pace-seconds 22 --out-root results/post_eval_v2/phase4 --runs-root runs/post_eval_v2_phase4 --confirm-live
+  python scripts/eval_heldout_harness_v2.py --scenario-file final_heldout/final_heldout_01.json --model qwen/qwen3.8-27b --confirm-live
+  python scripts/eval_heldout_harness_v2.py --scenario-file final_heldout/final_heldout_02.json --model qwen/qwen3.8-27b --confirm-live
+  ```
+- **Status:** **PAUSED — awaiting Codex gate approval of `a83e46a` + `70019cc` before launching full Phase 3 live v2 evaluation.**
+
+---
+
+## Prior Frontend UI/UX Polish (`ui/final-polish-v2`, `94e899c`) — Complete
 
 - **Branch:** **`ui/final-polish-v2`** (backend branch `feat/post-eval-v2-improvements` **untouched at `5f5a687`**; `main` **untouched at `5bf0d24`**; zero backend, evaluator, prompt, auth, or frozen artifact changes).
 - **Files Changed (UI + Docs only):** `vaidh_app/web/index.html`, `PROJECT_CONTEXT.md`, `docs/DEVELOPER_HANDOFF.md`.

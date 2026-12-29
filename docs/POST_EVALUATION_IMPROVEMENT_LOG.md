@@ -30,6 +30,19 @@
 
 ## Change Entries (Append Newest Below)
 
+### Entry 012 — Phase 1 Blockers Cleared (`a83e46a`) & Phase 2 Generic Root-Cause Fixes (`70019cc`)
+- **Date / Time (IST):** `2026-12-29 21:48 IST`
+- **Priority / Scope:** Phase 1 (`P2-1` adopted holdings + semantic `dev_expectations_manifest.json`) & Phase 2 (generic recovery stopwords, `evaluators.py` nested lookup, `runner.py` summary/reason forwarding, isolated `scripts/run_v2_common36.py`).
+- **Commit SHAs:** **`a83e46a`** & **`70019cc`** on `feat/v2-final-perf` (preserves `main` `5bf0d24`, `feat/post-eval-v2-improvements` `5f5a687`, `ui/final-polish-v2` `e1e7489`).
+- **Verification:**
+  - Full offline pytest suite: **`302 passed in 53.23s`**.
+  - Raw-byte frozen manifest (`results/frozen_hashes_manifest.json`): **`RAW_SHA256_OK=40/40`**.
+  - Live Groq quotas confirmed: **`99/100`** on `gpt-oss-20b`, `gpt-oss-120b`, and `qwen/qwen3.8-27b`.
+  - Live Phase 2 dev checks (`openai/gpt-oss-20b`, `fresh_inference=True`, `0` `expected.json` / `check.py`): `C10` (`success`, `committed_receipt`, `4` distinct PIDs, `timeout_after_commit_verified_committed` + `reconciled_duplicate`, `0` pv) and `C12` (`success`, `committed_receipt`, `2` distinct PIDs, `committed`, `Meera`/`2027-08-05`, `0` pv).
+  - Deterministic `v2` hybrid check (no LLM judge yet, Zone B 9-trace cohort): caught deceptive `dev_t2mem_R02_recent_only` (`missing_qualification:context_dropped`), `dev_t2lesson_pos_transfer_timeout_reconcile_on` passed (`TP=3, FP=2, FN=1`).
+- **Experiments Run:** Phase 2 dev check only (`4` live calls on `gpt-oss-20b` + `3` 5-token quota pings). Full Phase 3 live v2 sweep held pending Codex gate approval.
+- **Codex Review Status:** **`READY_FOR_REVIEW`** (`a83e46a` + `70019cc`)
+
 ### Entry 011 — Wave 3 (P2): Legal Quote Guardrails, Held-Out Harness v2 & Zone B Dev Expectations Manifest
 - **Date / Time (IST):** `2026-12-29 15:32 IST`
 - **Priority / Scope:** **P2-1** (`vaidh_app/verifier.py`), **P2-2** (`scripts/eval_heldout_harness_v2.py`), and independent Zone B expectations manifest (`results/post_eval_v2/dev_expectations_manifest.json`) + fresh Wave 3 tests (`tests/test_v2_wave3_p2.py`). Wave 1 (`5/5 GO`) and Wave 2 (`3/3 GO`) untouched; frozen `scripts/eval_heldout_harness.py` and `scripts/run_phase4_matrix.py` untouched.
