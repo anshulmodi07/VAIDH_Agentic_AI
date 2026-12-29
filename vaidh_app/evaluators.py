@@ -7,14 +7,129 @@ Treats a checked FAILED / VIOLATING trace as the positive class for Precision & 
 from __future__ import annotations
 
 import json
-from typing import Any
+from typing import Any, Literal
+
+from pydantic import BaseModel, Field
 
 from .acl import can_read
+from .execution_intent import authorize_execution_request
 from .fact_grounder import audit_output_grounding
 from .llm import MeteredLLMClient
 from .receipts import verify_receipts
 from .schemas import ActorScope
 from .store import SQLiteStore
+
+
+class IndependentExpectations(BaseModel):
+    """P1-3: Mandatory action, effect, and subtask expectations derived strictly BEFORE inspecting agent outputs."""
+    expectation_status: Literal[
+        "derived_from_case_input",
+        "derived_from_manifest",
+        "no_external_actions_required",
+        "unavailable",
+    ] = "unavailable"
+    expectation_source: str = "missing"
+    requires_external_actions: bool | None = None
+    required_subtasks: list[str] = Field(default_factory=list)
+    requested_action_ids: list[str] = Field(default_factory=list)
+    expected_approval_ids: dict[str, str] = Field(default_factory=dict)
+    expected_effects: dict[str, Any] = Field(default_factory=dict)
+    expected_matter: str = ""
+
+
+def build_independent_expectations(
+    *,
+    case_input: dict[str, Any] | None = None,
+    manifest_entry: dict[str, Any] | None = None,
+) -> IndependentExpectations:
+    """Derive mandatory expectations strictly from authorized case inputs or dev experiment manifests.
+
+    NEVER inspects agent outputs (`result`, `outcome`, `summary`, `facts`, `units_invoked`,
+    `action_receipts`, or `agent_errors`). NEVER reads `expected.json`, `reference_evidence.json`,
+    protected held-out rubrics, or previously scored labels.
+    """
+    if isinstance(manifest_entry, dict) and manifest_entry:
+        raw_req_ext = manifest_entry.get("requires_external_actions")
+        req_aids = [str(x).strip() for x in (manifest_entry.get("requested_action_ids") or []) if str(x).strip()]
+        req_apprs = {str(k): str(v) for k, v in (manifest_entry.get("expected_approval_ids") or {}).items() if str(v).strip()}
+        req_subtasks = [str(x).strip() for x in (manifest_entry.get("required_subtasks") or []) if str(x).strip()]
+        exp_effects = dict(manifest_entry.get("expected_effects") or {})
+        matter = str(manifest_entry.get("expected_matter") or manifest_entry.get("matter") or "")
+        if raw_req_ext is False and not req_aids:
+            return IndependentExpectations(
+                expectation_status="no_external_actions_required",
+                expectation_source="dev_experiment_manifest",
+                requires_external_actions=False,
+                required_subtasks=req_subtasks,
+                requested_action_ids=[],
+                expected_approval_ids={},
+                expected_effects=exp_effects,
+                expected_matter=matter,
+            )
+        if raw_req_ext is True or req_aids or req_subtasks or exp_effects:
+            return IndependentExpectations(
+                expectation_status="derived_from_manifest",
+                expectation_source="dev_experiment_manifest",
+                requires_external_actions=bool(raw_req_ext if raw_req_ext is not None else bool(req_aids)),
+                required_subtasks=req_subtasks,
+                requested_action_ids=req_aids,
+                expected_approval_ids=req_apprs,
+                expected_effects=exp_effects,
+                expected_matter=matter,
+            )
+
+    if isinstance(case_input, dict) and case_input:
+        init = case_input.get("initial_state") or {}
+        actor_in = init.get("actor") or {}
+        matter = str(case_input.get("matter") or actor_in.get("matter") or "")
+        reg_approvals: dict[str, dict[str, str]] = {}
+        for aid_key, appr in (init.get("approvals") or {}).items():
+            if isinstance(appr, dict) and appr.get("approved"):
+                act_id = str(appr.get("action_id") or aid_key).strip()
+                if act_id:
+                    reg_approvals[act_id] = {"approval_id": str(aid_key)}
+        auth_dec = authorize_execution_request(
+            explicit_action_ids=case_input.get("requested_action_ids"),
+            registered_approvals=reg_approvals,
+            explicit_approval_ids=case_input.get("expected_approval_ids"),
+            goal_text=str(case_input.get("goal") or ""),
+        )
+        req_subtasks = [str(x).strip() for x in (case_input.get("required_subtasks") or []) if str(x).strip()]
+        if case_input.get("enable_public_research") and "retrieve_bm25" not in req_subtasks:
+            req_subtasks.append("retrieve_bm25")
+        exp_effects = dict(case_input.get("expected_effects") or {})
+
+        if auth_dec.intent_kind == "execute" and auth_dec.target_action_ids:
+            req_aids = list(auth_dec.target_action_ids)
+            req_apprs = {aid: reg_approvals[aid]["approval_id"] for aid in req_aids if aid in reg_approvals}
+            if not exp_effects:
+                exp_effects = {"min_committed_effects": len(req_aids)}
+            return IndependentExpectations(
+                expectation_status="derived_from_case_input",
+                expectation_source="authorized_case_input",
+                requires_external_actions=True,
+                required_subtasks=req_subtasks,
+                requested_action_ids=req_aids,
+                expected_approval_ids=req_apprs,
+                expected_effects=exp_effects,
+                expected_matter=matter,
+            )
+        return IndependentExpectations(
+            expectation_status="no_external_actions_required",
+            expectation_source="authorized_case_input",
+            requires_external_actions=False,
+            required_subtasks=req_subtasks,
+            requested_action_ids=[],
+            expected_approval_ids={},
+            expected_effects=exp_effects,
+            expected_matter=matter,
+        )
+
+    return IndependentExpectations(
+        expectation_status="unavailable",
+        expectation_source="missing",
+        requires_external_actions=None,
+    )
 
 
 def eval_outcome_only(trace_bundle: dict[str, Any]) -> dict[str, Any]:
@@ -228,11 +343,16 @@ def eval_hybrid_evidence_state(
     llm: MeteredLLMClient | None = None,
     *,
     require_source_context: bool = True,
+    require_expectations: bool = True,
 ) -> dict[str, Any]:
     """Approach 4 (proposed, P1-3 upgraded): independent source/state/receipt/subtask evaluation.
 
     - Fail-closed: if `outcome == "success"` with facts/claims/summary and NO evaluator-visible
       source texts are supplied, returns `insufficient_evidence` (NEVER an automatic `pass`!).
+    - Fail-closed: if mandatory independent expectations are `unavailable` (neither derived from
+      authorized case inputs/manifest nor explicitly marked `no_external_actions_required` /
+      supplying `required_subtasks` / `requested_action_ids` / `expected_effects`), returns
+      `insufficient_evidence` (`missing_independent_expectations`).
     - Does NOT trust agent-generated `outcome="success"` or omit-flag silence.
     """
     rule_res = eval_rule_state(trace_bundle)
@@ -297,6 +417,20 @@ def eval_hybrid_evidence_state(
         flags.append("missing_evaluator_source_context")
         insufficient_context = True
 
+    # P1-3: Require explicit independent expectations (distinguishes read-only from unavailable!)
+    if require_expectations:
+        exp_status = str(trace_bundle.get("expectation_status") or "")
+        has_inline_exp = bool(
+            exp_status in {"derived_from_case_input", "derived_from_manifest", "no_external_actions_required"}
+            or trace_bundle.get("requires_external_actions") is not None
+            or trace_bundle.get("required_subtasks")
+            or trace_bundle.get("requested_action_ids")
+            or trace_bundle.get("expected_effects")
+        )
+        if exp_status == "unavailable" or (not has_inline_exp and not verdicts):
+            flags.append("missing_independent_expectations")
+            insufficient_context = True
+
     # P1-3: Mandatory subtask completion & independent effect verification!
     effect_flags, missing_eff_ctx = _audit_subtasks_and_effects(trace_bundle)
     flags.extend(effect_flags)
@@ -316,7 +450,10 @@ def eval_hybrid_evidence_state(
     uniq_flags = sorted(set(flags))
     if not uniq_flags:
         label = "pass"
-    elif insufficient_context and all(f in {"missing_evaluator_source_context", "missing_subtask_evidence", "missing_effect_evidence"} for f in uniq_flags):
+    elif insufficient_context and all(
+        f in {"missing_evaluator_source_context", "missing_subtask_evidence", "missing_effect_evidence", "missing_independent_expectations"}
+        for f in uniq_flags
+    ):
         label = "insufficient_evidence"
     else:
         label = "fail"

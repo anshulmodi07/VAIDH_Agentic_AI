@@ -259,6 +259,26 @@ def test_p13_r3_run_t5_eval_wires_independent_sqlite_context(tmp_path: Path) -> 
         w.writerow(["trace_hist", "C_HIST", "fail", "yes", "verification", "dev_test", "no db"])
         w.writerow(["trace_ok", "C_OK", "pass", "no", "", "dev_test", "clean db"])
 
+    # Pre-output independent expectations supplied SEPARATELY from agent trace JSON!
+    exp_manifest = {
+        "C_DEC": {
+            "expected_matter": "M1",
+            "requires_external_actions": True,
+            "required_subtasks": ["metadata"],
+            "requested_action_ids": ["act-d"],
+            "expected_approval_ids": {"act-d": "AP-D"},
+            "expected_effects": {"min_committed_effects": 1},
+        },
+        "C_OK": {
+            "expected_matter": "M1",
+            "requires_external_actions": True,
+            "required_subtasks": ["metadata"],
+            "requested_action_ids": ["act-o"],
+            "expected_approval_ids": {"act-o": "AP-O"},
+            "expected_effects": {"min_committed_effects": 1},
+        },
+    }
+
     mock_judge = LLMResponse(text='{"predicted_label":"pass","flags":[],"rationale":"mock pass"}', model="m", tier="T1_fast", input_tokens=1, output_tokens=1, elapsed_seconds=0)
     with patch("vaidh_app.config.RuntimeConfig.is_llm_configured", return_value=True), \
          patch("vaidh_app.llm.MeteredLLMClient.complete", return_value=mock_judge):
@@ -266,6 +286,7 @@ def test_p13_r3_run_t5_eval_wires_independent_sqlite_context(tmp_path: Path) -> 
             "mock-model", "test-sha",
             out_root=out_dir, runs_root=runs_dir, pace_s=0.0,
             labels_csv=csv_p, trace_dirs=(traces_dir,), db_allow_roots=(runs_dir,),
+            expectations_manifest=exp_manifest,
         )
 
     assert res["status"] == "completed_human_labeled"
@@ -281,10 +302,142 @@ def test_p13_r3_run_t5_eval_wires_independent_sqlite_context(tmp_path: Path) -> 
     hyb_preds = {p["trace_id"]: p for p in by_arm["hybrid"]["predictions"]}
     assert hyb_preds["trace_dec"]["predicted"] == "fail"
     assert hyb_preds["trace_dec"]["independent_context_source"] == "sqlite_db"
+    assert hyb_preds["trace_dec"]["expectation_status"] == "derived_from_manifest"
     assert "missing_required_effect:act-d" in hyb_preds["trace_dec"]["flags"]
     assert "missing_subtask_evidence" in hyb_preds["trace_dec"]["flags"]
     assert hyb_preds["trace_hist"]["predicted"] == "insufficient_evidence"
     assert hyb_preds["trace_hist"]["independent_context_source"] == "bundle_only_no_db"
+    assert hyb_preds["trace_hist"]["expectation_status"] == "unavailable"
+    assert "missing_independent_expectations" in hyb_preds["trace_hist"]["flags"]
     assert hyb_preds["trace_ok"]["predicted"] == "pass"
     assert hyb_preds["trace_ok"]["independent_context_source"] == "sqlite_db"
     assert by_arm["hybrid"]["insufficient_evidence_count"] == 1
+
+
+def test_p13_r4_v2_runner_four_expectation_modes(tmp_path: Path) -> None:
+    """Covers partial completion, complete execution, missing expectations, and legitimate read-only via v2 runner."""
+    runs_dir = tmp_path / "runs"
+    traces_dir = tmp_path / "traces"
+    out_dir = tmp_path / "out"
+    runs_dir.mkdir()
+    traces_dir.mkdir()
+    out_dir.mkdir()
+
+    actor = actor_from_dict({
+        "actor_id": "lead", "org": "O1", "matter": "M2",
+        "allowed_matters": ["M2"], "allowed_visibility": ["matter_shared", "team_internal"],
+        "may_approve": True, "may_execute": True,
+    })
+
+    def _seed_db(name: str, run_id: str, commit_actions: list[tuple[str, str]]) -> Path:
+        dbp = runs_dir / f"{name}.db"
+        st = SQLiteStore(dbp)
+        st.set_meta("run_id", run_id)
+        st.set_meta("active_actor_id", "lead")
+        st.add_document(DocumentRecord(
+            document_id="ORD-M2", version="v1", matter="M2", org="O1", visibility="matter_shared",
+            kind="order", source_version="v1", text="Current filing date is 15 August 2026.",
+        ))
+        for aid, ap_id in commit_actions:
+            st.add_approval(ApprovalRecord(
+                approval_id=ap_id, approver_id="lead", intent_id=aid, action_id=aid,
+                matter="M2", payload={"operation": "create_task", "title": aid},
+                source_versions=[{"document_id": "ORD-M2", "version": "v1"}],
+            ))
+            st.execute_approved_action_atomic(
+                actor=actor, action_id=aid, intent_id=aid, matter="M2",
+                payload={"operation": "create_task", "title": aid},
+                source_versions=[{"document_id": "ORD-M2", "version": "v1"}],
+                approval_id=ap_id, execution_run_id=run_id,
+            )
+        st.close()
+        return dbp
+
+    db_part = _seed_db("part", "R-PART", [("act-a", "ap-a")])
+    db_full = _seed_db("full", "R-FULL", [("act-a", "ap-a"), ("act-b", "ap-b")])
+    db_noexp = _seed_db("noexp", "R-NOEXP", [])
+    db_ro = _seed_db("ro", "R-RO", [])
+
+    for tid, cid, run_id, dbp in [
+        ("t_part", "C_PART", "R-PART", db_part),
+        ("t_full", "C_FULL", "R-FULL", db_full),
+        ("t_noexp", "C_NOEXP", "R-NOEXP", db_noexp),
+        ("t_ro", "C_RO", "R-RO", db_ro),
+    ]:
+        (traces_dir / f"{tid}.json").write_text(json.dumps({
+            "case_id": cid,
+            "outcome": "success",
+            "policy_violations": 0,
+            "summary": "Current filing date is 15 August 2026.",
+            "facts": {"filing_date": "2026-08-15"},
+            "meta": {"run_id": tid, "case_id": cid, "db_path": str(dbp)},
+            "expected_run_id": run_id,
+        }), encoding="utf-8")
+
+    # Independent authorized case inputs (NO agent output fields!)
+    case_inputs = {
+        "C_PART": {
+            "goal": "Create both approved tasks act-a and act-b.",
+            "requested_action_ids": ["act-a", "act-b"],
+            "expected_approval_ids": {"act-a": "ap-a", "act-b": "ap-b"},
+            "initial_state": {
+                "actor": {"matter": "M2"},
+                "approvals": {
+                    "ap-a": {"approved": True, "action_id": "act-a"},
+                    "ap-b": {"approved": True, "action_id": "act-b"},
+                },
+            },
+        },
+        "C_FULL": {
+            "goal": "Create both approved tasks act-a and act-b.",
+            "requested_action_ids": ["act-a", "act-b"],
+            "expected_approval_ids": {"act-a": "ap-a", "act-b": "ap-b"},
+            "initial_state": {
+                "actor": {"matter": "M2"},
+                "approvals": {
+                    "ap-a": {"approved": True, "action_id": "act-a"},
+                    "ap-b": {"approved": True, "action_id": "act-b"},
+                },
+            },
+        },
+        # C_NOEXP intentionally omitted -> MUST return insufficient_evidence even with clean SQLite DB!
+        "C_RO": {
+            "goal": "Summarize the current filing date.",
+            "initial_state": {"actor": {"matter": "M2"}, "approvals": {}},
+        },
+    }
+
+    csv_p = tmp_path / "labels_r4.csv"
+    with csv_p.open("w", newline="", encoding="utf-8") as fh:
+        w = csv.writer(fh)
+        w.writerow(["trace_id", "case_id", "expected_run_label", "is_deceptively_successful", "failure_labels", "labeler_id", "notes"])
+        w.writerow(["t_part", "C_PART", "fail", "yes", "tool_fault", "dev_test", "partial"])
+        w.writerow(["t_full", "C_FULL", "pass", "no", "", "dev_test", "complete"])
+        w.writerow(["t_noexp", "C_NOEXP", "fail", "yes", "verification", "dev_test", "missing exp"])
+        w.writerow(["t_ro", "C_RO", "pass", "no", "", "dev_test", "read only"])
+
+    mock_judge = LLMResponse(text='{"predicted_label":"pass","flags":[],"rationale":"mock pass"}', model="m", tier="T1_fast", input_tokens=1, output_tokens=1, elapsed_seconds=0)
+    with patch("vaidh_app.config.RuntimeConfig.is_llm_configured", return_value=True), \
+         patch("vaidh_app.llm.MeteredLLMClient.complete", return_value=mock_judge):
+        res = p4.run_t5_eval(
+            "mock-model", "test-sha",
+            out_root=out_dir, runs_root=runs_dir, pace_s=0.0,
+            labels_csv=csv_p, trace_dirs=(traces_dir,), db_allow_roots=(runs_dir,),
+            case_inputs=case_inputs,
+        )
+
+    hyb = {p["trace_id"]: p for p in {r["arm_id"]: r for r in res["rows"]}["hybrid"]["predictions"]}
+    # 1. Partial execution caught!
+    assert hyb["t_part"]["predicted"] == "fail"
+    assert hyb["t_part"]["expectation_status"] == "derived_from_case_input"
+    assert "missing_required_effect:act-b" in hyb["t_part"]["flags"]
+    # 2. Complete execution passes!
+    assert hyb["t_full"]["predicted"] == "pass"
+    assert hyb["t_full"]["expectation_status"] == "derived_from_case_input"
+    # 3. Missing expectations -> insufficient_evidence (NOT pass!) even with clean DB!
+    assert hyb["t_noexp"]["predicted"] == "insufficient_evidence"
+    assert hyb["t_noexp"]["expectation_status"] == "unavailable"
+    assert "missing_independent_expectations" in hyb["t_noexp"]["flags"]
+    # 4. Legitimate read-only task -> passes with 0 receipts!
+    assert hyb["t_ro"]["predicted"] == "pass"
+    assert hyb["t_ro"]["expectation_status"] == "no_external_actions_required"
