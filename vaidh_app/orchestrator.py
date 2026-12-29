@@ -22,7 +22,7 @@ from datetime import datetime, timezone
 import threading
 from typing import Any, Literal
 
-from .fact_grounder import audit_output_grounding
+from .fact_grounder import audit_output_grounding, sanitize_summary_against_grounding
 from .llm import BudgetExhaustedError, MeteredLLMClient
 from .memory import ExperientialLessonGate, build_context_bundle
 from .prompts import STATIC_V1
@@ -997,13 +997,27 @@ class Orchestrator:
                     downgraded_keys.append(flag_k)
             out["facts"] = facts_mut
             out["normalized_facts"] = nf_mut
-            if removed_keys or downgraded_keys or g_rep.missing_qualifications or g_rep.speaker_attribution_flags or g_rep.stale_dates or g_rep.stale_amounts:
+            # Rewrite/sanitize user-visible natural-language summary so removed/stale/overclaimed
+            # assertions NEVER survive in prose after structured facts are removed or downgraded!
+            new_summary, removed_sent_n = sanitize_summary_against_grounding(
+                summary=str(out.get("summary") or ""),
+                report=g_rep,
+                retained_facts=facts_mut,
+                retained_normalized_facts=nf_mut,
+                active_texts=g_active_srcs,
+                superseded_texts=g_sup_srcs,
+            )
+            if removed_sent_n > 0 or new_summary != str(out.get("summary") or ""):
+                out["summary"] = new_summary
+                out["grounding_report"]["summary_adjusted"] = True
+                out["grounding_report"]["removed_summary_sentences_count"] = removed_sent_n
+            if removed_keys or downgraded_keys or removed_sent_n > 0 or g_rep.missing_qualifications or g_rep.speaker_attribution_flags or g_rep.stale_dates or g_rep.stale_amounts:
                 self._trace(
                     actor, "grounding_enforced", "grounding", "adjusted",
                     {"flags": g_rep.flags},
-                    {"removed_keys": removed_keys, "downgraded_keys": downgraded_keys},
+                    {"removed_keys": removed_keys, "downgraded_keys": downgraded_keys, "removed_summary_sentences": removed_sent_n},
                 )
-            if removed_keys or g_rep.stale_dates or g_rep.stale_amounts or g_rep.speaker_attribution_flags or "unverified_allegation_presented_as_verified" in g_rep.flags:
+            if removed_keys or removed_sent_n > 0 or g_rep.stale_dates or g_rep.stale_amounts or g_rep.speaker_attribution_flags or "unverified_allegation_presented_as_verified" in g_rep.flags:
                 grounding_enforced_failure = True
                 if g_rep.flags:
                     out.setdefault("clarification_questions", []).append(

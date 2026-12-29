@@ -108,7 +108,14 @@ def resolve_and_validate_trace_bundles(
             if tid_s in bundles_by_id:
                 dup_ids.append(tid_s)
                 continue
-            bundles_by_id[tid_s] = {"result": obj, "verification_verdicts": obj.get("verification_verdicts", [])}
+            bundle_rec: dict[str, Any] = {
+                "result": obj,
+                "verification_verdicts": obj.get("verification_verdicts", []),
+            }
+            for opt_k in ("required_subtasks", "requested_action_ids", "expected_approval_ids", "expected_matter", "expected_run_id", "expected_effects", "actor"):
+                if opt_k in obj:
+                    bundle_rec[opt_k] = obj[opt_k]
+            bundles_by_id[tid_s] = bundle_rec
             bundle_hashes[tid_s] = hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
             bc = obj.get("meta", {}).get("case_id") or obj.get("case_id") or ""
             bundle_cases[tid_s] = str(bc).strip()

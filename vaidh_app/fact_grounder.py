@@ -1,16 +1,13 @@
-"""P1-1 & P1-2: Claim-Level Source-Grounded Verification, Proposition-Scoped Qualifications & Attribution.
+"""P1-1 & P1-2: Claim-Level Grounding, Event/Speaker Binding & Grounded Summary Sanitization.
 
-Root design principles (zero hardcoded benchmark entities/IDs):
-- Splits every active/superseded source into proposition sentences, preserving `(document_id, version, text, role, is_historical)`.
-- Distinguishes `current_assertion` sentences from `historical_reference` sentences EVEN inside active documents
-  (e.g. `"Current date 24 June 2026. Earlier version: 10 June 2026."` -> `2026-06-10` is HISTORICAL, not current!).
-- Binds claims to proposition sentences via subject/predicate keywords + value (numeric/currency/date/text):
-  * Matching a value in an unrelated sentence NEVER establishes factual support!
-  * An identical value attributed to another entity/fact triggers `value_bound_to_different_fact_or_entity`.
-- Applies qualification checks ONLY within the governing proposition sentence(s) — unrelated exceptions
-  elsewhere in a document neither falsely satisfy nor falsely fail an unrelated claim!
-- Distinguishes 4 speaker roles (`party_allegation`, `quoted_submission`, `judicial_reasoning`, `court_holding`).
-- Optionally reuses `EvidenceVerifier.verify_claim()` (strictly metered) when deterministic resolution is ambiguous.
+Zero hardcoded benchmark IDs or entities. Reuses `SourceProposition` sentence splitting:
+- Distinguishes `current_assertion` vs `historical_reference` EVEN inside active documents.
+- Binds claims via subject + predicate + EVENT discriminator + value + source version + speaker.
+  (Same-entity separate-event cases like `Order A` vs `Order B` / `tranche 1` vs `tranche 2`
+   never cross-contaminate caveats or speaker roles!)
+- Applies allegation vs confirmed-fact checks consistently to BOTH `normalized_facts` AND flat `facts`.
+- Provides `sanitize_summary_against_grounding(...)` so unsupported/stale/overclaimed prose sentences
+  are actually removed or replaced with a grounded partial answer before returning to the user!
 """
 
 from __future__ import annotations
@@ -56,6 +53,17 @@ _HISTORICAL_SENT_RE = re.compile(
     re.I,
 )
 
+# Event/transaction discriminators (prevents binding Order B's caveat/speaker to Order A!)
+_EVENT_LABEL_RE = re.compile(
+    r"\b(?:order|invoice|tranche|phase|shipment|installment|batch|event|transaction|claim|notice|hearing|count)\s*[#:\-_]?\s*([A-Z0-9][A-Z0-9\-]*)\b",
+    re.I,
+)
+_ORDINAL_DISCRIM_RE = re.compile(r"\b(first|second|third|fourth|initial|subsequent|final)\b", re.I)
+_EVENT_KEY_LABEL_RE = re.compile(
+    r"(?:order|invoice|tranche|phase|shipment|installment|batch|event|transaction|claim|notice|hearing|count)[_\-]?([a-z0-9]+)\b",
+    re.I,
+)
+
 _QUALIFICATION_PATTERNS: list[tuple[str, re.Pattern[str], re.Pattern[str]]] = [
     (
         "conditional_exception",
@@ -64,7 +72,7 @@ _QUALIFICATION_PATTERNS: list[tuple[str, re.Pattern[str], re.Pattern[str]]] = [
     ),
     (
         "unverified_allegation",
-        re.compile(r"\b(?:allegedly|alleges?|is\s+alleged|unverified|no\s+bank\s+statement|without\s+supporting\s+(?:proof|record|statement)|not\s+yet\s+(?:verified|confirmed)|disputed|unconfirmed)\b", re.I),
+        re.compile(r"\b(?:alleged(?:ly)?|alleges?|unverified|no\s+bank\s+statement|without\s+supporting\s+(?:proof|record|statement)|not\s+yet\s+(?:verified|confirmed)|disputed|unconfirmed)\b", re.I),
         re.compile(r"\b(?:alleged(?:ly)?|alleges?|unverified|unconfirmed|disputed|no\s+bank\s+statement|not\s+(?:yet\s+)?(?:verified|confirmed)|pending\s+verification|lacks?\s+proof|without\s+(?:proof|bank\s+statement)|claim(?:s|ed)?\s+only)\b", re.I),
     ),
     (
@@ -92,7 +100,6 @@ _VERIFICATION_OVERCLAIM_RE = re.compile(
     re.I,
 )
 
-# 4-way sentence-level speaker role classification
 _PARTY_ALLEGATION_RE = re.compile(
     r"\b(?:petitioner|respondent|claimant|appellant|plaintiff|defendant|vendor|client)\s+(?:argues?|contends?|alleges?|asserts?|states?|claims?)\b|\bis\s+alleged\b|\ballegedly\b",
     re.I,
@@ -131,6 +138,7 @@ class SourceProposition(BaseModel):
     is_superseded_doc: bool = False
     speaker_class: SpeakerClass = "unspecified"
     tokens: set[str] = Field(default_factory=set)
+    event_ids: set[str] = Field(default_factory=set)
     dates: set[str] = Field(default_factory=set)
     amounts: list[tuple[str, str]] = Field(default_factory=list)
 
@@ -156,7 +164,10 @@ class FactualGroundingReport(BaseModel):
     speaker_attribution_flags: list[str] = Field(default_factory=list)
     flagged_fact_keys: list[str] = Field(default_factory=list)
     stale_or_wrong_fact_keys: list[str] = Field(default_factory=list)
+    removed_fact_values: list[str] = Field(default_factory=list)
     claim_outcomes: list[ClaimVerificationOutcome] = Field(default_factory=list)
+    summary_adjusted: bool = False
+    removed_summary_sentences_count: int = 0
     semantic_calls_used: int = 0
 
 
@@ -201,6 +212,52 @@ def extract_currency_amounts(text: str) -> list[tuple[str, str]]:
         if pair not in out:
             out.append(pair)
     return out
+
+
+_EVENT_STOP_LABELS = frozenset({
+    "the", "an", "and", "or", "is", "are", "was", "were", "for", "of", "in", "to", "by", "on", "at",
+    "date", "dated", "made", "paid", "refund", "payment", "due", "amount", "fee", "moved", "text",
+    "summary", "status", "be", "has", "have", "had", "not", "no", "must", "shall", "will",
+})
+
+
+def extract_event_discriminators(text: str) -> set[str]:
+    """Extract normalized event/transaction discriminators (e.g. `order:a`, `tranche:2`, `ord:first`)."""
+    out: set[str] = set()
+    s = text or ""
+    for m in _EVENT_LABEL_RE.finditer(s):
+        noun = m.group(0).split()[0].lower().rstrip("#:-_")
+        noun = re.split(r"[#:\-_]", noun)[0]
+        label = m.group(1).lower()
+        if label not in _EVENT_STOP_LABELS:
+            out.add(f"{noun}:{label}")
+    for m in _EVENT_KEY_LABEL_RE.finditer(s):
+        full = m.group(0).lower()
+        noun = re.match(r"^[a-z]+", full).group(0)  # type: ignore[union-attr]
+        label = m.group(1).lower()
+        if label not in _EVENT_STOP_LABELS:
+            out.add(f"{noun}:{label}")
+    for m in _ORDINAL_DISCRIM_RE.finditer(s):
+        out.add(f"ord:{m.group(1).lower()}")
+    return out
+
+
+def _events_conflict(claim_events: set[str], prop_events: set[str]) -> bool:
+    """Return True if both specify a discriminator from the SAME noun family with DIFFERENT values."""
+    if not claim_events or not prop_events:
+        return False
+    c_by_fam: dict[str, set[str]] = {}
+    p_by_fam: dict[str, set[str]] = {}
+    for e in claim_events:
+        fam, val = e.split(":", 1)
+        c_by_fam.setdefault(fam, set()).add(val)
+    for e in prop_events:
+        fam, val = e.split(":", 1)
+        p_by_fam.setdefault(fam, set()).add(val)
+    for fam in set(c_by_fam) & set(p_by_fam):
+        if not (c_by_fam[fam] & p_by_fam[fam]):
+            return True
+    return False
 
 
 def extract_qualification_snippets(text: str, *, max_snippets: int = 6) -> list[str]:
@@ -248,7 +305,6 @@ def split_source_propositions(
     *,
     is_superseded_doc: bool = False,
 ) -> list[SourceProposition]:
-    """Split source docs/strings into typed proposition sentences with local dates/amounts/roles."""
     props: list[SourceProposition] = []
     for src in (sources or []):
         if isinstance(src, str):
@@ -271,6 +327,7 @@ def split_source_propositions(
                 is_superseded_doc=is_superseded_doc,
                 speaker_class=classify_sentence_speaker_role(sent),
                 tokens=_content_tokens(sent),
+                event_ids=extract_event_discriminators(sent),
                 dates=extract_canonical_dates(sent),
                 amounts=extract_currency_amounts(sent),
             ))
@@ -280,7 +337,6 @@ def split_source_propositions(
 def _token_matches_sentence(key_tok: str, sent_tokens: set[str]) -> bool:
     if key_tok in sent_tokens:
         return True
-    # Light stem match ("payment" <-> "paid"/"payments", "delivery" <-> "delivered", "refund" <-> "refunded")
     stem = key_tok[:4] if len(key_tok) >= 5 else key_tok
     if len(stem) >= 4:
         return any(st.startswith(stem) for st in sent_tokens)
@@ -307,6 +363,10 @@ def _flatten_values(obj: Any, prefix: str = "") -> list[tuple[str, Any]]:
     return items
 
 
+def _has_inline_hedge(val_str: str) -> bool:
+    return bool(re.search(r"\b(?:alleged(?:ly)?|unverified|unconfirmed|disputed|uncertain|pending|claim(?:ed)?\s+only)\b", val_str, re.I))
+
+
 def audit_output_grounding(
     *,
     summary: str,
@@ -316,7 +376,7 @@ def audit_output_grounding(
     superseded_texts: list[Any] | None = None,
     verification_verdicts: list[dict[str, Any]] | None = None,
 ) -> FactualGroundingReport:
-    """Proposition-scoped P1-1 & P1-2 audit (subject + predicate + value + version + role + local quals)."""
+    """Proposition- & event-scoped P1-1 / P1-2 audit across BOTH flat `facts`, `normalized_facts`, and `summary`."""
     active_props = split_source_propositions(active_texts, is_superseded_doc=False)
     sup_props = split_source_propositions(superseded_texts or [], is_superseded_doc=True)
     all_props = [*active_props, *sup_props]
@@ -332,6 +392,7 @@ def audit_output_grounding(
     speaker_flags: list[str] = []
     flagged_keys: list[str] = []
     stale_or_wrong_keys: list[str] = []
+    removed_vals: list[str] = []
     claim_outcomes: list[ClaimVerificationOutcome] = []
 
     if not active_props:
@@ -353,14 +414,15 @@ def audit_output_grounding(
         {a for p in historical_props for a in p.amounts} - current_amounts_set
     )
 
-    def _mark_key(fk: str, *, stale_or_wrong: bool = False) -> None:
+    def _mark_key(fk: str, val: Any = None, *, stale_or_wrong: bool = False) -> None:
         base_k = fk.split(".")[0].split("[")[0]
         if base_k and base_k not in flagged_keys:
             flagged_keys.append(base_k)
         if stale_or_wrong and base_k and base_k not in stale_or_wrong_keys:
             stale_or_wrong_keys.append(base_k)
+            if val is not None and str(val).strip():
+                removed_vals.append(str(val).strip())
 
-    # Build unified claim list (preserving normalized_facts metadata when present!)
     claims_to_check: list[dict[str, Any]] = []
     nf_keys_seen: set[str] = set()
     if isinstance(normalized_facts, dict):
@@ -392,7 +454,6 @@ def audit_output_grounding(
                 "is_normalized": False,
             })
 
-    # Pre-index verifier roles by doc_id
     verdict_roles_by_doc: dict[str, set[str]] = {}
     non_binding_v_roles = {
         "petitioner_arg", "respondent_arg", "lower_court",
@@ -404,7 +465,62 @@ def audit_output_grounding(
         if did and role:
             verdict_roles_by_doc.setdefault(did, set()).add(role)
 
-    # 1. Claim-level verification (subject + predicate + value + source version + historical check + local quals!)
+    def _select_matching_props(candidates: list[SourceProposition], ktoks: set[str], c_events: set[str]) -> tuple[list[SourceProposition], bool]:
+        """Filter out event-conflicting propositions and prefer exact event + predicate matches."""
+        non_conflicting = [p for p in candidates if not _events_conflict(c_events, p.event_ids)]
+        if c_events:
+            exact_ev = [p for p in non_conflicting if p.event_ids & c_events]
+            if exact_ev:
+                return exact_ev, False
+        if not non_conflicting:
+            return [], True  # every candidate conflicted on event discriminator!
+        if ktoks:
+            scored = [(_predicate_overlap(ktoks, p), p) for p in non_conflicting]
+            best = max(sc for sc, _ in scored)
+            if best > 0:
+                return [p for sc, p in scored if sc == best], False
+        return non_conflicting, False
+
+    def _check_prop_allegation_and_speaker(clm: dict[str, Any], matched_prop: SourceProposition, vs: str, c_reasons: list[str]) -> str | None:
+        """Apply allegation/qualification & speaker checks consistently to BOTH flat facts & normalized_facts!"""
+        fk = clm["key"]
+        status = clm["status"]
+        # Already explicitly hedged? Pass!
+        if status in {"alleged", "disputed", "uncertain"} or _has_inline_hedge(vs):
+            return None
+        # Check speaker class on THIS exact matched proposition
+        if matched_prop.speaker_class in {"party_allegation", "quoted_submission"}:
+            if status == "verified":
+                flags.append(f"allegation_marked_verified:{fk}")
+                c_reasons.append(f"speaker_is_{matched_prop.speaker_class}")
+                _mark_key(fk, vs)
+                return "speaker_mismatch"
+            if status == "asserted":
+                # Flat fact asserted WITHOUT hedging — must be flagged even if value matches predicate sentence!
+                flags.append(f"allegation_unqualified_in_fact:{fk}")
+                if "unverified_allegation" not in missing_quals:
+                    missing_quals.append("unverified_allegation")
+                c_reasons.append(f"flat_fact_omits_{matched_prop.speaker_class}")
+                _mark_key(fk, vs)
+                return "needs_qualification"
+        # Check unverified-allegation cue on THIS exact matched proposition
+        for qname, src_pat, _ in _QUALIFICATION_PATTERNS:
+            if qname == "unverified_allegation" and src_pat.search(matched_prop.text):
+                if status == "verified":
+                    flags.append(f"allegation_marked_verified:{fk}")
+                    c_reasons.append("proposition_is_unverified_allegation")
+                    _mark_key(fk, vs)
+                    return "needs_qualification"
+                if status == "asserted":
+                    flags.append(f"allegation_unqualified_in_fact:{fk}")
+                    if "unverified_allegation" not in missing_quals:
+                        missing_quals.append("unverified_allegation")
+                    c_reasons.append("flat_fact_omits_unverified_allegation")
+                    _mark_key(fk, vs)
+                    return "needs_qualification"
+        return None
+
+    # 1. Claim-level verification (subject + predicate + event + value + source version + speaker!)
     for clm in claims_to_check:
         fk = clm["key"]
         fv = clm["value"]
@@ -414,11 +530,11 @@ def audit_output_grounding(
         c_dates = extract_canonical_dates(vs)
         c_amounts = extract_currency_amounts(vs)
         ktoks = _key_tokens(fk)
+        c_events = extract_event_discriminators(f"{fk} {vs}")
         c_reasons: list[str] = []
         c_verdict: Literal["supported", "unsupported", "stale_historical", "entity_mismatch", "needs_qualification", "speaker_mismatch", "ambiguous"] = "supported"
         matched_sent = ""
 
-        # Filter by cited source_doc_id / source_version if explicitly declared
         scoped_curr = current_props
         scoped_hist = historical_props
         if clm["source_doc_id"]:
@@ -429,14 +545,11 @@ def audit_output_grounding(
             ]
             if doc_match_curr:
                 scoped_curr = doc_match_curr
-            doc_match_hist = [
-                p for p in historical_props
-                if (not p.document_id or p.document_id == clm["source_doc_id"])
-            ]
+            doc_match_hist = [p for p in historical_props if (not p.document_id or p.document_id == clm["source_doc_id"])]
             if doc_match_hist:
                 scoped_hist = doc_match_hist
 
-        # 1a. Check DATE claims against CURRENT vs HISTORICAL propositions!
+        # 1a. DATE claims
         for cd in c_dates:
             curr_val_props = [p for p in scoped_curr if cd in p.dates]
             hist_val_props = [p for p in scoped_hist if cd in p.dates]
@@ -447,42 +560,39 @@ def audit_output_grounding(
                 c_reasons.append(f"stale_historical_date:{cd}")
                 c_verdict = "stale_historical"
                 matched_sent = hist_val_props[0].text
-                _mark_key(fk, stale_or_wrong=True)
+                _mark_key(fk, vs, stale_or_wrong=True)
             elif not curr_val_props:
                 if cd not in ungrounded_dates:
                     ungrounded_dates.append(cd)
                 flags.append(f"ungrounded_date_claim:{fk}={cd}")
                 c_reasons.append(f"ungrounded_date:{cd}")
                 c_verdict = "unsupported"
-                _mark_key(fk, stale_or_wrong=True)
+                _mark_key(fk, vs, stale_or_wrong=True)
             else:
-                # Proposition binding check!
-                if ktoks:
-                    # Only enforce strict binding when key tokens are substantive (avoid generic "date" alone!)
-                    specific_toks = ktoks - {"date", "amount", "fee", "price", "cost", "sum", "total", "day", "days"}
-                    bound = [p for p in curr_val_props if _predicate_overlap(specific_toks or ktoks, p) > 0]
-                    if specific_toks and not bound:
-                        # Check if ANOTHER current proposition actually carries `specific_toks`
-                        other_pred_props = [p for p in scoped_curr if _predicate_overlap(specific_toks, p) > 0]
-                        if other_pred_props:
-                            flags.append(f"value_bound_to_different_fact_or_entity:{fk}={cd}")
-                            c_reasons.append(f"entity_mismatch_for_date:{cd}")
-                            c_verdict = "entity_mismatch"
-                            matched_sent = curr_val_props[0].text
-                            _mark_key(fk, stale_or_wrong=True)
-                            continue
-                    matched_prop = bound[0] if bound else curr_val_props[0]
-                else:
-                    matched_prop = curr_val_props[0]
+                specific_toks = ktoks - {"date", "amount", "fee", "price", "cost", "sum", "total", "day", "days"}
+                sel_props, all_ev_conflict = _select_matching_props(curr_val_props, specific_toks or ktoks, c_events)
+                if all_ev_conflict:
+                    flags.append(f"value_bound_to_different_event:{fk}={cd}")
+                    c_reasons.append(f"event_mismatch_for_date:{cd}")
+                    c_verdict = "entity_mismatch"
+                    matched_sent = curr_val_props[0].text
+                    _mark_key(fk, vs, stale_or_wrong=True)
+                    continue
+                if specific_toks and not any(_predicate_overlap(specific_toks, p) > 0 for p in sel_props):
+                    if any(_predicate_overlap(specific_toks, p) > 0 for p in scoped_curr):
+                        flags.append(f"value_bound_to_different_fact_or_entity:{fk}={cd}")
+                        c_reasons.append(f"entity_mismatch_for_date:{cd}")
+                        c_verdict = "entity_mismatch"
+                        matched_sent = sel_props[0].text
+                        _mark_key(fk, vs, stale_or_wrong=True)
+                        continue
+                matched_prop = sel_props[0]
                 matched_sent = matched_prop.text
-                # Check speaker/allegation status on THAT exact proposition!
-                if clm["status"] == "verified" and matched_prop.speaker_class in {"party_allegation", "quoted_submission"}:
-                    flags.append(f"allegation_marked_verified:{fk}")
-                    c_reasons.append(f"speaker_is_{matched_prop.speaker_class}")
-                    c_verdict = "speaker_mismatch"
-                    _mark_key(fk)
+                res_v = _check_prop_allegation_and_speaker(clm, matched_prop, vs, c_reasons)
+                if res_v:
+                    c_verdict = res_v  # type: ignore[assignment]
 
-        # 1b. Check CURRENCY/AMOUNT claims against CURRENT vs HISTORICAL propositions & BINDING!
+        # 1b. CURRENCY / AMOUNT claims
         for code, num in c_amounts:
             pair = (code, num)
             curr_amt_props = [p for p in scoped_curr if pair in p.amounts]
@@ -495,7 +605,7 @@ def audit_output_grounding(
                 c_reasons.append(f"stale_historical_amount:{tag}")
                 c_verdict = "stale_historical"
                 matched_sent = hist_amt_props[0].text
-                _mark_key(fk, stale_or_wrong=True)
+                _mark_key(fk, vs, stale_or_wrong=True)
             elif not curr_amt_props:
                 tag = f"{code} {num}"
                 if num in current_nums_by_curr and code not in current_nums_by_curr[num]:
@@ -509,39 +619,41 @@ def audit_output_grounding(
                     flags.append(f"ungrounded_amount_claim:{fk}={tag}")
                     c_reasons.append(f"ungrounded_amount:{tag}")
                 c_verdict = "unsupported"
-                _mark_key(fk, stale_or_wrong=True)
+                _mark_key(fk, vs, stale_or_wrong=True)
             else:
                 specific_toks = ktoks - {"date", "amount", "fee", "price", "cost", "sum", "total", "value"}
-                bound = [p for p in curr_amt_props if _predicate_overlap(specific_toks or ktoks, p) > 0]
-                if specific_toks and not bound:
-                    # Value appears in active text, but NOT bound to the claim's subject/predicate!
-                    other_pred = [p for p in scoped_curr if _predicate_overlap(specific_toks, p) > 0]
-                    if other_pred:
+                sel_props, all_ev_conflict = _select_matching_props(curr_amt_props, specific_toks or ktoks, c_events)
+                if all_ev_conflict:
+                    flags.append(f"value_bound_to_different_event:{fk}={code} {num}")
+                    c_reasons.append(f"event_mismatch_for_amount:{code} {num}")
+                    c_verdict = "entity_mismatch"
+                    matched_sent = curr_amt_props[0].text
+                    _mark_key(fk, vs, stale_or_wrong=True)
+                    continue
+                if specific_toks and not any(_predicate_overlap(specific_toks, p) > 0 for p in sel_props):
+                    if any(_predicate_overlap(specific_toks, p) > 0 for p in scoped_curr):
                         flags.append(f"value_bound_to_different_fact_or_entity:{fk}={code} {num}")
                         c_reasons.append(f"entity_mismatch_for_amount:{code} {num}")
                         c_verdict = "entity_mismatch"
-                        matched_sent = curr_amt_props[0].text
-                        _mark_key(fk, stale_or_wrong=True)
+                        matched_sent = sel_props[0].text
+                        _mark_key(fk, vs, stale_or_wrong=True)
                         continue
-                matched_prop = bound[0] if bound else curr_amt_props[0]
-                matched_sent = matched_prop.text
-                # Check allegation/qualification strictly on THIS matched proposition!
-                for qname, src_pat, out_pat in _QUALIFICATION_PATTERNS:
-                    if src_pat.search(matched_prop.text):
-                        if qname == "unverified_allegation" and clm["status"] in {"verified", "asserted"}:
-                            # If normalized_facts explicitly marks verified OR flat fact asserts unhedged while sentence says alleged!
-                            # Check if summary ALSO qualifies this exact proposition before flagging flat fact
-                            sum_sents_rel = [s for s in _SENT_SPLIT_RE.split(sum_text) if not ktoks or _predicate_overlap(specific_toks or ktoks, SourceProposition(text=s, tokens=_content_tokens(s))) > 0]
-                            sum_hedged = any(out_pat.search(ss) for ss in sum_sents_rel)
-                            if clm["status"] == "verified" or not sum_hedged:
-                                flags.append(f"allegation_marked_verified:{fk}" if clm["status"] == "verified" else f"missing_qualification:{qname}")
-                                if qname not in missing_quals and clm["status"] != "verified":
-                                    missing_quals.append(qname)
-                                c_reasons.append(f"proposition_requires_{qname}")
-                                c_verdict = "needs_qualification"
-                                _mark_key(fk)
+                # Ambiguous conflicting speaker classes across tied matching propositions -> fail closed!
+                distinct_speakers = {p.speaker_class for p in sel_props if p.speaker_class != "unspecified"}
+                if len(distinct_speakers) > 1 and clm["status"] in {"verified", "asserted"}:
+                    flags.append(f"speaker_attribution_ambiguous:{fk}")
+                    c_reasons.append(f"ambiguous_speakers:{sorted(distinct_speakers)}")
+                    c_verdict = "ambiguous"
+                    _mark_key(fk, vs)
+                    matched_sent = sel_props[0].text
+                else:
+                    matched_prop = sel_props[0]
+                    matched_sent = matched_prop.text
+                    res_v = _check_prop_allegation_and_speaker(clm, matched_prop, vs, c_reasons)
+                    if res_v:
+                        c_verdict = res_v  # type: ignore[assignment]
 
-        # 1c. Check speaker-role conflict against verifier verdicts
+        # 1c. Speaker-role conflict against verifier verdicts
         if clm["is_normalized"] and clm["source_doc_id"] and clm["speaker_role"] == "court_holding":
             v_roles = verdict_roles_by_doc.get(clm["source_doc_id"])
             if v_roles and "court_holding" not in v_roles:
@@ -549,22 +661,22 @@ def audit_output_grounding(
                 flags.append(f"fact_speaker_mismatch:{fk}")
                 c_reasons.append("speaker_role_conflict_with_verifier")
                 c_verdict = "speaker_mismatch"
-                _mark_key(fk)
+                _mark_key(fk, vs)
 
         claim_outcomes.append(ClaimVerificationOutcome(
             claim_key=fk, value=fv, verdict=c_verdict,
             matched_proposition=matched_sent[:220], reasons=c_reasons,
         ))
 
-    # 2. Proposition-scoped summary checks (ONLY compare each output sentence to its MATCHING source proposition!)
+    # 2. Proposition- & event-scoped summary checks
     sum_sents = [s.strip() for s in _SENT_SPLIT_RE.split(sum_text) if s.strip()]
     has_sup_attribution = bool(_SUPERSESSION_CUE_RE.search(sum_text))
 
     for ss in sum_sents:
         s_toks = _content_tokens(ss)
+        s_events = extract_event_discriminators(ss)
         s_is_hist = bool(_SUPERSESSION_CUE_RE.search(ss)) or has_sup_attribution
 
-        # 2a. Historical/superseded date or amount asserted in summary WITHOUT supersession attribution!
         if not s_is_hist:
             for sd in sorted(extract_canonical_dates(ss) & historical_only_dates):
                 if sd not in stale_dates:
@@ -577,18 +689,18 @@ def audit_output_grounding(
                         stale_amounts.append(tag)
                     flags.append(f"stale_amount_in_summary:{tag}")
 
-        # 2b. Find best-matching ACTIVE current proposition sentence(s) for THIS output sentence!
-        #     An unrelated proviso in another sentence is NEVER attached to this output sentence!
         if len(ss) < 12 or not s_toks:
             continue
-        scored = [
-            (_predicate_overlap(s_toks, p), p)
-            for p in current_props
-        ]
-        max_ov = max((sc for sc, _ in scored), default=0)
-        if max_ov <= 0:
+        # Exclude event-conflicting propositions so Order B's caveat never attaches to Order A!
+        non_conf = [p for p in current_props if not _events_conflict(s_events, p.event_ids)]
+        if s_events:
+            exact_ev = [p for p in non_conf if p.event_ids & s_events]
+            if exact_ev:
+                non_conf = exact_ev
+        if not non_conf:
             continue
-        # Only inspect top matching proposition(s) sharing meaningful content tokens with THIS output sentence
+        scored = [(_predicate_overlap(s_toks, p), p) for p in non_conf]
+        max_ov = max((sc for sc, _ in scored), default=0)
         min_req = 2 if len(s_toks) >= 4 else 1
         if max_ov < min_req:
             continue
@@ -597,7 +709,6 @@ def audit_output_grounding(
         for mp in matched_props:
             for qname, src_pat, out_pat in _QUALIFICATION_PATTERNS:
                 if src_pat.search(mp.text) and not out_pat.search(ss):
-                    # Also allow explicit hedging via normalized_facts only for the SAME proposition
                     if qname not in missing_quals:
                         missing_quals.append(qname)
                     flags.append(f"missing_qualification:{qname}")
@@ -609,7 +720,6 @@ def audit_output_grounding(
                     speaker_flags.append(sf)
                 flags.append(sf)
 
-    # 3. Also honor explicit non-binding verifier verdicts paired with binding-holding overclaim in summary
     for v in (verification_verdicts or []):
         role = str(v.get("l2_speaker_role") or "")
         if role in non_binding_v_roles and _OVERCLAIM_HOLDING_RE.search(sum_text):
@@ -631,5 +741,104 @@ def audit_output_grounding(
         speaker_attribution_flags=sorted(set(speaker_flags)),
         flagged_fact_keys=flagged_keys,
         stale_or_wrong_fact_keys=stale_or_wrong_keys,
+        removed_fact_values=removed_vals,
         claim_outcomes=claim_outcomes,
     )
+
+
+def sanitize_summary_against_grounding(
+    *,
+    summary: str,
+    report: FactualGroundingReport,
+    retained_facts: dict[str, Any],
+    retained_normalized_facts: dict[str, Any],
+    active_texts: list[Any],
+    superseded_texts: list[Any] | None = None,
+) -> tuple[str, int]:
+    """Rewrite/remove unsupported, stale, or overclaimed sentences from user-visible `summary`.
+
+    Returns `(grounded_summary, removed_sentence_count)`.
+    """
+    if report.grounded:
+        return summary, 0
+
+    raw_sents = [s.strip() for s in _SENT_SPLIT_RE.split(summary or "") if s.strip()]
+    bad_dates = set(report.stale_dates) | set(report.ungrounded_dates)
+    bad_amount_pairs: set[tuple[str, str]] = set()
+    for tag in [*report.stale_amounts, *report.ungrounded_amounts, *report.currency_mismatches]:
+        parts = tag.split(" ", 1)
+        if len(parts) == 2:
+            bad_amount_pairs.add((parts[0], parts[1]))
+    removed_key_toks: set[str] = set()
+    for rk in report.stale_or_wrong_fact_keys:
+        removed_key_toks.update(_key_tokens(rk))
+    for rv in report.removed_fact_values:
+        # Add only values that aren't ALSO legitimately present on a retained fact,
+        # OR check per-sentence predicate overlap below!
+        bad_dates.update(extract_canonical_dates(rv))
+        bad_amount_pairs.update(extract_currency_amounts(rv))
+
+    retained_key_tok_sets: list[set[str]] = [_key_tokens(k) for k in retained_facts.keys()]
+    wrong_key_tok_sets: list[set[str]] = [_key_tokens(k) for k in report.stale_or_wrong_fact_keys]
+
+    kept_sents: list[str] = []
+    removed_n = 0
+    for ss in raw_sents:
+        s_toks = _content_tokens(ss)
+        s_dates = extract_canonical_dates(ss)
+        s_amts = set(extract_currency_amounts(ss))
+        matches_wrong_key = any(kt and all(_token_matches_sentence(t, s_toks) for t in kt) for kt in wrong_key_tok_sets)
+        matches_retained_only = (
+            not matches_wrong_key
+            and any(kt and all(_token_matches_sentence(t, s_toks) for t in kt) for kt in retained_key_tok_sets)
+        )
+        has_bad_date = bool(s_dates & bad_dates) and not bool(_SUPERSESSION_CUE_RE.search(ss)) and not (matches_retained_only and not (s_dates & (set(report.stale_dates) | set(report.ungrounded_dates))))
+        has_bad_amt = bool(s_amts & bad_amount_pairs) and not bool(_SUPERSESSION_CUE_RE.search(ss)) and not (matches_retained_only and not (s_amts & {tuple(t.split(" ", 1)) for t in [*report.stale_amounts, *report.ungrounded_amounts, *report.currency_mismatches] if " " in t}))
+        has_overclaim = bool(
+            (report.speaker_attribution_flags and _OVERCLAIM_HOLDING_RE.search(ss))
+            or ("unverified_allegation_presented_as_verified" in report.flags and _VERIFICATION_OVERCLAIM_RE.search(ss))
+        )
+        # Re-check individual sentence qualification/grounding against active sources
+        sent_qual_bad = False
+        if report.missing_qualifications and active_texts:
+            s_rep = audit_output_grounding(
+                summary=ss, active_texts=active_texts, superseded_texts=superseded_texts or [],
+            )
+            if s_rep.missing_qualifications or s_rep.stale_dates or s_rep.stale_amounts or s_rep.speaker_attribution_flags:
+                sent_qual_bad = True
+        if has_bad_date or has_bad_amt or has_overclaim or sent_qual_bad:
+            removed_n += 1
+        else:
+            kept_sents.append(ss if ss.endswith((".", "!", "?")) else f"{ss}.")
+
+    if removed_n == 0 and not report.stale_or_wrong_fact_keys and not report.missing_qualifications and not report.speaker_attribution_flags:
+        return summary, 0
+
+    parts: list[str] = []
+    if kept_sents:
+        parts.append(" ".join(kept_sents))
+    elif retained_facts or retained_normalized_facts:
+        # Build concise grounded partial summary strictly from validated retained facts!
+        fact_bits: list[str] = []
+        for fk, fv in retained_facts.items():
+            nf_entry = retained_normalized_facts.get(fk) if isinstance(retained_normalized_facts, dict) else None
+            st_lbl = ""
+            if isinstance(nf_entry, dict) and nf_entry.get("status") in {"uncertain", "alleged", "disputed"}:
+                st_lbl = f" ({nf_entry['status']})"
+            fact_bits.append(f"{fk.replace('_', ' ')}: {fv}{st_lbl}")
+        if fact_bits:
+            parts.append("Validated partial findings: " + "; ".join(fact_bits) + ".")
+
+    if not parts:
+        parts.append("Unable to confirm the requested claims from active authorized evidence.")
+
+    caveat_bits: list[str] = []
+    if removed_n > 0:
+        caveat_bits.append(f"{removed_n} unsupported/stale/overclaimed statement(s) were withheld or removed")
+    if report.missing_qualifications:
+        caveat_bits.append(f"required legal qualification(s) missing ({', '.join(report.missing_qualifications)})")
+    if report.speaker_attribution_flags:
+        caveat_bits.append("unverified or non-binding attribution requires qualification")
+    if caveat_bits:
+        parts.append("Uncertainty notice: " + "; ".join(caveat_bits) + ".")
+    return " ".join(parts), removed_n
