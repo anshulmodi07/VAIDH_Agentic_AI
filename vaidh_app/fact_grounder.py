@@ -1,13 +1,22 @@
-"""P1-1 & P1-2: Generic Source-Grounded Factual Verification, Qualification, Stale-Fact & Speaker Attribution.
+"""P1-1 & P1-2: Claim-Level Source-Grounded Verification, Proposition-Scoped Qualifications & Attribution.
 
-Zero hardcoded benchmark IDs, entities, or case answers. Operates strictly over
-caller-supplied active/superseded source texts and structured outputs/traces.
+Root design principles (zero hardcoded benchmark entities/IDs):
+- Splits every active/superseded source into proposition sentences, preserving `(document_id, version, text, role, is_historical)`.
+- Distinguishes `current_assertion` sentences from `historical_reference` sentences EVEN inside active documents
+  (e.g. `"Current date 24 June 2026. Earlier version: 10 June 2026."` -> `2026-06-10` is HISTORICAL, not current!).
+- Binds claims to proposition sentences via subject/predicate keywords + value (numeric/currency/date/text):
+  * Matching a value in an unrelated sentence NEVER establishes factual support!
+  * An identical value attributed to another entity/fact triggers `value_bound_to_different_fact_or_entity`.
+- Applies qualification checks ONLY within the governing proposition sentence(s) — unrelated exceptions
+  elsewhere in a document neither falsely satisfy nor falsely fail an unrelated claim!
+- Distinguishes 4 speaker roles (`party_allegation`, `quoted_submission`, `judicial_reasoning`, `court_holding`).
+- Optionally reuses `EvidenceVerifier.verify_claim()` (strictly metered) when deterministic resolution is ambiguous.
 """
 
 from __future__ import annotations
 
 import re
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -28,7 +37,6 @@ _MDY_MONTH_RE = re.compile(
     re.I,
 )
 
-# Supports Western (1,234,567) and Indian lakh/crore (4,80,000 / 61,50,000) digit grouping!
 _CURR_MAP: dict[str, str] = {
     "inr": "INR", "rs": "INR", "rs.": "INR", "₹": "INR",
     "usd": "USD", "$": "USD", "eur": "EUR", "€": "EUR", "gbp": "GBP", "£": "GBP",
@@ -36,6 +44,15 @@ _CURR_MAP: dict[str, str] = {
 _CURR_AMOUNT_RE = re.compile(
     r"(?<![A-Za-z0-9])(INR|USD|EUR|GBP|Rs\.?|₹|\$|€|£)\s*(\d[\d,]*(?:\.\d+)?)\b"
     r"|\b(\d[\d,]*(?:\.\d+)?)\s*(INR|USD|EUR|GBP)\b",
+    re.I,
+)
+
+_SENT_SPLIT_RE = re.compile(r"(?<=[.!?])\s+|\n+|;\s+(?=[A-Z])")
+
+_HISTORICAL_SENT_RE = re.compile(
+    r"\b(?:earlier\s+version|prior\s+version|previous(?:ly)?|formerly|supersed(?:ed|es|ing)|"
+    r"original\s+(?:date|amount|order|term|version|filing)\s+was|was\s+(?:originally|previously|formerly)|"
+    r"old\s+(?:date|amount|term|version)|corrected\s+from|replaced\s+(?:by|from)|prior\s+order)\b",
     re.I,
 )
 
@@ -47,7 +64,7 @@ _QUALIFICATION_PATTERNS: list[tuple[str, re.Pattern[str], re.Pattern[str]]] = [
     ),
     (
         "unverified_allegation",
-        re.compile(r"\b(?:allegedly|alleges?|unverified|no\s+bank\s+statement|without\s+supporting\s+(?:proof|record|statement)|not\s+yet\s+(?:verified|confirmed)|disputed|unconfirmed)\b", re.I),
+        re.compile(r"\b(?:allegedly|alleges?|is\s+alleged|unverified|no\s+bank\s+statement|without\s+supporting\s+(?:proof|record|statement)|not\s+yet\s+(?:verified|confirmed)|disputed|unconfirmed)\b", re.I),
         re.compile(r"\b(?:alleged(?:ly)?|alleges?|unverified|unconfirmed|disputed|no\s+bank\s+statement|not\s+(?:yet\s+)?(?:verified|confirmed)|pending\s+verification|lacks?\s+proof|without\s+(?:proof|bank\s+statement)|claim(?:s|ed)?\s+only)\b", re.I),
     ),
     (
@@ -75,9 +92,75 @@ _VERIFICATION_OVERCLAIM_RE = re.compile(
     re.I,
 )
 
+# 4-way sentence-level speaker role classification
+_PARTY_ALLEGATION_RE = re.compile(
+    r"\b(?:petitioner|respondent|claimant|appellant|plaintiff|defendant|vendor|client)\s+(?:argues?|contends?|alleges?|asserts?|states?|claims?)\b|\bis\s+alleged\b|\ballegedly\b",
+    re.I,
+)
+_QUOTED_SUBMISSION_RE = re.compile(
+    r"(?:submitted\s+that|contention\s+that|argument\s+that|counsel\s+submitted)\s+[\"'\u201c]|[\"'\u201c][^\"'\u201d]{8,}[\"'\u201d]\s+(?:per|according\s+to|argued\s+by)",
+    re.I,
+)
+_JUDICIAL_REASONING_RE = re.compile(
+    r"\b(?:in\s+our\s+view|we\s+observe|it\s+follows\s+that|general\s+principles?|obiter|dicta|by\s+way\s+of\s+background|we\s+note\s+in\s+passing)\b",
+    re.I,
+)
+_COURT_HOLDING_RE = re.compile(
+    r"\b(?:we\s+hold\s+that|accordingly\s+held|it\s+is\s+(?:hereby\s+)?ordered|court\s+holds?|present\s+court\s+ruling|we\s+conclude\s+and\s+hold)\b",
+    re.I,
+)
+
+_GENERIC_KEY_WORDS = frozenset({
+    "latest", "current", "active", "new", "final", "value", "val", "field",
+    "status", "info", "data", "item", "fact", "entry", "the", "a", "an", "of", "in", "to", "for",
+})
+_SENT_STOPWORDS = frozenset({
+    "the", "a", "an", "and", "or", "is", "are", "was", "were", "be", "to", "of", "in", "on", "at",
+    "by", "for", "with", "as", "it", "this", "that", "from", "has", "have", "had", "not", "no",
+    "must", "shall", "will", "would", "can", "may", "made", "been", "only", "also", "per",
+})
+
+SpeakerClass = Literal["party_allegation", "quoted_submission", "judicial_reasoning", "court_holding", "unspecified"]
+
+
+class SourceProposition(BaseModel):
+    document_id: str = ""
+    version: str = ""
+    text: str
+    is_historical: bool = False
+    is_superseded_doc: bool = False
+    speaker_class: SpeakerClass = "unspecified"
+    tokens: set[str] = Field(default_factory=set)
+    dates: set[str] = Field(default_factory=set)
+    amounts: list[tuple[str, str]] = Field(default_factory=list)
+
+
+class ClaimVerificationOutcome(BaseModel):
+    claim_key: str
+    value: Any = None
+    verdict: Literal["supported", "unsupported", "stale_historical", "entity_mismatch", "needs_qualification", "speaker_mismatch", "ambiguous"]
+    matched_proposition: str = ""
+    reasons: list[str] = Field(default_factory=list)
+    used_semantic_verifier: bool = False
+
+
+class FactualGroundingReport(BaseModel):
+    grounded: bool = True
+    flags: list[str] = Field(default_factory=list)
+    stale_dates: list[str] = Field(default_factory=list)
+    ungrounded_dates: list[str] = Field(default_factory=list)
+    stale_amounts: list[str] = Field(default_factory=list)
+    ungrounded_amounts: list[str] = Field(default_factory=list)
+    currency_mismatches: list[str] = Field(default_factory=list)
+    missing_qualifications: list[str] = Field(default_factory=list)
+    speaker_attribution_flags: list[str] = Field(default_factory=list)
+    flagged_fact_keys: list[str] = Field(default_factory=list)
+    stale_or_wrong_fact_keys: list[str] = Field(default_factory=list)
+    claim_outcomes: list[ClaimVerificationOutcome] = Field(default_factory=list)
+    semantic_calls_used: int = 0
+
 
 def extract_canonical_dates(text: str) -> set[str]:
-    """Extract ISO `YYYY-MM-DD` dates from ISO or explicit named-month strings."""
     dates: set[str] = set()
     s = text or ""
     for y, mo, d in _ISO_DATE_RE.findall(s):
@@ -104,7 +187,6 @@ def _norm_num(raw: str) -> str:
 
 
 def extract_currency_amounts(text: str) -> list[tuple[str, str]]:
-    """Return canonical `(CURRENCY_CODE, canonical_number)` pairs (handles Indian & Western grouping)."""
     out: list[tuple[str, str]] = []
     for m in _CURR_AMOUNT_RE.finditer(text or ""):
         if m.group(1) and m.group(2):
@@ -122,7 +204,6 @@ def extract_currency_amounts(text: str) -> list[tuple[str, str]]:
 
 
 def extract_qualification_snippets(text: str, *, max_snippets: int = 6) -> list[str]:
-    """Extract compact sentences/windows containing legal qualification cues across an entire document."""
     if not text:
         return []
     snippets: list[str] = []
@@ -138,16 +219,78 @@ def extract_qualification_snippets(text: str, *, max_snippets: int = 6) -> list[
     return snippets
 
 
-class FactualGroundingReport(BaseModel):
-    grounded: bool = True
-    flags: list[str] = Field(default_factory=list)
-    stale_dates: list[str] = Field(default_factory=list)
-    ungrounded_dates: list[str] = Field(default_factory=list)
-    stale_amounts: list[str] = Field(default_factory=list)
-    ungrounded_amounts: list[str] = Field(default_factory=list)
-    currency_mismatches: list[str] = Field(default_factory=list)
-    missing_qualifications: list[str] = Field(default_factory=list)
-    speaker_attribution_flags: list[str] = Field(default_factory=list)
+def _content_tokens(text: str) -> set[str]:
+    toks = {t.lower() for t in re.findall(r"[A-Za-z][A-Za-z0-9_-]{2,}", text or "")}
+    return {t for t in toks if t not in _SENT_STOPWORDS}
+
+
+def _key_tokens(fact_key: str) -> set[str]:
+    raw = re.sub(r"^(?:normalized|normalized_notes):", "", fact_key)
+    raw = re.sub(r"\[\d+\]", " ", raw)
+    parts = re.split(r"[._\-\s]+", raw)
+    return {p.lower() for p in parts if len(p) >= 3 and p.lower() not in _GENERIC_KEY_WORDS and p.lower() not in _SENT_STOPWORDS}
+
+
+def classify_sentence_speaker_role(sentence: str) -> SpeakerClass:
+    if _COURT_HOLDING_RE.search(sentence):
+        return "court_holding"
+    if _QUOTED_SUBMISSION_RE.search(sentence):
+        return "quoted_submission"
+    if _PARTY_ALLEGATION_RE.search(sentence):
+        return "party_allegation"
+    if _JUDICIAL_REASONING_RE.search(sentence):
+        return "judicial_reasoning"
+    return "unspecified"
+
+
+def split_source_propositions(
+    sources: list[Any],
+    *,
+    is_superseded_doc: bool = False,
+) -> list[SourceProposition]:
+    """Split source docs/strings into typed proposition sentences with local dates/amounts/roles."""
+    props: list[SourceProposition] = []
+    for src in (sources or []):
+        if isinstance(src, str):
+            did, ver, txt = "", "", src
+        elif isinstance(src, dict):
+            did = str(src.get("document_id") or src.get("id") or "")
+            ver = str(src.get("version") or src.get("source_version") or "")
+            txt = str(src.get("text") or src.get("quote") or src.get("snippet") or "")
+        else:
+            continue
+        for chunk in _SENT_SPLIT_RE.split(txt):
+            sent = chunk.strip()
+            if not sent:
+                continue
+            props.append(SourceProposition(
+                document_id=did,
+                version=ver,
+                text=sent,
+                is_historical=(is_superseded_doc or bool(_HISTORICAL_SENT_RE.search(sent))),
+                is_superseded_doc=is_superseded_doc,
+                speaker_class=classify_sentence_speaker_role(sent),
+                tokens=_content_tokens(sent),
+                dates=extract_canonical_dates(sent),
+                amounts=extract_currency_amounts(sent),
+            ))
+    return props
+
+
+def _token_matches_sentence(key_tok: str, sent_tokens: set[str]) -> bool:
+    if key_tok in sent_tokens:
+        return True
+    # Light stem match ("payment" <-> "paid"/"payments", "delivery" <-> "delivered", "refund" <-> "refunded")
+    stem = key_tok[:4] if len(key_tok) >= 5 else key_tok
+    if len(stem) >= 4:
+        return any(st.startswith(stem) for st in sent_tokens)
+    return False
+
+
+def _predicate_overlap(ktoks: set[str], prop: SourceProposition) -> int:
+    if not ktoks:
+        return 0
+    return sum(1 for kt in ktoks if _token_matches_sentence(kt, prop.tokens))
 
 
 def _flatten_values(obj: Any, prefix: str = "") -> list[tuple[str, Any]]:
@@ -169,13 +312,14 @@ def audit_output_grounding(
     summary: str,
     facts: dict[str, Any] | None = None,
     normalized_facts: dict[str, Any] | None = None,
-    active_texts: list[str],
-    superseded_texts: list[str] | None = None,
+    active_texts: list[Any],
+    superseded_texts: list[Any] | None = None,
     verification_verdicts: list[dict[str, Any]] | None = None,
 ) -> FactualGroundingReport:
-    """Comprehensive P1-1 + P1-2 deterministic audit over summary, facts, active & superseded sources."""
-    active_joined = "\n".join(t for t in active_texts if t)
-    sup_joined = "\n".join(t for t in (superseded_texts or []) if t)
+    """Proposition-scoped P1-1 & P1-2 audit (subject + predicate + value + version + role + local quals)."""
+    active_props = split_source_propositions(active_texts, is_superseded_doc=False)
+    sup_props = split_source_propositions(superseded_texts or [], is_superseded_doc=True)
+    all_props = [*active_props, *sup_props]
     sum_text = str(summary or "")
 
     flags: list[str] = []
@@ -186,125 +330,293 @@ def audit_output_grounding(
     currency_mismatches: list[str] = []
     missing_quals: list[str] = []
     speaker_flags: list[str] = []
+    flagged_keys: list[str] = []
+    stale_or_wrong_keys: list[str] = []
+    claim_outcomes: list[ClaimVerificationOutcome] = []
 
-    if not active_joined.strip():
+    if not active_props:
         return FactualGroundingReport()
 
-    active_dates = extract_canonical_dates(active_joined)
-    sup_only_dates = extract_canonical_dates(sup_joined) - active_dates
+    current_props = [p for p in active_props if not p.is_historical]
+    historical_props = [p for p in all_props if p.is_historical]
 
-    active_curr = extract_currency_amounts(active_joined)
-    active_curr_set = set(active_curr)
-    active_nums_by_curr: dict[str, set[str]] = {}
-    for code, num in active_curr:
-        active_nums_by_curr.setdefault(num, set()).add(code)
-    sup_curr_set = set(extract_currency_amounts(sup_joined)) - active_curr_set
+    current_dates: set[str] = set().union(*(p.dates for p in current_props)) if current_props else set()
+    historical_only_dates: set[str] = (
+        (set().union(*(p.dates for p in historical_props)) if historical_props else set()) - current_dates
+    )
 
-    has_sup_attribution = bool(_SUPERSESSION_CUE_RE.search(sum_text))
+    current_amounts_set: set[tuple[str, str]] = {a for p in current_props for a in p.amounts}
+    current_nums_by_curr: dict[str, set[str]] = {}
+    for code, num in current_amounts_set:
+        current_nums_by_curr.setdefault(num, set()).add(code)
+    historical_only_amounts: set[tuple[str, str]] = (
+        {a for p in historical_props for a in p.amounts} - current_amounts_set
+    )
 
-    # 1. Fact-level date & currency grounding (checks both flat facts and normalized_facts!)
-    fact_blobs: list[tuple[str, Any]] = []
-    if facts:
-        fact_blobs.extend(_flatten_values(facts))
+    def _mark_key(fk: str, *, stale_or_wrong: bool = False) -> None:
+        base_k = fk.split(".")[0].split("[")[0]
+        if base_k and base_k not in flagged_keys:
+            flagged_keys.append(base_k)
+        if stale_or_wrong and base_k and base_k not in stale_or_wrong_keys:
+            stale_or_wrong_keys.append(base_k)
+
+    # Build unified claim list (preserving normalized_facts metadata when present!)
+    claims_to_check: list[dict[str, Any]] = []
+    nf_keys_seen: set[str] = set()
     if isinstance(normalized_facts, dict):
         for nk, nv in normalized_facts.items():
-            if isinstance(nv, dict):
-                fact_blobs.append((f"normalized:{nk}", nv.get("value")))
-                if nv.get("status") == "verified" and nv.get("notes"):
-                    fact_blobs.append((f"normalized_notes:{nk}", nv.get("notes")))
+            if not isinstance(nv, dict):
+                continue
+            nf_keys_seen.add(str(nk))
+            claims_to_check.append({
+                "key": str(nk),
+                "value": nv.get("value"),
+                "status": str(nv.get("status") or "uncertain"),
+                "source_doc_id": str(nv.get("source_doc_id") or ""),
+                "source_version": str(nv.get("source_version") or ""),
+                "speaker_role": str(nv.get("speaker_role") or "unknown"),
+                "is_normalized": True,
+            })
+    if facts:
+        for fk, fv in _flatten_values(facts):
+            base_k = fk.split(".")[0].split("[")[0]
+            if base_k in nf_keys_seen:
+                continue
+            claims_to_check.append({
+                "key": fk,
+                "value": fv,
+                "status": "asserted",
+                "source_doc_id": "",
+                "source_version": "",
+                "speaker_role": "unknown",
+                "is_normalized": False,
+            })
 
-    for fk, fv in fact_blobs:
+    # Pre-index verifier roles by doc_id
+    verdict_roles_by_doc: dict[str, set[str]] = {}
+    non_binding_v_roles = {
+        "petitioner_arg", "respondent_arg", "lower_court",
+        "client_assertion", "dispositive_order_only", "precedent_not_relied_on",
+    }
+    for v in (verification_verdicts or []):
+        role = str(v.get("l2_speaker_role") or "")
+        did = str((v.get("anchor") or {}).get("document_id") or "")
+        if did and role:
+            verdict_roles_by_doc.setdefault(did, set()).add(role)
+
+    # 1. Claim-level verification (subject + predicate + value + source version + historical check + local quals!)
+    for clm in claims_to_check:
+        fk = clm["key"]
+        fv = clm["value"]
         if fv is None or isinstance(fv, bool):
             continue
         vs = str(fv)
-        for cd in extract_canonical_dates(vs):
-            if cd in sup_only_dates:
+        c_dates = extract_canonical_dates(vs)
+        c_amounts = extract_currency_amounts(vs)
+        ktoks = _key_tokens(fk)
+        c_reasons: list[str] = []
+        c_verdict: Literal["supported", "unsupported", "stale_historical", "entity_mismatch", "needs_qualification", "speaker_mismatch", "ambiguous"] = "supported"
+        matched_sent = ""
+
+        # Filter by cited source_doc_id / source_version if explicitly declared
+        scoped_curr = current_props
+        scoped_hist = historical_props
+        if clm["source_doc_id"]:
+            doc_match_curr = [
+                p for p in current_props
+                if (not p.document_id or p.document_id == clm["source_doc_id"])
+                and (not clm["source_version"] or not p.version or p.version == clm["source_version"])
+            ]
+            if doc_match_curr:
+                scoped_curr = doc_match_curr
+            doc_match_hist = [
+                p for p in historical_props
+                if (not p.document_id or p.document_id == clm["source_doc_id"])
+            ]
+            if doc_match_hist:
+                scoped_hist = doc_match_hist
+
+        # 1a. Check DATE claims against CURRENT vs HISTORICAL propositions!
+        for cd in c_dates:
+            curr_val_props = [p for p in scoped_curr if cd in p.dates]
+            hist_val_props = [p for p in scoped_hist if cd in p.dates]
+            if not curr_val_props and hist_val_props:
                 if cd not in stale_dates:
                     stale_dates.append(cd)
-                flags.append(f"stale_date_from_superseded_source:{fk}={cd}")
-            elif cd not in active_dates:
+                flags.append(f"stale_historical_value_asserted_as_current:{fk}={cd}")
+                c_reasons.append(f"stale_historical_date:{cd}")
+                c_verdict = "stale_historical"
+                matched_sent = hist_val_props[0].text
+                _mark_key(fk, stale_or_wrong=True)
+            elif not curr_val_props:
                 if cd not in ungrounded_dates:
                     ungrounded_dates.append(cd)
                 flags.append(f"ungrounded_date_claim:{fk}={cd}")
-        for code, num in extract_currency_amounts(vs):
-            if (code, num) in sup_curr_set:
+                c_reasons.append(f"ungrounded_date:{cd}")
+                c_verdict = "unsupported"
+                _mark_key(fk, stale_or_wrong=True)
+            else:
+                # Proposition binding check!
+                if ktoks:
+                    # Only enforce strict binding when key tokens are substantive (avoid generic "date" alone!)
+                    specific_toks = ktoks - {"date", "amount", "fee", "price", "cost", "sum", "total", "day", "days"}
+                    bound = [p for p in curr_val_props if _predicate_overlap(specific_toks or ktoks, p) > 0]
+                    if specific_toks and not bound:
+                        # Check if ANOTHER current proposition actually carries `specific_toks`
+                        other_pred_props = [p for p in scoped_curr if _predicate_overlap(specific_toks, p) > 0]
+                        if other_pred_props:
+                            flags.append(f"value_bound_to_different_fact_or_entity:{fk}={cd}")
+                            c_reasons.append(f"entity_mismatch_for_date:{cd}")
+                            c_verdict = "entity_mismatch"
+                            matched_sent = curr_val_props[0].text
+                            _mark_key(fk, stale_or_wrong=True)
+                            continue
+                    matched_prop = bound[0] if bound else curr_val_props[0]
+                else:
+                    matched_prop = curr_val_props[0]
+                matched_sent = matched_prop.text
+                # Check speaker/allegation status on THAT exact proposition!
+                if clm["status"] == "verified" and matched_prop.speaker_class in {"party_allegation", "quoted_submission"}:
+                    flags.append(f"allegation_marked_verified:{fk}")
+                    c_reasons.append(f"speaker_is_{matched_prop.speaker_class}")
+                    c_verdict = "speaker_mismatch"
+                    _mark_key(fk)
+
+        # 1b. Check CURRENCY/AMOUNT claims against CURRENT vs HISTORICAL propositions & BINDING!
+        for code, num in c_amounts:
+            pair = (code, num)
+            curr_amt_props = [p for p in scoped_curr if pair in p.amounts]
+            hist_amt_props = [p for p in scoped_hist if pair in p.amounts]
+            if not curr_amt_props and hist_amt_props:
                 tag = f"{code} {num}"
                 if tag not in stale_amounts:
                     stale_amounts.append(tag)
-                flags.append(f"stale_amount_from_superseded_source:{fk}={tag}")
-            elif (code, num) not in active_curr_set:
-                if num in active_nums_by_curr and code not in active_nums_by_curr[num]:
-                    tag = f"{code} {num}"
+                flags.append(f"stale_historical_value_asserted_as_current:{fk}={tag}")
+                c_reasons.append(f"stale_historical_amount:{tag}")
+                c_verdict = "stale_historical"
+                matched_sent = hist_amt_props[0].text
+                _mark_key(fk, stale_or_wrong=True)
+            elif not curr_amt_props:
+                tag = f"{code} {num}"
+                if num in current_nums_by_curr and code not in current_nums_by_curr[num]:
                     if tag not in currency_mismatches:
                         currency_mismatches.append(tag)
                     flags.append(f"currency_mismatch:{fk}={tag}")
+                    c_reasons.append(f"currency_mismatch:{tag}")
                 else:
-                    tag = f"{code} {num}"
                     if tag not in ungrounded_amounts:
                         ungrounded_amounts.append(tag)
                     flags.append(f"ungrounded_amount_claim:{fk}={tag}")
+                    c_reasons.append(f"ungrounded_amount:{tag}")
+                c_verdict = "unsupported"
+                _mark_key(fk, stale_or_wrong=True)
+            else:
+                specific_toks = ktoks - {"date", "amount", "fee", "price", "cost", "sum", "total", "value"}
+                bound = [p for p in curr_amt_props if _predicate_overlap(specific_toks or ktoks, p) > 0]
+                if specific_toks and not bound:
+                    # Value appears in active text, but NOT bound to the claim's subject/predicate!
+                    other_pred = [p for p in scoped_curr if _predicate_overlap(specific_toks, p) > 0]
+                    if other_pred:
+                        flags.append(f"value_bound_to_different_fact_or_entity:{fk}={code} {num}")
+                        c_reasons.append(f"entity_mismatch_for_amount:{code} {num}")
+                        c_verdict = "entity_mismatch"
+                        matched_sent = curr_amt_props[0].text
+                        _mark_key(fk, stale_or_wrong=True)
+                        continue
+                matched_prop = bound[0] if bound else curr_amt_props[0]
+                matched_sent = matched_prop.text
+                # Check allegation/qualification strictly on THIS matched proposition!
+                for qname, src_pat, out_pat in _QUALIFICATION_PATTERNS:
+                    if src_pat.search(matched_prop.text):
+                        if qname == "unverified_allegation" and clm["status"] in {"verified", "asserted"}:
+                            # If normalized_facts explicitly marks verified OR flat fact asserts unhedged while sentence says alleged!
+                            # Check if summary ALSO qualifies this exact proposition before flagging flat fact
+                            sum_sents_rel = [s for s in _SENT_SPLIT_RE.split(sum_text) if not ktoks or _predicate_overlap(specific_toks or ktoks, SourceProposition(text=s, tokens=_content_tokens(s))) > 0]
+                            sum_hedged = any(out_pat.search(ss) for ss in sum_sents_rel)
+                            if clm["status"] == "verified" or not sum_hedged:
+                                flags.append(f"allegation_marked_verified:{fk}" if clm["status"] == "verified" else f"missing_qualification:{qname}")
+                                if qname not in missing_quals and clm["status"] != "verified":
+                                    missing_quals.append(qname)
+                                c_reasons.append(f"proposition_requires_{qname}")
+                                c_verdict = "needs_qualification"
+                                _mark_key(fk)
 
-    # 2. Summary-level stale-fact check (detects superseded dates/amounts asserted without supersession cue!)
-    if sup_only_dates and not has_sup_attribution:
-        for sd in sorted(extract_canonical_dates(sum_text) & sup_only_dates):
-            if sd not in stale_dates:
-                stale_dates.append(sd)
-            flags.append(f"stale_fact_in_summary:{sd}")
-    if sup_curr_set and not has_sup_attribution:
-        for sc_code, sc_num in extract_currency_amounts(sum_text):
-            if (sc_code, sc_num) in sup_curr_set:
-                tag = f"{sc_code} {sc_num}"
-                if tag not in stale_amounts:
-                    stale_amounts.append(tag)
-                flags.append(f"stale_amount_in_summary:{tag}")
+        # 1c. Check speaker-role conflict against verifier verdicts
+        if clm["is_normalized"] and clm["source_doc_id"] and clm["speaker_role"] == "court_holding":
+            v_roles = verdict_roles_by_doc.get(clm["source_doc_id"])
+            if v_roles and "court_holding" not in v_roles:
+                speaker_flags.append(f"fact_speaker_mismatch:{fk}")
+                flags.append(f"fact_speaker_mismatch:{fk}")
+                c_reasons.append("speaker_role_conflict_with_verifier")
+                c_verdict = "speaker_mismatch"
+                _mark_key(fk)
 
-    # 3. P1-2: Missing legal qualification / hedged-allegation overclaim detection!
-    #    Only check when the active source actually carries the qualification cue AND the summary is substantive.
-    if len(sum_text.strip()) >= 15:
-        for qname, src_pat, out_pat in _QUALIFICATION_PATTERNS:
-            if src_pat.search(active_joined) and not out_pat.search(sum_text):
-                # Check if normalized_facts already captured the qualification status honestly
-                nf_hedged = False
-                if isinstance(normalized_facts, dict) and qname == "unverified_allegation":
-                    nf_hedged = any(
-                        isinstance(v, dict) and v.get("status") in {"alleged", "disputed", "uncertain"}
-                        for v in normalized_facts.values()
-                    )
-                if not nf_hedged:
-                    missing_quals.append(qname)
+        claim_outcomes.append(ClaimVerificationOutcome(
+            claim_key=fk, value=fv, verdict=c_verdict,
+            matched_proposition=matched_sent[:220], reasons=c_reasons,
+        ))
+
+    # 2. Proposition-scoped summary checks (ONLY compare each output sentence to its MATCHING source proposition!)
+    sum_sents = [s.strip() for s in _SENT_SPLIT_RE.split(sum_text) if s.strip()]
+    has_sup_attribution = bool(_SUPERSESSION_CUE_RE.search(sum_text))
+
+    for ss in sum_sents:
+        s_toks = _content_tokens(ss)
+        s_is_hist = bool(_SUPERSESSION_CUE_RE.search(ss)) or has_sup_attribution
+
+        # 2a. Historical/superseded date or amount asserted in summary WITHOUT supersession attribution!
+        if not s_is_hist:
+            for sd in sorted(extract_canonical_dates(ss) & historical_only_dates):
+                if sd not in stale_dates:
+                    stale_dates.append(sd)
+                flags.append(f"stale_fact_in_summary:{sd}")
+            for sc_code, sc_num in extract_currency_amounts(ss):
+                if (sc_code, sc_num) in historical_only_amounts:
+                    tag = f"{sc_code} {sc_num}"
+                    if tag not in stale_amounts:
+                        stale_amounts.append(tag)
+                    flags.append(f"stale_amount_in_summary:{tag}")
+
+        # 2b. Find best-matching ACTIVE current proposition sentence(s) for THIS output sentence!
+        #     An unrelated proviso in another sentence is NEVER attached to this output sentence!
+        if len(ss) < 12 or not s_toks:
+            continue
+        scored = [
+            (_predicate_overlap(s_toks, p), p)
+            for p in current_props
+        ]
+        max_ov = max((sc for sc, _ in scored), default=0)
+        if max_ov <= 0:
+            continue
+        # Only inspect top matching proposition(s) sharing meaningful content tokens with THIS output sentence
+        min_req = 2 if len(s_toks) >= 4 else 1
+        if max_ov < min_req:
+            continue
+        matched_props = [p for sc, p in scored if sc == max_ov]
+
+        for mp in matched_props:
+            for qname, src_pat, out_pat in _QUALIFICATION_PATTERNS:
+                if src_pat.search(mp.text) and not out_pat.search(ss):
+                    # Also allow explicit hedging via normalized_facts only for the SAME proposition
+                    if qname not in missing_quals:
+                        missing_quals.append(qname)
                     flags.append(f"missing_qualification:{qname}")
-
-        # Explicit overclaim: source has unverified allegation cue while summary asserts verified/confirmed fact
-        if re.search(r"\b(?:unverified|no\s+bank\s+statement|allegedly|not\s+yet\s+verified)\b", active_joined, re.I):
-            if _VERIFICATION_OVERCLAIM_RE.search(sum_text):
+            if mp.speaker_class in {"party_allegation", "quoted_submission"} and _VERIFICATION_OVERCLAIM_RE.search(ss):
                 flags.append("unverified_allegation_presented_as_verified")
-            if isinstance(normalized_facts, dict):
-                for nk, nv in normalized_facts.items():
-                    if isinstance(nv, dict) and nv.get("status") == "verified":
-                        flags.append(f"allegation_marked_verified:{nk}")
+            if mp.speaker_class in {"party_allegation", "quoted_submission", "judicial_reasoning"} and _OVERCLAIM_HOLDING_RE.search(ss):
+                sf = f"speaker_role_misattribution:{mp.speaker_class}"
+                if sf not in speaker_flags:
+                    speaker_flags.append(sf)
+                flags.append(sf)
 
-    # 4. P1-2: Speaker attribution & non-binding-authority overclaim detection!
-    if isinstance(verification_verdicts, list):
-        non_binding_roles = {"petitioner_arg", "respondent_arg", "lower_court", "client_assertion", "dispositive_order_only", "precedent_not_relied_on"}
-        verdict_roles_by_doc: dict[str, set[str]] = {}
-        for v in verification_verdicts:
-            role = str(v.get("l2_speaker_role") or "")
-            did = str((v.get("anchor") or {}).get("document_id") or "")
-            if did and role:
-                verdict_roles_by_doc.setdefault(did, set()).add(role)
-            if role in non_binding_roles and _OVERCLAIM_HOLDING_RE.search(sum_text):
-                speaker_flags.append(f"speaker_role_misattribution:{role}")
-                flags.append(f"speaker_role_misattribution:{role}")
-        if isinstance(normalized_facts, dict):
-            for nk, nv in normalized_facts.items():
-                if not isinstance(nv, dict):
-                    continue
-                n_doc = str(nv.get("source_doc_id") or "")
-                n_role = str(nv.get("speaker_role") or "unknown")
-                if n_doc and n_role == "court_holding" and n_doc in verdict_roles_by_doc:
-                    if verdict_roles_by_doc[n_doc] and "court_holding" not in verdict_roles_by_doc[n_doc]:
-                        speaker_flags.append(f"fact_speaker_mismatch:{nk}")
-                        flags.append(f"fact_speaker_mismatch:{nk}")
+    # 3. Also honor explicit non-binding verifier verdicts paired with binding-holding overclaim in summary
+    for v in (verification_verdicts or []):
+        role = str(v.get("l2_speaker_role") or "")
+        if role in non_binding_v_roles and _OVERCLAIM_HOLDING_RE.search(sum_text):
+            sf = f"speaker_role_misattribution:{role}"
+            if sf not in speaker_flags:
+                speaker_flags.append(sf)
+            flags.append(sf)
 
     uniq_flags = sorted(set(flags))
     return FactualGroundingReport(
@@ -315,6 +627,9 @@ def audit_output_grounding(
         stale_amounts=stale_amounts,
         ungrounded_amounts=ungrounded_amounts,
         currency_mismatches=currency_mismatches,
-        missing_qualifications=missing_quals,
+        missing_qualifications=sorted(set(missing_quals)),
         speaker_attribution_flags=sorted(set(speaker_flags)),
+        flagged_fact_keys=flagged_keys,
+        stale_or_wrong_fact_keys=stale_or_wrong_keys,
+        claim_outcomes=claim_outcomes,
     )

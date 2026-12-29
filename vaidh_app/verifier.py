@@ -209,12 +209,13 @@ class EvidenceVerifier:
             "3. legal_relevance: direct|contextual|unrelated|unknown\n"
             "4. precedential_authority: ratio_or_holding|persuasive_or_reasoning|statutory_text|non_binding_submission|lower_court_decision|dispositive_only|unestablished\n"
             "CRITICAL: Do NOT label general reasoning, obiter dicta, statutory excerpts, party submissions, lower-court rulings, "
-            "or bare dispositive orders as `ratio_or_holding`! Flag omitted qualifications or overstatements, "
-            "including any proviso/exception listed in `DOCUMENT_QUALIFICATIONS_OUTSIDE_WINDOW`. "
+            "or bare dispositive orders as `ratio_or_holding`! Flag omitted qualifications or overstatements "
+            "ONLY when a proviso/exception actually governs THIS claim's subject/proposition (ignore unrelated exceptions "
+            "listed in `CANDIDATE_QUALIFICATIONS_OUTSIDE_WINDOW`). "
             "Respond ONLY as JSON with keys: stance, speaker_role, legal_relevance, precedential_authority, overstated (bool), missing_qualifications (list[str]), rationale (str)."
         )
         extra_quals = (
-            "\nDOCUMENT_QUALIFICATIONS_OUTSIDE_WINDOW:\n- " + "\n- ".join(quals_outside)
+            "\nCANDIDATE_QUALIFICATIONS_OUTSIDE_WINDOW (check applicability to THIS claim before flagging):\n- " + "\n- ".join(quals_outside)
             if quals_outside else ""
         )
         user_prompt = (

@@ -213,7 +213,7 @@ def test_p12_verifier_surfaces_late_document_qualification_outside_window(tmp_pa
             v = EvidenceVerifier(resources=CorpusResources(), store=s, llm=llm).verify_claim(
                 claim_id="c_late", claim_text="All travel expenses are reimbursed.", anchor=anchor, actor=actor,
             )
-        assert "DOCUMENT_QUALIFICATIONS_OUTSIDE_WINDOW" in captured[0]
+        assert "CANDIDATE_QUALIFICATIONS_OUTSIDE_WINDOW" in captured[0]
         assert "original receipts are submitted within 15 days" in captured[0]
         assert v.overall_status == "needs_qualification"
         assert v.l2_overstated is True

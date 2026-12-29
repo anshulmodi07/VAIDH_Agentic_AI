@@ -22,6 +22,7 @@ from datetime import datetime, timezone
 import threading
 from typing import Any, Literal
 
+from .fact_grounder import audit_output_grounding
 from .llm import BudgetExhaustedError, MeteredLLMClient
 from .memory import ExperientialLessonGate, build_context_bundle
 from .prompts import STATIC_V1
@@ -947,6 +948,68 @@ class Orchestrator:
             schema_errs.extend(_validate_expected_fact_schema(dict(out.get("facts") or {}), expected_fact_schema))
         out["schema_validation_errors"] = schema_errs
 
+        # P1-1 & P1-2: Active claim-level grounding enforcement INSIDE the agent answer pipeline!
+        # Removes stale/wrong/entity-mismatched values, downgrades unverified allegations from 'verified'
+        # to 'uncertain', and preserves legitimate supported facts for partial answers (0 extra LLM calls!).
+        g_active_srcs = [
+            {"document_id": str(d["document_id"]), "version": str(d["version"]), "text": str(d.get("text") or "")}
+            for d in ctx["documents"]
+        ] + [
+            {"document_id": str(rh.get("document_id") or ""), "version": str(rh.get("source_version") or "clean_v1"), "text": str(rh.get("snippet") or rh.get("text") or "")}
+            for rh in research_hits
+        ]
+        g_sup_srcs = [
+            {"document_id": str(d.get("document_id") or ""), "version": str(d.get("version") or ""), "text": str(d.get("text") or "")}
+            for d in ctx.get("superseded_documents", [])
+        ]
+        g_verdicts = list((investigation_context or {}).get("verification_verdicts") or [])
+        g_rep = audit_output_grounding(
+            summary=str(out.get("summary") or ""),
+            facts=out.get("facts") if isinstance(out.get("facts"), dict) else None,
+            normalized_facts=out.get("normalized_facts") if isinstance(out.get("normalized_facts"), dict) else None,
+            active_texts=g_active_srcs,
+            superseded_texts=g_sup_srcs,
+            verification_verdicts=g_verdicts,
+        )
+        out["grounding_report"] = g_rep.model_dump()
+        grounding_enforced_failure = False
+        if not g_rep.grounded and g_active_srcs:
+            nf_mut = dict(out.get("normalized_facts") or {})
+            facts_mut = dict(out.get("facts") or {})
+            removed_keys: list[str] = []
+            downgraded_keys: list[str] = []
+            for bad_k in g_rep.stale_or_wrong_fact_keys:
+                if bad_k in facts_mut:
+                    facts_mut.pop(bad_k, None)
+                    removed_keys.append(bad_k)
+                if bad_k in nf_mut:
+                    nf_mut.pop(bad_k, None)
+                    if bad_k not in removed_keys:
+                        removed_keys.append(bad_k)
+            for flag_k in g_rep.flagged_fact_keys:
+                if flag_k in g_rep.stale_or_wrong_fact_keys:
+                    continue
+                if flag_k in nf_mut and isinstance(nf_mut[flag_k], dict) and nf_mut[flag_k].get("status") == "verified":
+                    entry_copy = dict(nf_mut[flag_k])
+                    entry_copy["status"] = "uncertain"
+                    entry_copy["notes"] = (str(entry_copy.get("notes") or "") + " [downgraded: grounding/qualification/speaker check]").strip()
+                    nf_mut[flag_k] = entry_copy
+                    downgraded_keys.append(flag_k)
+            out["facts"] = facts_mut
+            out["normalized_facts"] = nf_mut
+            if removed_keys or downgraded_keys or g_rep.missing_qualifications or g_rep.speaker_attribution_flags or g_rep.stale_dates or g_rep.stale_amounts:
+                self._trace(
+                    actor, "grounding_enforced", "grounding", "adjusted",
+                    {"flags": g_rep.flags},
+                    {"removed_keys": removed_keys, "downgraded_keys": downgraded_keys},
+                )
+            if removed_keys or g_rep.stale_dates or g_rep.stale_amounts or g_rep.speaker_attribution_flags or "unverified_allegation_presented_as_verified" in g_rep.flags:
+                grounding_enforced_failure = True
+                if g_rep.flags:
+                    out.setdefault("clarification_questions", []).append(
+                        f"Grounding check flagged unsupported/stale/overclaimed statement(s): {', '.join(g_rep.flags[:4])}."
+                    )
+
         # P0-5: Unified shared receipt verification (action, approval, matter, run_id, mandatory fields!)
         out.setdefault("degraded_nodes", [])
         out.setdefault("skipped_nodes", [])
@@ -982,6 +1045,9 @@ class Orchestrator:
         elif prov.provenance_errors and not (expected_fact_schema and _validate_expected_fact_schema(dict(out.get("facts") or {}), expected_fact_schema)):
             out["outcome"] = "abstained"
             out["outcome_reason"] = "provenance_validation_failed"
+        elif grounding_enforced_failure:
+            out["outcome"] = "abstained"
+            out["outcome_reason"] = "grounding_validation_failed"
         elif schema_errs:
             out["outcome"] = "abstained"
             out["outcome_reason"] = "schema_contract_mismatch"
