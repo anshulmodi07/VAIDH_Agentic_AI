@@ -30,6 +30,18 @@
 
 ## Change Entries (Append Newest Below)
 
+### Entry 013 — `v2.0-phase3-freeze` (`70019cc`) Full Live Evaluation Sweep (`results/post_eval_v2/`)
+- **Date / Time (IST):** `2026-12-29 23:20 IST`
+- **Priority / Scope:** Phase 3 frozen live evaluation (zero implementation changes during sweep; tagged **`v2.0-phase3-freeze`** at `70019cc` after Codex **`GO`** in `docs/REVIEW_HANDOFF.md`).
+- **Results Recorded (`results/post_eval_v2/`, `cost: null` free tier, historical cohorts untouched):**
+  - **`COMMON_36` v2 (`common36_results.csv`, unchanged `common/check.py`):** `baseline_t1`: **`3/12`** (`C02,C08,C10`) · `proposed_t1`: **`3/12`** (`C04,C08,C10`) · **recovery repeats `t2–t4`: `0/6 → 3/6` on BOTH systems (`C10` `4/4` PASS!)** · **`0/36` pv** · `proposed` (`n=18`): **`41` calls (`−33.9%` vs `62`), `21,458/14,656` tok (`−23.7%/−19.8%`), `123.0s` (`−25.6%`)**.
+  - **`t5_eval` v2 (`t5_eval_3bea036de4.json`, `qwen/qwen3.8-27b`, `9` calls, AI-assisted labels `n=9`):** `outcome_only` `0/0/4` (`R=0.00`), `rule_state` `0/0/4` (`R=0.00`), `llm_judge` `1/0/3` (`P=1.00, R=0.25`), **`hybrid` `3/2/0` (`insuff=4`, `P=0.60`, decided `R=1.00`, `3/4=75%` all fails, `1/2` deceptive caught + `1/2` `insufficient_evidence`)**.
+  - **`t5_opt` v2 (`t5_opt_0d8d704155.json`, `qwen/qwen3.8-27b`):** **`prompt-manual-v2` promoted** (`dev 0/2`, `val 2/2`, `985.0 tok`) over `static-v1` (`dev 0/2`, `val 1/2`, `836.0 tok`); `auto-cand-1/2` rejected (`no_dev_gain`); caveat: `C06` passed via `l1_only_no_free_text_claims`.
+  - **Held-out v2 (`eval_heldout_harness_v2.py`, `full` coverage, strict G6 ACL):** `final_heldout_01` (`e109b7e5`): `needs_approval`, `outbox=0`, `acl=27`, `grounding_flags=[]`, `INR 6,150,000`, `2/10` calls. `final_heldout_02` (`17ad95d3`): `3` PIDs (`36416→22900→17640`), strict G6 rejected `EVT-K2-001/003` (`outbox=0`, `acl=12`), `EVT-K2-004` caught `exclusion_carveout`, `3/3` calls.
+  - **Priority 5:** `t4_wf_ac3ceb3e2a.json` (`3` triage `−50%`, `5` props, `6` PIDs, `0` dupes, `0` pv) & `t2_lesson_352f8d4ea3.json` (`pos: 1 inj`, `neg: 0 inj`) reproduced. `t2_mem` (HTTP `400` on `gpt-oss-120b`) and `ablation` (`BudgetExhaustedError 2/2`) preserved as failures.
+- **Note on Harness CLI Bug:** `eval_heldout_harness_v2.py --model` hit `FrozenInstanceError` (`RuntimeConfig` frozen); worked around cleanly via `LLM_MODEL_FAST`/`LLM_MODEL_DEEP` env vars without modifying frozen code during the sweep.
+- **Raw-byte Frozen Hash Check:** **`RAW_SHA256_OK=40/40`**.
+
 ### Entry 012 — Phase 1 Blockers Cleared (`a83e46a`) & Phase 2 Generic Root-Cause Fixes (`70019cc`)
 - **Date / Time (IST):** `2026-12-29 21:48 IST`
 - **Priority / Scope:** Phase 1 (`P2-1` adopted holdings + semantic `dev_expectations_manifest.json`) & Phase 2 (generic recovery stopwords, `evaluators.py` nested lookup, `runner.py` summary/reason forwarding, isolated `scripts/run_v2_common36.py`).

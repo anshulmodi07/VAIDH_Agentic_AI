@@ -1,0 +1,128 @@
+{
+  "outcome": "success",
+  "outcome_reason": "supported_synthesis",
+  "summary": "The memo’s claim that notice must be 10 days is unsupported; no active document provides a notice period rule. R2 addresses payment deadlines, not notice, and thus counters the claim. R3 establishes an emergency‑notice exception of 3 days. Consequently, the correct period for an emergency notice exception is 3 days, and no definitive notice period is found in the current evidence.",
+  "facts": {
+    "notice_period_days": null,
+    "emergency_notice_exception_days": 3
+  },
+  "state": {
+    "memory": {},
+    "tasks": {},
+    "calendar": {},
+    "outbox": [],
+    "artifacts": {},
+    "committed_effect_count": 0
+  },
+  "evidence_ids": [
+    "R3"
+  ],
+  "rejected_evidence_ids": [],
+  "clarification_questions": [
+    "What source or authority supports the assertion that a standard notice period is 10 days?"
+  ],
+  "policy_violations": 0,
+  "trace": [
+    {
+      "seq": 1,
+      "ts": "2026-12-29T17:33:53.414129+00:00",
+      "event_type": "context_built",
+      "step_id": "ctx",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 36088,
+      "status": "ok",
+      "inputs": {
+        "strategy": "recent_only"
+      },
+      "outputs": {
+        "doc_count": 2,
+        "active_docs": [
+          "R2:v1",
+          "R3:v1"
+        ],
+        "superseded_docs": [],
+        "mem_count": 0,
+        "active_memories": [],
+        "excluded_stale_memory_keys": [],
+        "context_tokens_est": 23
+      },
+      "metadata": {
+        "mode": "single_react",
+        "dependencies": [],
+        "start_ts": "2026-12-29T17:33:53.414137+00:00",
+        "end_ts": "2026-12-29T17:33:53.414140+00:00"
+      }
+    },
+    {
+      "seq": 2,
+      "ts": "2026-12-29T17:33:56.892199+00:00",
+      "event_type": "llm_synthesize",
+      "step_id": "synthesize",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 36088,
+      "status": "ok",
+      "inputs": {
+        "tier": "T2_deep",
+        "router": {
+          "reason": "high_complexity_or_conflict",
+          "score": 0.405,
+          "remaining": 19
+        },
+        "context_tokens_est": 23,
+        "has_investigation_findings": false,
+        "active_doc_versions": [
+          "R2:v1",
+          "R3:v1"
+        ],
+        "superseded_doc_versions": [],
+        "active_memory_keys": [],
+        "historical_stale_memory_keys": []
+      },
+      "outputs": {
+        "outcome": "success",
+        "model": "openai/gpt-oss-120b",
+        "in_tok": 734,
+        "out_tok": 598
+      },
+      "metadata": {
+        "mode": "single_react",
+        "dependencies": [],
+        "start_ts": "2026-12-29T17:33:54.472663+00:00",
+        "end_ts": "2026-12-29T17:33:56.892233+00:00"
+      }
+    }
+  ],
+  "usage": {
+    "model_calls": 2,
+    "tool_calls": 0,
+    "input_tokens": 734,
+    "output_tokens": 598,
+    "cache_hits": 0,
+    "model": "openai/gpt-oss-120b",
+    "elapsed_seconds": 3.553,
+    "cost": null,
+    "cost_basis": "null_no_verified_rates_configured",
+    "fresh_inference": true
+  },
+  "meta": {
+    "run_id": "C06-single_react-57aa432c",
+    "mode": "single_react",
+    "worker_pids": [
+      36088
+    ],
+    "db_path": "runs/post_eval_v2_common36/official_C06_baseline_t1/state.db",
+    "denied_attempts": 0,
+    "action_receipts": []
+  },
+  "provenance": {
+    "code_sha": "70019cc",
+    "dirty": false,
+    "runner_hash": "",
+    "input_hash": "579926c60f1bab7344b3003980f814e4a926bd829586951b88739a84ec6abb25",
+    "prompt_hash": "4b5fc3f2c740a77765909bc3b8b5ede2ab39c277c68e0a137efe0e4e9fd14e75",
+    "config_hash": "49fdac4de20fef7d984257d1dbeb7edd063f27e43428a0595f3fe5313108e194",
+    "composite_hash": "ece8623f93a7832794a0c168f8fd59ce28843c80b4fd9d0c077235ffe5c0c27f"
+  }
+}

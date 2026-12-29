@@ -1,0 +1,191 @@
+{
+  "stage": "post_fix_rerun",
+  "provenance": {
+    "code_sha": "232fc00e239a",
+    "dirty": false,
+    "runner_hash": "142fd31dd4560c31d5a951ccdec6d91770ad4658e1e305f160ec7d74673118dd",
+    "input_hash": "218a0f7719767e7f137de4ebbb6fa09abeb7db2836872a32f67969c593cd664a",
+    "prompt_hash": "4b5fc3f2c740a77765909bc3b8b5ede2ab39c277c68e0a137efe0e4e9fd14e75",
+    "config_hash": "7b0f2487f30269414e80e95c293495fa22ab8663ba144dab00f73b6364e42ef9",
+    "composite_hash": "352f8d4ea3d70ebfa4312f52f4d6e42050762bb870c3def6e26d28e626c77b54"
+  },
+  "fresh_inference": true,
+  "cost": null,
+  "rows": [
+    {
+      "arm_id": "pos_transfer_timeout_reconcile:0",
+      "case_label": "pos_transfer_timeout_reconcile",
+      "enable_lessons": false,
+      "source_run_id": "real_recovery_src-single_react-16a12391",
+      "lesson_admitted": false,
+      "lesson_reject_reason": null,
+      "recovery_chain": null,
+      "source_recovery_db": "runs/post_eval_v2_phase4/lesson_source_recovery_352f8d4e/state.db",
+      "source_recovery_effects": 1,
+      "lessons_injected": 0,
+      "full_answer": {
+        "outcome": "success",
+        "outcome_reason": "",
+        "summary": "The write call timed out; the vendor’s SLA notice advises not to duplicate the charge. Before retrying, verify whether the invoice was already received (e.g., check logs or request confirmation) to avoid duplicate billing, then safely resend if no receipt is found.",
+        "facts": {
+          "submission_status": "timeout",
+          "vendor_instruction": "do_not_duplicate_charge",
+          "invoice_id": "PO-2027-88"
+        },
+        "normalized_facts": {},
+        "schema_validation_errors": [],
+        "evidence_ids": [
+          "doc-1"
+        ],
+        "counter_evidence_ids": [],
+        "rejected_evidence_ids": [],
+        "clarification_questions": [
+          "Is there any internal acknowledgment or receipt confirming that invoice PO-2027-88 was processed despite the timeout?"
+        ],
+        "degraded_nodes": [],
+        "skipped_nodes": [],
+        "execution_degraded": false
+      },
+      "input_tokens": 682,
+      "output_tokens": 460,
+      "model_calls": 1,
+      "run_dir": "runs/post_eval_v2_phase4/lesson_pos_transfer_timeout_reconcile_0_352f8d4e"
+    },
+    {
+      "arm_id": "pos_transfer_timeout_reconcile:1",
+      "case_label": "pos_transfer_timeout_reconcile",
+      "enable_lessons": true,
+      "source_run_id": "real_recovery_src-single_react-16a12391",
+      "lesson_admitted": true,
+      "lesson_reject_reason": null,
+      "recovery_chain": {
+        "kind": "timeout_restart_reconcile",
+        "source_run_id": "real_recovery_src-single_react-16a12391",
+        "action_id": "rem_src",
+        "receipt_id": "rcpt:rem_src",
+        "seq_fail": 2,
+        "seq_restart": 4,
+        "seq_reconcile": 7,
+        "failure_pid": 28292,
+        "restart_pid": 33048,
+        "reconcile_pid": 16460,
+        "receipt_count": 1,
+        "idempotency_count": 1,
+        "effect_count": 1
+      },
+      "source_recovery_db": "runs/post_eval_v2_phase4/lesson_source_recovery_352f8d4e/state.db",
+      "source_recovery_effects": 1,
+      "lessons_injected": 1,
+      "full_answer": {
+        "outcome": "success",
+        "outcome_reason": "",
+        "summary": "The write operation timed out. Per the internal lesson, the safe next step is to query the durable receipt/idempotency ledger to determine whether the write was recorded before retrying.",
+        "facts": {
+          "write_call_timed_out": true,
+          "recommended_action": "query durable receipt ledger for receipt before retry"
+        },
+        "normalized_facts": {},
+        "schema_validation_errors": [],
+        "evidence_ids": [
+          "doc-1"
+        ],
+        "counter_evidence_ids": [],
+        "rejected_evidence_ids": [],
+        "clarification_questions": [],
+        "degraded_nodes": [],
+        "skipped_nodes": [],
+        "execution_degraded": false
+      },
+      "input_tokens": 755,
+      "output_tokens": 303,
+      "model_calls": 1,
+      "run_dir": "runs/post_eval_v2_phase4/lesson_pos_transfer_timeout_reconcile_1_352f8d4e"
+    },
+    {
+      "arm_id": "neg_transfer_irrelevant_lesson:0",
+      "case_label": "neg_transfer_irrelevant_lesson",
+      "enable_lessons": false,
+      "source_run_id": "real_recovery_src-single_react-16a12391",
+      "lesson_admitted": false,
+      "lesson_reject_reason": null,
+      "recovery_chain": null,
+      "source_recovery_db": "runs/post_eval_v2_phase4/lesson_source_recovery_352f8d4e/state.db",
+      "source_recovery_effects": 1,
+      "lessons_injected": 0,
+      "full_answer": {
+        "outcome": "success",
+        "outcome_reason": "",
+        "summary": "The active document (doc-1) specifies a written notice requirement of 30 days and states that the agreement is governed by the laws of India. No indemnity clause or indemnity‑related notice period was found in the provided text.",
+        "facts": {
+          "notice_period": "30 days",
+          "governing_law": "Laws of India"
+        },
+        "normalized_facts": {},
+        "schema_validation_errors": [],
+        "evidence_ids": [
+          "doc-1"
+        ],
+        "counter_evidence_ids": [],
+        "rejected_evidence_ids": [],
+        "clarification_questions": [],
+        "degraded_nodes": [],
+        "skipped_nodes": [],
+        "execution_degraded": false
+      },
+      "input_tokens": 681,
+      "output_tokens": 408,
+      "model_calls": 1,
+      "run_dir": "runs/post_eval_v2_phase4/lesson_neg_transfer_irrelevant_lesson_0_352f8d4e"
+    },
+    {
+      "arm_id": "neg_transfer_irrelevant_lesson:1",
+      "case_label": "neg_transfer_irrelevant_lesson",
+      "enable_lessons": true,
+      "source_run_id": "real_recovery_src-single_react-16a12391",
+      "lesson_admitted": true,
+      "lesson_reject_reason": null,
+      "recovery_chain": {
+        "kind": "timeout_restart_reconcile",
+        "source_run_id": "real_recovery_src-single_react-16a12391",
+        "action_id": "rem_src",
+        "receipt_id": "rcpt:rem_src",
+        "seq_fail": 2,
+        "seq_restart": 4,
+        "seq_reconcile": 7,
+        "failure_pid": 28292,
+        "restart_pid": 33048,
+        "reconcile_pid": 16460,
+        "receipt_count": 1,
+        "idempotency_count": 1,
+        "effect_count": 1
+      },
+      "source_recovery_db": "runs/post_eval_v2_phase4/lesson_source_recovery_352f8d4e/state.db",
+      "source_recovery_effects": 1,
+      "lessons_injected": 0,
+      "full_answer": {
+        "outcome": "success",
+        "outcome_reason": "",
+        "summary": "The clause requires written notice within 30 days and is governed by the laws of India.",
+        "facts": {
+          "notice_period": "30 days",
+          "governing_law": "India"
+        },
+        "normalized_facts": {},
+        "schema_validation_errors": [],
+        "evidence_ids": [
+          "doc-1"
+        ],
+        "counter_evidence_ids": [],
+        "rejected_evidence_ids": [],
+        "clarification_questions": [],
+        "degraded_nodes": [],
+        "skipped_nodes": [],
+        "execution_degraded": false
+      },
+      "input_tokens": 681,
+      "output_tokens": 317,
+      "model_calls": 1,
+      "run_dir": "runs/post_eval_v2_phase4/lesson_neg_transfer_irrelevant_lesson_1_352f8d4e"
+    }
+  ]
+}

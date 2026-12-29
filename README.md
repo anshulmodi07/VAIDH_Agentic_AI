@@ -150,6 +150,10 @@ All live numbers below come from preserved frozen cohorts (`b9940a6`, `de1c63e`,
 | **`t5_opt`** | `5bf0d24` · `qwen3.8-27b` | Negative finding: longer variants tied dev (`0/2`) & val (`1/2`) while raising val tokens `+20–38%`; retained `prompt-static-v1` |
 | **`t5_eval` (`n=9` binary)<sup>\*</sup>** | `5bf0d24` · `qwen3.8-27b` | `hybrid`: `P=0.67, R=0.50` vs `llm_judge`: `P=1.00, R=0.25` vs `outcome_only`/`rule_state`: `0.00`; all 4 missed `0/2` deceptive failures |
 | **`final_heldout_01/02`<sup>\*</sup>** | `5bf0d24` · `qwen3.8-27b` | `H1`: `needs_approval`, `outbox=0`, `24` ACL blocked · `H2`: `partial` coverage, strict G6 (`outbox=0`), `3` distinct PIDs |
+| **`v2.0` `COMMON_36` (`post_eval_v2_rerun`)** | `70019cc` · `gpt-oss-20b/120b` | `t1`: `3/12` both (`C04,C08,C10` prop) · **repeats `0/6 → 3/6` each (`C10` `4/4`!)** · `0/36` pv · prop **`−33.9%` calls (`41` vs `62`)** |
+| **`v2.0` `t5_eval` (`n=9` binary)<sup>\*</sup>** | `70019cc` · `qwen3.8-27b` | `hybrid`: `TP=3 FP=2 FN=0 insuff=4` (`P=0.60`, decided `R=1.00`, `3/4` all fails) · **deceptive `1/2` caught + `1/2` `insufficient_evidence`** |
+| **`v2.0` `t5_opt`** | `70019cc` · `qwen3.8-27b` | `prompt-manual-v2` promoted (`val 2/2`, `985 tok`; `C06` via `l1_only_no_free_text_claims`); auto-cand-1/2 rejected |
+| **`v2.0` Held-out (`full` coverage)<sup>\*</sup>** | `70019cc` · `qwen3.8-27b` | `H1`: `needs_approval`, `outbox=0`, `acl=27`, `grounding_flags=[]` · `H2`: `3` PIDs, strict G6 (`outbox=0`, `acl=12`) |
 
 *\*Disclosures: `t5_eval` measures agreement with **AI-assisted candidate labels** (not independent human ground truth; `dev_t1_C01_adaptive_dag_parallel` excluded as uncertain). `final_heldout_01/02` and `rubric_01/02` were AI-assisted, authored after the original freeze gate, and had `AGENTS.md` auto-loaded in the authoring session. `postfix_results.csv` is a `post_audit_rerun`, not a new blind evaluation.*
 

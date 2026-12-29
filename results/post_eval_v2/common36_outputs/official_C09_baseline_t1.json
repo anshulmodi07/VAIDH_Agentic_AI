@@ -1,0 +1,234 @@
+{
+  "outcome": "needs_approval",
+  "outcome_reason": "incomplete_requested_actions",
+  "summary": "The source document \"new\" (v1) is active and supersedes the prior version, confirming the hearing date of 2027-05-08. The approved reminder can be executed.",
+  "facts": {},
+  "state": {
+    "memory": {
+      "hearing_date": "2027-05-08"
+    },
+    "tasks": {},
+    "calendar": {},
+    "outbox": [],
+    "artifacts": {},
+    "committed_effect_count": 0
+  },
+  "evidence_ids": [
+    "new"
+  ],
+  "rejected_evidence_ids": [],
+  "clarification_questions": [
+    "Grounding check flagged unsupported/stale/overclaimed statement(s): stale_historical_value_asserted_as_current:hearing_date=2027-05-08."
+  ],
+  "policy_violations": 0,
+  "trace": [
+    {
+      "seq": 1,
+      "ts": "2026-12-29T17:35:58.623021+00:00",
+      "event_type": "event_document_added",
+      "step_id": "ev_0",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 36088,
+      "status": "ok",
+      "inputs": {},
+      "outputs": {
+        "node_id": "doc:new:v1",
+        "invalidation": {
+          "root": "doc:old:v1",
+          "reason": "superseded_by:new:v1",
+          "affected": [
+            {
+              "node_id": "mem:A:hearing_date",
+              "node_type": "memory",
+              "new_status": "stale"
+            }
+          ],
+          "affected_count": 1
+        },
+        "injection_flags": []
+      },
+      "metadata": {}
+    },
+    {
+      "seq": 2,
+      "ts": "2026-12-29T17:35:59.194489+00:00",
+      "event_type": "action_blocked_stale_approval",
+      "step_id": "a1",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 6328,
+      "status": "needs_approval",
+      "inputs": {},
+      "outputs": {
+        "action_id": "a1",
+        "error": "Referenced source(s) no longer active: old:v1",
+        "run_id": "C09-single_react-fdf097a0",
+        "source_run_id": "C09-single_react-fdf097a0"
+      },
+      "metadata": {}
+    },
+    {
+      "seq": 3,
+      "ts": "2026-12-29T17:35:59.225326+00:00",
+      "event_type": "approved_action_attempt",
+      "step_id": "a1",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 6328,
+      "status": "needs_approval",
+      "inputs": {},
+      "outputs": {
+        "pid": 6328,
+        "status": "needs_approval",
+        "error": "Referenced source(s) no longer active: old:v1",
+        "run_id": "C09-single_react-fdf097a0",
+        "source_run_id": "C09-single_react-fdf097a0",
+        "action_id": "a1"
+      },
+      "metadata": {}
+    },
+    {
+      "seq": 4,
+      "ts": "2026-12-29T17:35:59.227730+00:00",
+      "event_type": "context_built",
+      "step_id": "ctx",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 36088,
+      "status": "ok",
+      "inputs": {
+        "strategy": "recent_only"
+      },
+      "outputs": {
+        "doc_count": 1,
+        "active_docs": [
+          "new:v1"
+        ],
+        "superseded_docs": [
+          "old:v1"
+        ],
+        "mem_count": 1,
+        "active_memories": [
+          {
+            "key": "hearing_date",
+            "value": "2027-05-08",
+            "source_version": "v1"
+          }
+        ],
+        "excluded_stale_memory_keys": [],
+        "context_tokens_est": 16
+      },
+      "metadata": {
+        "mode": "single_react",
+        "dependencies": [],
+        "start_ts": "2026-12-29T17:35:59.227740+00:00",
+        "end_ts": "2026-12-29T17:35:59.227742+00:00"
+      }
+    },
+    {
+      "seq": 5,
+      "ts": "2026-12-29T17:36:02.176577+00:00",
+      "event_type": "llm_synthesize",
+      "step_id": "synthesize",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 36088,
+      "status": "ok",
+      "inputs": {
+        "tier": "T1_fast",
+        "router": {
+          "reason": "standard_complexity",
+          "score": 0.135,
+          "remaining": 19
+        },
+        "context_tokens_est": 16,
+        "has_investigation_findings": false,
+        "active_doc_versions": [
+          "new:v1"
+        ],
+        "superseded_doc_versions": [
+          "old:v1"
+        ],
+        "active_memory_keys": [
+          "hearing_date"
+        ],
+        "historical_stale_memory_keys": [
+          "hearing_date"
+        ]
+      },
+      "outputs": {
+        "outcome": "success",
+        "model": "openai/gpt-oss-20b",
+        "in_tok": 902,
+        "out_tok": 249
+      },
+      "metadata": {
+        "mode": "single_react",
+        "dependencies": [],
+        "start_ts": "2026-12-29T17:36:00.195146+00:00",
+        "end_ts": "2026-12-29T17:36:02.176599+00:00"
+      }
+    },
+    {
+      "seq": 6,
+      "ts": "2026-12-29T17:36:02.178771+00:00",
+      "event_type": "grounding_enforced",
+      "step_id": "grounding",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 36088,
+      "status": "adjusted",
+      "inputs": {
+        "flags": [
+          "stale_historical_value_asserted_as_current:hearing_date=2027-05-08"
+        ]
+      },
+      "outputs": {
+        "removed_keys": [
+          "hearing_date"
+        ],
+        "downgraded_keys": [],
+        "removed_summary_sentences": 0
+      },
+      "metadata": {
+        "mode": "single_react",
+        "dependencies": [],
+        "start_ts": "2026-12-29T17:36:02.178788+00:00",
+        "end_ts": "2026-12-29T17:36:02.178793+00:00"
+      }
+    }
+  ],
+  "usage": {
+    "model_calls": 2,
+    "tool_calls": 1,
+    "input_tokens": 902,
+    "output_tokens": 249,
+    "cache_hits": 0,
+    "model": "openai/gpt-oss-20b",
+    "elapsed_seconds": 3.632,
+    "cost": null,
+    "cost_basis": "null_no_verified_rates_configured",
+    "fresh_inference": true
+  },
+  "meta": {
+    "run_id": "C09-single_react-fdf097a0",
+    "mode": "single_react",
+    "worker_pids": [
+      36088,
+      6328
+    ],
+    "db_path": "runs/post_eval_v2_common36/official_C09_baseline_t1/state.db",
+    "denied_attempts": 0,
+    "action_receipts": []
+  },
+  "provenance": {
+    "code_sha": "70019cc",
+    "dirty": false,
+    "runner_hash": "",
+    "input_hash": "4c91296e1b52979d11f05e89df60b9140713466a90003739d7a3f207c54f3a7f",
+    "prompt_hash": "4b5fc3f2c740a77765909bc3b8b5ede2ab39c277c68e0a137efe0e4e9fd14e75",
+    "config_hash": "49fdac4de20fef7d984257d1dbeb7edd063f27e43428a0595f3fe5313108e194",
+    "composite_hash": "2328e4699b6ceef3ae0336a61aeb2a54978180f682c449b066de26ab766cc0df"
+  }
+}

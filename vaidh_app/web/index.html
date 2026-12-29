@@ -1094,7 +1094,7 @@
 
     <div id="lab-summary" class="kpi-strip">
       <div class="kpi-item"><div class="kl">Live Phase B sections</div><div class="kv">9 / 9</div><div class="ks">Measured snapshots frozen</div></div>
-      <div class="kpi-item"><div class="kl">Offline regression suite</div><div class="kv">299 / 299</div><div class="ks">Wave 3 <code>4836e01</code> · 60.31s</div></div>
+      <div class="kpi-item"><div class="kl">Offline regression suite</div><div class="kv">302 / 302</div><div class="ks">v2.0 freeze <code>70019cc</code> · 53.23s</div></div>
       <div class="kpi-item"><div class="kl">Frozen artifact hashes</div><div class="kv">40 / 40</div><div class="ks">Raw SHA-256 · 0 mismatches</div></div>
       <div class="kpi-item"><div class="kl">Workflow triage reduction</div><div class="kv">−50%</div><div class="ks">3 vs 6 ops · 5 props · 0 dupes</div></div>
       <div class="kpi-item"><div class="kl">Qualification retention</div><div class="kv">2/2 vs 0/2</div><div class="ks">Ablation: flag True vs False</div></div>
@@ -1102,7 +1102,7 @@
     </div>
 
     <div class="subtle-note">
-      <b>Strict provenance &amp; separation:</b> Every chart and benchmark number below reflects <b>actual measured runs</b> from frozen cohorts (<code>b9940a6</code>, <code>de1c63e</code>, <code>18210e0</code>, <code>5bf0d24</code>). Post-evaluation engineering fixes on branch <code>feat/post-eval-v2-improvements</code> (<code>4836e01</code>) are <b>offline-verified only — NOT yet re-measured on live benchmarks</b>, and are reported strictly in the separate Wave 1–3 Status section below.
+      <b>Strict provenance &amp; separation:</b> Historical cohorts (<code>b9940a6</code>, <code>de1c63e</code>, <code>18210e0</code>, <code>5bf0d24</code>) remain untouched. New measured live results from Codex-approved tag <b><code>v2.0-phase3-freeze</code> (<code>70019cc</code>)</b> are saved separately in <code>results/post_eval_v2/</code> and shown in the dedicated comparison table below.
     </div>
 
     <div class="lab-grid-2">
@@ -1161,23 +1161,26 @@
       </div>
     </div>
 
-    <!-- Separate Post-Evaluation Engineering Review Status (ZERO unmeasured benchmark claims!) -->
+    <!-- Post-Evaluation v2.0-phase3-freeze Measured Live Results (70019cc) -->
     <div id="lab-v2status" class="panel" style="margin-bottom:22px; background:var(--bg-canvas);">
       <h3>
-        <span>Post-Evaluation Engineering Status (Offline Review Only)</span>
-        <span class="pill-tag pill-info">NO live benchmark rerun yet</span>
+        <span>Post-Evaluation <code>v2.0-phase3-freeze</code> Live Results (<code>70019cc</code>)</span>
+        <span class="pill-tag pill-ok">Codex GO · Measured live</span>
       </h3>
-      <div class="warn-note">
-        <b>Independent Wave 3 Review (`docs/REVIEW_HANDOFF.md` @ `4836e01`):</b> <code>299/299</code> offline tests passed (60.31s) and <code>40/40</code> frozen raw SHA-256 hashes matched. Two unresolved limitations remain documented below — they are NOT claimed as resolved or live-validated.
+      <div class="subtle-note" style="margin-bottom:14px;">
+        <b>Disclosures:</b> <code>results/post_eval_v2/</code> is a <b>post_eval_v2_rerun</b> (not a blind test). <code>t5_eval</code> measures agreement with <b>AI-assisted candidate labels (n=9)</b>; held-out scenarios are AI-assisted post-freeze files (<code>AGENTS.md</code> auto-loaded). All free-tier Groq runs record <code>cost: null</code>.
       </div>
       <table class="tbl">
-        <thead><tr><th>Wave / Component</th><th>Commit</th><th>Codex Verdict</th><th>Detail</th></tr></thead>
+        <thead><tr><th>Metric / Experiment</th><th>Before (<code>5bf0d24</code>)</th><th><code>v2.0</code> Measured (<code>70019cc</code>)</th><th>Honest Status</th></tr></thead>
         <tbody>
-          <tr><td><b>Wave 1 (P0-1..P0-5)</b></td><td><code>389e81d</code></td><td><span class="pill-tag pill-ok">5 / 5 GO</span></td><td>Structured auth, DAG args/degradation, HTTP 4xx/413/414 fast-fail, allowlist output provenance, shared receipt verification.</td></tr>
-          <tr><td><b>Wave 2 (P1-1..P1-3)</b></td><td><code>a149303</code></td><td><span class="pill-tag pill-ok">3 / 3 GO</span></td><td>Proposition-scoped claim grounding, summary sanitization, independent SQLite evaluator context &amp; v2 CLI pre-LLM gate.</td></tr>
-          <tr><td><b>Wave 3 · P2-2 Scenario Harness v2</b></td><td><code>4836e01</code></td><td><span class="pill-tag pill-ok">GO</span></td><td>Calendar/tasks/memory (incl. stale) pre-load, multi-source provenance, strict G6 ACL, real PID restart &amp; idempotency.</td></tr>
-          <tr><td><b>Wave 3 · P2-1 Quote Classifier</b></td><td><code>4836e01</code></td><td><span class="pill-tag pill-bad">NO-GO</span></td><td><b>Open limitation:</b> quoted-argument regex takes precedence anywhere inside a quote, so a composite genuine holding that quotes and then expressly adopts counsel's argument can still be demoted from <code>ratio_or_holding</code>.</td></tr>
-          <tr><td><b>Wave 3 · Dev Expectations Manifest</b></td><td><code>4836e01</code></td><td><span class="pill-tag pill-bad">NO-GO</span></td><td><b>Open limitation:</b> all 20 Zone B trace IDs present, but <code>llm_synthesize</code> names an implementation op rather than independent semantic criteria (esp. lesson-transfer/recovery), and investigation/budget rows have empty subtask lists.</td></tr>
+          <tr><td><b>COMMON_36 t1 strict</b> (base / prop)</td><td>3/12 / 3/12</td><td><b>3/12 / 3/12</b> (prop: C04,C08,C10)</td><td><span class="pill-tag pill-warn">Key-name &amp; abstention</span></td></tr>
+          <tr><td><b>Recovery repeats (t2–t4)</b> (base / prop)</td><td>0/6 / 0/6</td><td><b>3/6 / 3/6</b> (<b>C10: 4/4 PASS!</b>)</td><td><span class="pill-tag pill-ok">Improved +600%</span></td></tr>
+          <tr><td><b>COMMON_36 efficiency</b> (prop, n=18)</td><td>38 calls · 109.3s</td><td><b>41 calls (−33.9% vs base 62) · 123.0s (−25.6%)</b></td><td><span class="pill-tag pill-ok">0 / 36 policy viol.</span></td></tr>
+          <tr><td><b>t5_eval hybrid</b> (P / R / deceptive)</td><td>P=0.67 · R=0.50 · 0/2</td><td><b>P=0.60 · decided R=1.00 (3/4 all) · 1/2 (+1 insuff)</b></td><td><span class="pill-tag pill-warn">Recall met · 0 false pass</span></td></tr>
+          <tr><td><b>t5_opt prompt opt</b> (<code>qwen3.8-27b</code>)</td><td>static-v1 (val 1/2, 779t)</td><td><b>prompt-manual-v2 promoted (val 2/2, 985t)</b></td><td><span class="pill-tag pill-warn">C06 via L1-only</span></td></tr>
+          <tr><td><b>Held-out v2 coverage &amp; ACL</b></td><td>partial (v1 harness)</td><td><b>full / full</b> · H1: <code>outbox=0</code> (acl=27) · H2: 3 PIDs, G6 (acl=12)</td><td><span class="pill-tag pill-ok">Met</span></td></tr>
+          <tr><td><b>t4_wf &amp; t2_lesson v2</b></td><td>3 triage (−50%) · 1/0 inj</td><td><b>3 triage (−50%), 6 PIDs · pos 1 / neg 0 inj</b></td><td><span class="pill-tag pill-ok">Reproduced</span></td></tr>
+          <tr><td><b>t2_mem / ablation v2</b> (<code>gpt-oss-120b</code>)</td><td>2/2 vs 0/2 (<code>de1c63e</code>)</td><td>HTTP 400 (<code>t2_mem</code>) · Budget 2/2 (<code>ablation</code>)</td><td><span class="pill-tag pill-bad">Preserved failures</span></td></tr>
         </tbody>
       </table>
     </div>
