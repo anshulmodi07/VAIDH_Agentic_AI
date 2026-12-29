@@ -30,6 +30,19 @@
 
 ## Change Entries (Append Newest Below)
 
+### Entry 008 — Frozen Runner Restoration & `run_phase4_matrix_v2.py` Split (`40/40` Raw SHA-256 Restored)
+- **Date / Time (IST):** `2026-12-29 12:25 IST`
+- **Priority / Scope:** Manifest & Cohort Integrity (`scripts/run_phase4_matrix_v2.py`, `scripts/run_phase4_matrix.py`, `tests/test_v2_wave2_r3_summary_and_runner.py`). Zero other implementation changes; `results/frozen_hashes_manifest.json` untouched.
+- **Commit SHA:** **`209071b`** (`209071bdec8ce8b800815229742b64a0e8940fa8`) on `feat/post-eval-v2-improvements` (`main` untouched at `5bf0d24`).
+- **Action Taken:**
+  - Copied the improved P1-3 runner (`714cf3e`) verbatim to **`scripts/run_phase4_matrix_v2.py`** (use this for all post-evaluation v2 runs: e.g. `python scripts/run_phase4_matrix_v2.py --section t5_eval --model qwen/qwen3.8-27b --pace-seconds 22 --confirm-live`).
+  - Restored **`scripts/run_phase4_matrix.py`** to the exact frozen LF byte stream from `5bf0d24` (SHA-256 `05f546bee4530867adab54b70d71ee5dfa75bb3845d243b58ec581e343c86797`).
+  - Updated `tests/test_v2_wave2_r3_summary_and_runner.py` to load `scripts/run_phase4_matrix_v2.py`.
+- **Verification (`0` live LLM calls, `0` protected-answer inspection):**
+  - `python -m pytest tests/ -q` → **`286 passed in 106.45s (0:01:46)`**.
+  - Raw-byte SHA-256 check (`results/frozen_hashes_manifest.json`): **`RAW_SHA256_OK=40 MISMATCH=0 TOTAL=40`**.
+- **Codex Review Status:** **`READY_FOR_REVIEW`** (`209071b` / Wave 2 P1 code `714cf3e`)
+
 ### Entry 007 — Wave 2 Round-3 (P1): Flat-Fact Allegations, Grounded NL Summary Rewriting, Event-Scoped Binding & `run_t5_eval` Independent Context (`8d95e0d` Blockers)
 - **Date / Time (IST):** `2026-12-29 12:14 IST`
 - **Priority / Scope:** **P1-1, P1-2, P1-3** focused blocker remediation (`fact_grounder.py`, `orchestrator.py`, `eval_validation.py`, `scripts/run_phase4_matrix.py`).

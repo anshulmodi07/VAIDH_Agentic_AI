@@ -3,8 +3,8 @@
 **Project:** IIT Kanpur Exploration Lab — VAIDH Agentic AI Developer Assignment
 **Updated Submission Deadline:** **`30 December 2026, 12:00 PM IST`** *(extended from 28 Dec 11:00 AM IST → 29 Dec 12:00 noon IST → 30 Dec 12:00 PM IST)*
 **Agent Roles:** **Antigravity = sole implementation agent** · **Codex = independent reviewer**
-**Current Active Branch:** **`feat/post-eval-v2-improvements`** — Wave 1 (`389e81d`, **`5/5 GO`** by Codex) + Wave 2 Round-3 (P1) committed at **`714cf3e`** (flat-fact allegation checks, grounded NL summary rewriting, event-discriminator isolation for same-entity separate events, `build_independent_eval_context` wired directly into `scripts/run_phase4_matrix.py:run_t5_eval`), **`286/286` pytest passing (`0` live calls)**, **`READY_FOR_REVIEW`** for Codex review (`main` untouched at **`5bf0d24`**; merged UI **`6f3cdb7`** / `17b0fa4`, Codex-cleared core **`de1c63e`**, budget guards **`18210e0`**, `t5_opt` fix **`ef04934`**).
-**Last Updated:** **`2026-12-29 12:14 IST`**
+**Current Active Branch:** **`feat/post-eval-v2-improvements`** — Wave 1 (`389e81d`, **`5/5 GO`** by Codex) + Wave 2 Round-3 (P1) committed at **`714cf3e`** / runner split **`209071b`** (improved runner preserved as `scripts/run_phase4_matrix_v2.py`; frozen `scripts/run_phase4_matrix.py` restored byte-for-byte — **`40/40` raw SHA-256 hashes verified**), **`286/286` pytest passing (`0` live calls)**, **`READY_FOR_REVIEW`** for Codex review (`main` untouched at **`5bf0d24`**; merged UI **`6f3cdb7`** / `17b0fa4`, Codex-cleared core **`de1c63e`**, budget guards **`18210e0`**, `t5_opt` fix **`ef04934`**).
+**Last Updated:** **`2026-12-29 12:25 IST`**
 **Improvement Ledger:** [docs/POST_EVALUATION_IMPROVEMENT_LOG.md](docs/POST_EVALUATION_IMPROVEMENT_LOG.md)
 
 ---

@@ -1,6 +1,27 @@
 # Developer Handoff — Codex Targeted Verification (`docs/DEVELOPER_HANDOFF.md`)
 
-## Wave 2 Round-3 (Focused P1 Remediation) — **`READY_FOR_REVIEW`** (`2026-12-29 12:14 IST`)
+## Wave 2 Round-3 (P1 Remediation + Frozen Runner Restored) — **`READY_FOR_REVIEW`** (`2026-12-29 12:25 IST`)
+
+- **Branch:** `feat/post-eval-v2-improvements` (**NOT merged into `main`** — `main` untouched at `5bf0d24`)
+- **Commit SHAs:**
+  - **Runner split & frozen restoration:** **`209071b`** (`209071bdec8ce8b800815229742b64a0e8940fa8`)
+  - **Wave 2 Round-3 P1 code:** **`714cf3e`** (`714cf3e627cc0434126b36c6028b650849966a30`)
+- **Frozen Runner Resolution:**
+  - Preserved improved runner (with `_attach_independent_eval_context` → `build_independent_eval_context` in `run_t5_eval`) at **`scripts/run_phase4_matrix_v2.py`**.
+  - Restored **`scripts/run_phase4_matrix.py`** to exact frozen LF bytes from `5bf0d24` (SHA-256 `05f546bee4530867adab54b70d71ee5dfa75bb3845d243b58ec581e343c86797`). Original `results/frozen_hashes_manifest.json` untouched.
+  - Updated `tests/test_v2_wave2_r3_summary_and_runner.py` to invoke `scripts/run_phase4_matrix_v2.py`.
+- **Post-Evaluation v2 Runner Command (DO NOT run until Codex approves!):**
+  ```powershell
+  python scripts/run_phase4_matrix_v2.py --section t5_eval --model qwen/qwen3.8-27b --pace-seconds 22 --confirm-live
+  ```
+- **Verification (`0` live LLM calls, `0` protected-answer inspection):**
+  - `python -m pytest tests/ -q` → **`286 passed in 106.45s (0:01:46)`**.
+  - Raw-byte SHA-256 check (`results/frozen_hashes_manifest.json`): **`RAW_SHA256_OK=40 MISMATCH=0 TOTAL=40`**.
+- **Status:** **PAUSED — awaiting Codex review of `209071b` (`714cf3e` P1 implementation) before live evaluation (`results/post_eval_v2/`) or Wave 3 (P2).**
+
+---
+
+## Prior Wave 2 Round-3 (Focused P1 Remediation) — **`714cf3e`** (`scripts/run_phase4_matrix.py` restored in `209071b` above)
 
 - **Branch:** `feat/post-eval-v2-improvements` (**NOT merged into `main`** — `main` untouched at `5bf0d24`)
 - **Code Commit SHA:** **`714cf3e`** (`714cf3e627cc0434126b36c6028b650849966a30`) *(follows `8d95e0d` / docs `9258784`; Wave 1 safety fixes remain `GO`)*
