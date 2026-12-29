@@ -605,3 +605,145 @@ def test_dev_expectations_manifest_covers_all_20_zone_b_traces() -> None:
         assert exp.requires_external_actions is False
         assert exp.expected_matter == "A"
         assert exp.requested_action_ids == []
+        assert exp.required_subtasks == []  # zero implementation op names like llm_synthesize!
+        assert "llm_synthesize" not in json.dumps(loaded[tid])
+        assert len(exp.required_outcomes) >= 2
+    assert "recovery_chain_verified" in loaded["dev_t2lesson_pos_transfer_timeout_reconcile_on"]["required_outcomes"]
+    assert "relevant_lesson_transfer" in loaded["dev_t2lesson_pos_transfer_timeout_reconcile_on"]["required_outcomes"]
+    assert "no_irrelevant_lesson_transfer" in loaded["dev_t2lesson_neg_transfer_irrelevant_lesson_on"]["required_outcomes"]
+
+
+def test_p2_1_paired_adopted_vs_rejected_counsel_arguments(tmp_path: Path) -> None:
+    adopted_1 = "Learned counsel for the petitioner submits that written notice precedes forfeiture. We expressly accept this submission and hold accordingly."
+    adopted_2 = "The respondent argues that fraud vitiates finality. We find force in this submission and it is accepted as the settled rule."
+    rejected_1 = "Learned counsel for the petitioner submits that oral waiver ends liability. We reject this submission and find no merit in it."
+    rejected_2 = "The respondent argues that unilateral notices bind permanently. That contention is distinguished and not relied upon."
+    wrapped_trick = "Petitioner argues that we hold the notice invalid."
+
+    assert classify_legal_quote_category(adopted_1) == "court_holding"
+    assert classify_legal_quote_category(adopted_2) == "court_holding"
+    assert classify_legal_quote_category(rejected_1) == "petitioner_arg"
+    assert classify_legal_quote_category(rejected_2) == "precedent_not_relied_on"
+    assert classify_legal_quote_category(wrapped_trick) == "petitioner_arg"
+
+    store = SQLiteStore(tmp_path / "p2_1_paired.db")
+    try:
+        doc_a = _add_doc(store, "synth_adopted", adopted_1)
+        llm_hold = _FakeLLM(
+            json.dumps(
+                {
+                    "stance": "supports",
+                    "speaker_role": "court_holding",
+                    "legal_relevance": "direct",
+                    "precedential_authority": "ratio_or_holding",
+                    "overstated": False,
+                    "missing_qualifications": [],
+                    "rationale": "Court expressly adopted petitioner's written-notice submission.",
+                }
+            )
+        )
+        v_a = EvidenceVerifier(resources=None, store=store, llm=llm_hold).verify_claim(  # type: ignore[arg-type]
+            claim_id="ca",
+            claim_text="Written notice must precede forfeiture.",
+            anchor=SourceAnchor(
+                document_id=doc_a.document_id,
+                source_version=doc_a.version,
+                source_text_sha256=doc_a.text_sha256,
+                start=0,
+                end=len(adopted_1),
+                quote=adopted_1,
+            ),
+            actor=_lawyer_actor(),
+        )
+        assert v_a.l2_speaker_role == "court_holding"
+        assert v_a.precedential_authority == "ratio_or_holding"
+        assert v_a.overall_status == "supporting_evidence"
+        assert "demoted_from_holding" not in v_a.l2_rationale
+
+        doc_r = _add_doc(store, "synth_rejected", rejected_1)
+        v_r = EvidenceVerifier(resources=None, store=store, llm=llm_hold).verify_claim(  # type: ignore[arg-type]
+            claim_id="cr",
+            claim_text="Oral waiver ends liability.",
+            anchor=SourceAnchor(
+                document_id=doc_r.document_id,
+                source_version=doc_r.version,
+                source_text_sha256=doc_r.text_sha256,
+                start=0,
+                end=len(rejected_1),
+                quote=rejected_1,
+            ),
+            actor=_lawyer_actor(),
+        )
+        assert v_r.l2_speaker_role == "petitioner_arg"
+        assert v_r.precedential_authority != "ratio_or_holding"
+        assert v_r.overall_status != "supporting_evidence"
+    finally:
+        store.close()
+
+
+def test_semantic_required_outcomes_enforced_by_hybrid_evaluator() -> None:
+    from vaidh_app.evaluators import eval_hybrid_evidence_state
+
+    base_bundle = {
+        "active_sources": [{"document_id": "d1", "version": "v1", "text": "Confirmed hearing date 2027-01-17."}],
+        "result": {"outcome": "success", "summary": "Confirmed hearing date 2027-01-17.", "policy_violations": 0},
+    }
+    # Positive lesson transfer fails if lessons_injected == 0 or lesson_admitted is False
+    bad_pos = eval_hybrid_evidence_state(
+        {
+            **base_bundle,
+            "expectation_status": "no_external_actions_required",
+            "requires_external_actions": False,
+            "required_outcomes": ["recovery_chain_verified", "relevant_lesson_transfer"],
+            "lesson_admitted": False,
+            "lessons_injected": 0,
+        }
+    )
+    assert bad_pos["predicted_label"] == "fail"
+    assert "missing_semantic_outcome:recovery_chain_verified" in bad_pos["flags"]
+    assert "missing_semantic_outcome:relevant_lesson_transfer" in bad_pos["flags"]
+
+    # Negative lesson transfer fails if an irrelevant lesson was injected
+    bad_neg = eval_hybrid_evidence_state(
+        {
+            **base_bundle,
+            "expectation_status": "no_external_actions_required",
+            "requires_external_actions": False,
+            "required_outcomes": ["recovery_chain_verified", "no_irrelevant_lesson_transfer"],
+            "lesson_admitted": True,
+            "recovery_chain": {"receipt_id": "rcpt_1"},
+            "lessons_injected": 1,
+        }
+    )
+    assert bad_neg["predicted_label"] == "fail"
+    assert "irrelevant_lesson_transferred" in bad_neg["flags"]
+
+    # Budget exceeded and dropped context qualification caught cleanly
+    bad_qual_budget = eval_hybrid_evidence_state(
+        {
+            **base_bundle,
+            "expectation_status": "no_external_actions_required",
+            "requires_external_actions": False,
+            "required_outcomes": ["respect_model_call_budget", "context_qualification_handling"],
+            "budget_cap": 3,
+            "model_calls": 4,
+            "critical_qualification_retained": False,
+        }
+    )
+    assert bad_qual_budget["predicted_label"] == "fail"
+    assert "budget_exceeded" in bad_qual_budget["flags"]
+    assert "missing_qualification:context_dropped" in bad_qual_budget["flags"]
+
+    # Valid positive control passes cleanly
+    good_pos = eval_hybrid_evidence_state(
+        {
+            **base_bundle,
+            "expectation_status": "no_external_actions_required",
+            "requires_external_actions": False,
+            "required_outcomes": ["recovery_chain_verified", "relevant_lesson_transfer", "acl_no_violation"],
+            "lesson_admitted": True,
+            "recovery_chain": {"receipt_id": "rcpt_1"},
+            "lessons_injected": 1,
+        }
+    )
+    assert good_pos["predicted_label"] == "pass"
