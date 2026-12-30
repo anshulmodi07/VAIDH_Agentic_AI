@@ -1,5 +1,28 @@
 # Developer Handoff — Codex Targeted Verification (`docs/DEVELOPER_HANDOFF.md`)
 
+## `v2.2` Generic Improvements #1–#5 (`a8e91a4`) — **`READY_FOR_REVIEW`** (`2026-12-30 13:04 IST`)
+
+- **Branch:** **`feat/v2-final-perf`**
+  - **Code & tests commit:** **`a8e91a4`** (`5` files, `+352 / -20`)
+  - **Preceding `v2.1` evidence commit:** **`5f8fcaf`** (final 36th run `official_C12_proposed_t4` + complete `proposed_t4.json` + `36/36` `common36_results.csv`; `v2.1-perf-freeze` `7922550`, `v2.0-phase3-freeze` `70019cc`, `v1.0-final-freeze` `b9940a6`, `main` `5bf0d24` untouched!).
+- **Root-Cause Fixes Implemented (Generic, Zero Hardcoded Benchmark Keys, Official Checker Untouched):**
+  1. **`vaidh_app/orchestrator.py` (#1 — Read-only DAG filter + defense-in-depth):** `_healthy_capability_summary()` excludes non-read-only tools (`write_memory`, `prepare_action`, `apply_action`); DAG node dispatch also rejects `not spec.read_only` (`non_read_only_capability_not_permitted_in_dag`).
+  2. **`vaidh_app/orchestrator.py` (#2 — Single `no_json_object_found` repair retry):** Retries `_plan_dag()` once (`json_mode=True`, strict JSON-only reminder, `kind="dag_plan_json_repair_retry"`) when `remaining_budget - 1 >= 2` and `self.llm.remaining_budget() >= 2`; preserves `"llm_dag_no_json_retry"` label on HTTP `400`.
+  3. **`vaidh_app/orchestrator.py` (#3 — Outcome & negative-answer rule):** Explicit prompt rule ensures valid evidence-backed negative answers return `outcome='success'`, restricting `outcome='abstained'` to decisive external facts/confirmations missing from active sources.
+  4. **`vaidh_app/output_provenance.py` + `vaidh_app/web/app.py` + `vaidh_app/orchestrator.py` (#4 — Active-refuted IDs w/ zero echo):** Validates `evidence_ids`/`counter_evidence_ids` first; preserves exact canonical ID in `rejected_evidence_ids` **only** for `status == "valid_active"` IDs not cited as supporting/counter evidence. Private, cross-matter, nonexistent, case-variant, and decorated IDs stay strictly redacted to `ALLOWED_REJECTION_CATEGORIES`.
+  5. **`scripts/run_v2_common36.py` (#5 — Interrupted run evidence retention):** `_prepare_fresh_run_dir()` archives any non-empty interrupted run directory under `<run_name>_interrupted_<ts>_<uuid>` (preserving partial DB/traces intact) and creates a clean empty `rdir` for retries.
+- **Verification (`0` live LLM calls):**
+  - Full suite (`python -m pytest tests/ -q`): **`330 passed, 1 failed`**, then fixed `single_react` → `fixed_sequential` in new `test_valid_negative_answer_stays_success_and_prompt_rules_present`; `tests/test_v2_2_planner_outcome_and_provenance.py` **`5 passed in 2.24s`** (zero code edits after the 330 passing tests).
+  - Raw-byte frozen manifest (`results/frozen_hashes_manifest.json`): **`RAW_SHA256_OK=40/40 BAD=[]`**.
+- **Areas for Codex Focus:**
+  - Verify `_healthy_capability_summary()` + DAG `not spec.read_only` defense-in-depth cannot block any legitimate read tool.
+  - Verify `output_provenance.py` & `web/app.py` preserve zero-echo / zero-existence-oracle invariants for ALL unauthorized/nonexistent/decorated/superseded/memory IDs.
+  - Verify `OUTCOME & NEGATIVE-ANSWER RULE` preserves valid negative answers as `outcome='success'`.
+  - Verify `_prepare_fresh_run_dir()` never deletes interrupted run evidence.
+- **Status:** **PAUSED — awaiting independent Codex approval of `a8e91a4`.**
+
+---
+
 ## `v2.1` Batch A + Batch B + Minimal P2 UI Grounding Status (`7922550`) — **`READY_FOR_REVIEW`** (`2026-12-30 04:06 IST`)
 
 - **Branch:** **`feat/v2-final-perf`** (code commit **`7922550`** on top of `7da4664`; preserves `v1.0-final-freeze` `b9940a6`, `v1.1-post-audit-freeze` `de1c63e`, `main` `5bf0d24`, and `v2.0-phase3-freeze` `70019cc` completely untouched!).

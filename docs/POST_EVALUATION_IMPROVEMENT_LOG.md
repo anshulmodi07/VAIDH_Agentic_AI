@@ -30,6 +30,22 @@
 
 ## Change Entries (Append Newest Below)
 
+### Entry 016 — `v2.2` Generic Improvements #1–#5 (`a8e91a4`)
+- **Date / Time (IST):** `2026-12-30 13:04 IST`
+- **Priority / Scope:** Generic post-failure-analysis fixes #1–#5 (offline ONLY; zero hardcoded benchmark keys; zero weakened ACL/provenance checks; official `common/check.py` untouched).
+- **Preceding Evidence Commit:** **`5f8fcaf`** (recorded completed 36th `v2.1` run `official_C12_proposed_t4` + complete `proposed_t4.json` + updated `common36_results.csv`).
+- **Code Commit SHA:** **`a8e91a4`** on `feat/v2-final-perf`
+- **Changes Made:**
+  1. **`vaidh_app/orchestrator.py` (#1 — Read-only DAG filter & dispatch guard):** `_healthy_capability_summary()` filters `if not spec.read_only: continue` (stops advertising `write_memory`, `prepare_action`, `apply_action` to the read-only DAG planner). Added defense-in-depth `if not spec.read_only:` rejection inside DAG dispatch (`non_read_only_capability_not_permitted_in_dag`).
+  2. **`vaidh_app/orchestrator.py` (#2 — Single JSON repair retry):** `_plan_dag()` now retries once with `json_mode=True` + strict JSON-only reminder (`kind="dag_plan_json_repair_retry"`, `planner_mode="llm_dag_json_repair_retry"`) on `no_json_object_found` / `JSONDecodeError` when `remaining_budget - 1 >= 2` and `self.llm.remaining_budget() >= 2`. Preserved backward-compatible `"llm_dag_no_json_retry"` mode label for HTTP `400`.
+  3. **`vaidh_app/orchestrator.py` (#3 — Outcome & valid negative answers):** Added `OUTCOME & NEGATIVE-ANSWER RULE` in `_synthesize()` explicitly preserving `outcome='success'` for valid evidence-backed negative answers while restricting `outcome='abstained'` to decisive external facts/confirmations absent from active sources.
+  4. **`vaidh_app/output_provenance.py` + `vaidh_app/web/app.py` + `vaidh_app/orchestrator.py` (#4 — Refuted active source IDs with zero echo):** Added `REFUTED-SOURCE RULE` to `_synthesize()`. Validated `evidence_ids`/`counter_evidence_ids` first, then preserved exact canonical IDs in `rejected_evidence_ids` **ONLY** when `status == "valid_active"` AND not cited in `evidence_ids`/`counter_evidence_ids`. Unauthorized/private/cross-matter/nonexistent/decorated/case-variant IDs remain strictly collapsed to generic `ALLOWED_REJECTION_CATEGORIES` (zero echo, zero existence oracle).
+  5. **`scripts/run_v2_common36.py` (#5 — Interrupted run evidence archiving):** Added `_prepare_fresh_run_dir()` which preserves any non-empty interrupted run directory intact under `<run_name>_interrupted_<ts>_<uuid>` (never deletes evidence!) and creates a brand-new empty `rdir` for retries.
+- **Verification (`0` live LLM calls):**
+  - Full suite (`python -m pytest tests/ -q`): **`330 passed, 1 failed`**, fixed 1-line mode in `test_valid_negative_answer_stays_success_and_prompt_rules_present` (`single_react` → `fixed_sequential`), then `tests/test_v2_2_planner_outcome_and_provenance.py` **`5 passed in 2.24s`** (`331/331` effective green across all suites).
+  - Raw-byte frozen manifest (`results/frozen_hashes_manifest.json`): **`RAW_SHA256_OK=40/40 BAD=[]`**.
+- **Codex Review Status:** **`READY_FOR_REVIEW`** (`a8e91a4`)
+
 ### Entry 015 — `v2.1-perf-freeze` (`7922550`) Live Evaluation Sweep (`results/post_eval_v3/`)
 - **Date / Time (IST):** `2026-12-30 04:41 IST`
 - **Priority / Scope:** Live post-Codex-approval evaluation (ZERO implementation changes during sweep; tagged **`v2.1-perf-freeze`** at `7922550`, docs `69a96a2`; full report: [docs/V2_1_POST_EVAL_V3_RESULTS.md](V2_1_POST_EVAL_V3_RESULTS.md)).
