@@ -501,14 +501,27 @@ class Orchestrator:
                 units.append("citations")
             return {"planner_mode": "budget_compact", "units": units, "need_research": include_public_research, "subtasks": ["synthesize"], "clarification_needed": False}
 
+        allowed_cap_ids = {c["id"] for c in caps}
+        unit_clause = (
+            "Allowed corpus `units` (ONLY for public research; inside `subtasks[].capability`, prefix them as `unit:<name>` matching `healthy_capabilities`): "
+            "metadata, document_type, ner, citations, rhetorical_roles, extractive_summaries, abstractive_summaries, conclusions."
+            if include_public_research
+            else "Public research and corpus NLP units are DISABLED for this request: emit `units: []` and NEVER put `unit:*` or bare unit names in `subtasks[].capability`."
+        )
         sys_p = (
             "You are a legal DAG planner. Given the GOAL, active document inventory, and HEALTHY capabilities, "
-            "emit a minimal executable task DAG (select ONLY healthy capabilities that genuinely help!). "
-            "For `read_document` args, pass {\"document_id\": ..., \"version\": ...} as separate fields (never concatenate id:version). "
+            "emit a minimal executable task DAG.\n"
+            "STRICT CAPABILITY ALLOWLIST: EVERY `subtasks[].capability` MUST be an exact `id` string copied verbatim from `healthy_capabilities`. "
+            "NEVER invent tool names (e.g. `extract_dates`, `summarize`, `make_checklist`) and NEVER omit required prefixes.\n"
+            "SYNTHESIS AWARENESS: Document summarization, synthesis, analysis, chronology comparison, and checklist generation are performed "
+            "AUTOMATICALLY by the synthesis stage after reading sources. NEVER set `clarification_needed=true` merely because no explicit "
+            "`summarize`, `checklist`, or `extract` tool appears in `healthy_capabilities`. Set `clarification_needed=true` ONLY when essential "
+            "matter facts, document versions, or user instructions are genuinely missing or ambiguous.\n"
+            "For `read_document` args, pass {\"document_id\": ..., \"version\": ...} as separate fields (never concatenate id:version).\n"
             "Respond ONLY JSON: {\"need_research\": bool, \"units\": [str], "
             "\"subtasks\": [{\"id\": str, \"capability\": str, \"depends_on\": [str], \"args\": dict}], "
-            "\"parallel_groups\": [[str]], \"clarification_needed\": bool, \"rationale\": str}. "
-            "Allowed unit names: metadata, document_type, ner, citations, rhetorical_roles, extractive_summaries, abstractive_summaries, conclusions."
+            "\"parallel_groups\": [[str]], \"clarification_needed\": bool, \"rationale\": str}.\n"
+            f"{unit_clause}"
         )
         user_p = json.dumps({
             "goal": goal[:800],
@@ -516,6 +529,31 @@ class Orchestrator:
             "active_memories": [m["key"] for m in ctx_bundle["memories"]],
             "healthy_capabilities": caps,
         }, ensure_ascii=False)
+
+        def _validate_subtasks(raw_list: list[Any]) -> tuple[list[Any], list[dict[str, str]], list[str]]:
+            cleaned: list[Any] = []
+            invalid: list[dict[str, str]] = []
+            prefixed: list[str] = []
+            for st in list(raw_list or [])[:5]:
+                if not isinstance(st, dict) or not st.get("capability"):
+                    cleaned.append(st)
+                    continue
+                st_copy = dict(st)
+                raw_cap = str(st_copy["capability"]).strip()
+                if raw_cap in allowed_cap_ids:
+                    st_copy["capability"] = raw_cap
+                elif include_public_research and f"unit:{raw_cap}" in allowed_cap_ids:
+                    st_copy["capability"] = f"unit:{raw_cap}"
+                    prefixed.append(f"{raw_cap}->unit:{raw_cap}")
+                elif self.resources.registry.get(raw_cap) is None:
+                    # Truly unknown / hallucinated capability (e.g. `extract_dates`, bare `extractive_summaries`
+                    # when public research is disabled) -> eligible for bounded 1-call repair!
+                    # Registered-but-disallowed caps (`bm25:judgments` w/ research off, `prepare_action`,
+                    # `apply_action`) go straight to deterministic DAG fail-closed rejection (0 extra LLM calls).
+                    invalid.append({"id": str(st_copy.get("id") or "?"), "capability": raw_cap})
+                cleaned.append(st_copy)
+            return cleaned, invalid, prefixed
+
         t0 = _utc_iso()
         retry_mode: str | None = None
         try:
@@ -543,11 +581,46 @@ class Orchestrator:
                     retry_mode = "json_repair_retry"
                 else:
                     raise
+
+            clean_subtasks, invalid_subtasks, prefixed_caps = _validate_subtasks(parsed.get("subtasks") or [])
+            # Bounded 1-call automatic repair when planner emits unknown/disallowed capabilities.
+            # NEVER silently drop invalid subtasks: if invalid capabilities remain after repair, keep
+            # them intact so DAG dispatch still surfaces `unknown_capability` / `degraded_execution`.
+            if invalid_subtasks and retry_mode is None and (remaining_budget - 1) >= 2 and self.llm.remaining_budget() >= 2:
+                cap_repair_payload = json.dumps({
+                    "goal": goal[:800],
+                    "active_docs": [{"document_id": d["document_id"], "version": d["version"]} for d in ctx_bundle["documents"]],
+                    "active_memories": [m["key"] for m in ctx_bundle["memories"]],
+                    "allowed_capability_ids": sorted(allowed_cap_ids),
+                    "rejected_subtasks": invalid_subtasks,
+                    "previous_plan": parsed,
+                }, ensure_ascii=False)
+                cap_repair_sys = (
+                    sys_p
+                    + "\nCAPABILITY REPAIR: Your previous plan included invalid/unavailable capability name(s) listed in `rejected_subtasks`. "
+                    "Emit a corrected JSON DAG using ONLY exact strings from `allowed_capability_ids`. "
+                    "Do NOT include invented summarization/extraction steps — the synthesis stage handles them after reading sources. "
+                    "If the user's request genuinely requires an unavailable external capability, keep `clarification_needed=true` and explain."
+                )
+                try:
+                    rep_resp = self.llm.complete(system_prompt=cap_repair_sys, user_prompt=cap_repair_payload, tier="T1_fast", json_mode=True, kind="dag_plan_cap_repair_retry")
+                    rep_parsed = _extract_json_object(rep_resp.text)
+                    rep_subtasks, rep_invalid, rep_prefixed = _validate_subtasks(rep_parsed.get("subtasks") or [])
+                    parsed = rep_parsed
+                    clean_subtasks = rep_subtasks
+                    invalid_subtasks = rep_invalid
+                    prefixed_caps.extend(rep_prefixed)
+                    retry_mode = "cap_repair_retry"
+                except BudgetExhaustedError:
+                    raise
+                except Exception:
+                    retry_mode = "cap_repair_failed"
+
             valid_units = {"metadata", "document_type", "ner", "citations", "rhetorical_roles", "extractive_summaries", "abstractive_summaries", "conclusions"}
-            # Guard: keep only healthy, valid units present in registry!
+            # Guard: keep only healthy, valid units present in registry (and empty when public research is disabled)!
             chosen_units = [
                 u for u in (parsed.get("units") or [])
-                if u in valid_units and self.resources.registry.resolve_with_fallback(f"unit:{u}")[0] == f"unit:{u}"
+                if include_public_research and u in valid_units and self.resources.registry.resolve_with_fallback(f"unit:{u}")[0] == f"unit:{u}"
             ][:4]
             if include_public_research and not chosen_units and "summary" not in parsed:
                 chosen_units = ["metadata", "conclusions"]
@@ -555,12 +628,18 @@ class Orchestrator:
                 "planner_mode": f"llm_dag_{retry_mode}" if retry_mode else "llm_dag",
                 "need_research": bool(parsed.get("need_research", include_public_research)) and include_public_research,
                 "units": chosen_units,
-                "subtasks": list(parsed.get("subtasks", []))[:5],
+                "subtasks": clean_subtasks,
                 "parallel_groups": list(parsed.get("parallel_groups", [])),
                 "clarification_needed": bool(parsed.get("clarification_needed", False)),
                 "rationale": str(parsed.get("rationale", ""))[:240],
+                "invalid_subtasks": invalid_subtasks,
+                "prefixed_capabilities": prefixed_caps,
             }
-            self._trace(actor, "dag_planned", "plan", f"ok_{retry_mode}" if retry_mode else "ok", {"caps_count": len(caps)}, plan, start_ts=t0)
+            trace_status = (
+                "degraded_invalid_capabilities" if invalid_subtasks
+                else (f"ok_{retry_mode}" if retry_mode else "ok")
+            )
+            self._trace(actor, "dag_planned", "plan", trace_status, {"caps_count": len(caps)}, plan, start_ts=t0)
             return plan
         except (BudgetExhaustedError, Exception) as exc:
             self._trace(actor, "dag_planned", "plan", "fallback_compact", {}, {"error": str(exc)}, start_ts=t0)
