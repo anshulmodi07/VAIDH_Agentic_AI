@@ -148,17 +148,7 @@ def validate_output_provenance(
             permitted_sup_base=permitted_sup_base,
         )
 
-    # 1. Sanitize pre-existing LLM-supplied rejected_evidence_ids (NEVER echo arbitrary strings!)
-    for raw_r in (out.get("rejected_evidence_ids") or []):
-        status, cat = _check(str(raw_r or ""))
-        if status == "valid_active":
-            # Model falsely claimed an active permitted source was rejected — keep generic bucket only
-            _add_unique(rej_acc, REJECTED_UNRECOGNIZED_OR_UNAUTH)
-        else:
-            _add_unique(rej_acc, cat)
-        rej_count += 1
-
-    # 2. Validate evidence_ids and counter_evidence_ids strictly against allowlist
+    # 1. Validate evidence_ids and counter_evidence_ids strictly against allowlist
     def _validate_list(raw_ids: list[Any]) -> list[str]:
         nonlocal rej_count
         clean: list[str] = []
@@ -173,6 +163,20 @@ def validate_output_provenance(
 
     clean_ev = _validate_list(list(out.get("evidence_ids") or []))
     clean_cev = _validate_list(list(out.get("counter_evidence_ids") or []))
+
+    # 2. Sanitize pre-existing LLM-supplied rejected_evidence_ids (ZERO echo for unauthorized/unknown IDs!).
+    # Preserve exact canonical ID ONLY when it is strictly inside the actor's already-authorized active
+    # inventory AND not cited in evidence_ids/counter_evidence_ids (e.g., active rule evaluated & refuted).
+    for raw_r in (out.get("rejected_evidence_ids") or []):
+        status, cat = _check(str(raw_r or ""))
+        if status == "valid_active":
+            if cat not in clean_ev and cat not in clean_cev:
+                _add_unique(rej_acc, cat)
+            else:
+                _add_unique(rej_acc, REJECTED_UNRECOGNIZED_OR_UNAUTH)
+        else:
+            _add_unique(rej_acc, cat)
+        rej_count += 1
 
     # 3. Validate normalized_facts[*] strictly against allowlist; strip invalid from BOTH dicts!
     raw_nf = out.get("normalized_facts") or {}

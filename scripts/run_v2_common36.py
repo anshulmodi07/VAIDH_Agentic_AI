@@ -18,7 +18,21 @@ import subprocess
 import sys
 import tempfile
 import time
+import uuid
+from datetime import datetime
 from pathlib import Path
+
+
+def _prepare_fresh_run_dir(runs_base: Path, run_name: str) -> tuple[Path, Path | None]:
+    """Return a clean empty `rdir`, archiving any prior interrupted directory intact (NEVER deleting evidence!)."""
+    rdir = runs_base / run_name
+    archived: Path | None = None
+    if rdir.exists() and any(rdir.iterdir()):
+        ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+        archived = runs_base / f"{run_name}_interrupted_{ts}_{uuid.uuid4().hex[:6]}"
+        rdir.rename(archived)
+    rdir.mkdir(parents=True, exist_ok=True)
+    return rdir, archived
 
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
@@ -102,7 +116,6 @@ def main() -> None:
         sys_label = "baseline" if mode == "single_react" else "proposed"
         run_name = f"official_{cid}_{sys_label}_t{trial}"
         rdir = runs_base / run_name
-        rdir.mkdir(parents=True, exist_ok=True)
         out_json = out_dir / f"{run_name}.json"
         fp = build_run_fingerprint(
             input_payload=case,
@@ -114,6 +127,9 @@ def main() -> None:
             print(f"[{idx:02d}/36] SKIP fingerprint-matched {run_name}", flush=True)
             res = json.loads(out_json.read_text(encoding="utf-8"))
         else:
+            rdir, archived_dir = _prepare_fresh_run_dir(runs_base, run_name)
+            if archived_dir is not None:
+                print(f"[{idx:02d}/36] ARCHIVED interrupted dir -> {archived_dir.name} (fresh retry dir created)", flush=True)
             t0 = time.monotonic()
             try:
                 res = run_common_case(case, mode=mode, run_dir=rdir, use_llm_cache=False)

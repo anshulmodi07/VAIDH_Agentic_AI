@@ -354,6 +354,13 @@ class Orchestrator:
             "NEVER present `insufficient_evidence`, `needs_qualification`, `persuasive_or_reasoning`, `non_binding_submission`, "
             "`lower_court_decision`, or `dispositive_only` items as binding court holdings! Explicitly state speaker_role and verification status "
             "whenever referencing an authority.\n"
+            "REFUTED-SOURCE RULE: When checking a claim that cites an active permitted source ID and you determine that source does NOT govern or support "
+            "the claim (irrelevant, misapplied, or contradicted), list that exact canonical source ID in `rejected_evidence_ids` (and NOT in `evidence_ids`).\n"
+            "OUTCOME & NEGATIVE-ANSWER RULE: Return `outcome='success'` whenever active evidence directly answers the request — INCLUDING valid negative "
+            "answers (e.g., an active rule establishes that X is NOT permitted, or active documents confirm Y does NOT apply or refute an allegation). "
+            "Return `outcome='abstained'` ONLY when the request asks to confirm/establish a decisive external fact, status, or authorization and active sources "
+            "contain NO confirmation or primary evidence establishing it (only tentative proposals, unverified assertions, or silence) — explain what confirmation "
+            "is missing in `summary` and/or `clarification_questions`.\n"
             "Respond ONLY as valid JSON with keys: outcome (success|abstained|needs_approval), summary (str), facts (dict), "
             "evidence_ids (list[str]), counter_evidence_ids (list[str]), rejected_evidence_ids (list[str]), clarification_questions (list[str])."
         )
@@ -387,6 +394,10 @@ class Orchestrator:
         out = []
         for spec in self.resources.registry.list_capabilities(only_healthy=True):
             if spec.scope == "public_research" and not include_public_research:
+                continue
+            # Only read-only capabilities may be planned inside the read-only DAG executor!
+            # Mutating/approval actions remain strictly behind the trusted execution path.
+            if not spec.read_only:
                 continue
             out.append({
                 "id": spec.capability_id,
@@ -506,7 +517,7 @@ class Orchestrator:
             "healthy_capabilities": caps,
         }, ensure_ascii=False)
         t0 = _utc_iso()
-        used_retry_no_json = False
+        retry_mode: str | None = None
         try:
             try:
                 resp = self.llm.complete(system_prompt=sys_p, user_prompt=user_p, tier="T1_fast", json_mode=True, kind="dag_plan")
@@ -515,12 +526,21 @@ class Orchestrator:
                 raise
             except Exception as first_exc:
                 err_s = str(first_exc)
-                is_http_400 = ("400" in err_s and "HTTP" in err_s.upper()) or "json_validate_failed" in err_s.lower()
-                if is_http_400 and (remaining_budget - 1) >= 2 and self.llm.remaining_budget() >= 2:
+                err_low = err_s.lower()
+                is_http_400 = ("400" in err_s and "HTTP" in err_s.upper()) or "json_validate_failed" in err_low
+                is_json_parse_err = isinstance(first_exc, json.JSONDecodeError) or "no_json_object_found" in err_low
+                has_retry_budget = (remaining_budget - 1) >= 2 and self.llm.remaining_budget() >= 2
+                if is_http_400 and has_retry_budget:
                     # Single fallback retry without strict JSON-mode response_format (fenced JSON parsed safely).
                     resp = self.llm.complete(system_prompt=sys_p, user_prompt=user_p, tier="T1_fast", json_mode=False, kind="dag_plan_no_json_retry")
                     parsed = _extract_json_object(resp.text)
-                    used_retry_no_json = True
+                    retry_mode = "no_json_retry"
+                elif is_json_parse_err and has_retry_budget:
+                    # Single concise JSON-only repair retry on empty/prose HTTP-200 planner outputs.
+                    repair_sys = sys_p + "\nSTRICT: Return ONLY a single raw JSON object starting with '{' and ending with '}'. No prose or markdown."
+                    resp = self.llm.complete(system_prompt=repair_sys, user_prompt=user_p, tier="T1_fast", json_mode=True, kind="dag_plan_json_repair_retry")
+                    parsed = _extract_json_object(resp.text)
+                    retry_mode = "json_repair_retry"
                 else:
                     raise
             valid_units = {"metadata", "document_type", "ner", "citations", "rhetorical_roles", "extractive_summaries", "abstractive_summaries", "conclusions"}
@@ -532,7 +552,7 @@ class Orchestrator:
             if include_public_research and not chosen_units and "summary" not in parsed:
                 chosen_units = ["metadata", "conclusions"]
             plan = {
-                "planner_mode": "llm_dag_no_json_retry" if used_retry_no_json else "llm_dag",
+                "planner_mode": f"llm_dag_{retry_mode}" if retry_mode else "llm_dag",
                 "need_research": bool(parsed.get("need_research", include_public_research)) and include_public_research,
                 "units": chosen_units,
                 "subtasks": list(parsed.get("subtasks", []))[:5],
@@ -540,7 +560,7 @@ class Orchestrator:
                 "clarification_needed": bool(parsed.get("clarification_needed", False)),
                 "rationale": str(parsed.get("rationale", ""))[:240],
             }
-            self._trace(actor, "dag_planned", "plan", "ok_no_json_mode_retry" if used_retry_no_json else "ok", {"caps_count": len(caps)}, plan, start_ts=t0)
+            self._trace(actor, "dag_planned", "plan", f"ok_{retry_mode}" if retry_mode else "ok", {"caps_count": len(caps)}, plan, start_ts=t0)
             return plan
         except (BudgetExhaustedError, Exception) as exc:
             self._trace(actor, "dag_planned", "plan", "fallback_compact", {}, {"error": str(exc)}, start_ts=t0)
@@ -778,6 +798,13 @@ class Orchestrator:
                                 degraded_nodes.append(nid)
                                 dag_observations.append({"node": nid, "wave": wave_num, "deps": list(node.get("depends_on") or []), "ok": False, "output": "public_research_disabled"})
                                 self._trace(actor, "dag_node_executed", f"dag:{nid}", "failed", {"capability": cap_id, "wave": wave_num}, {"error": "public_research_disabled"})
+                                continue
+                            if not spec.read_only:
+                                # Defense in depth: never dispatch mutating/write tools inside the read-only DAG executor!
+                                failed_nodes.add(nid)
+                                degraded_nodes.append(nid)
+                                dag_observations.append({"node": nid, "wave": wave_num, "deps": list(node.get("depends_on") or []), "ok": False, "output": f"non_read_only_capability_not_permitted_in_dag:{cap_id}"})
+                                self._trace(actor, "dag_node_executed", f"dag:{nid}", "failed", {"capability": cap_id, "wave": wave_num}, {"error": "non_read_only_capability"})
                                 continue
                             # Uniform document_id / doc_id conflict validation BEFORE splitting main_ready vs pure_ready!
                             if cap_id == "read_document" or cap_id.startswith("unit:"):

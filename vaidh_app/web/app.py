@@ -1025,12 +1025,21 @@ def workspace_ask(req: AskReq) -> dict[str, Any]:
             )
             rejected_ids: list[str] = []
             rejection_reasons: dict[str, list[str]] = {}
+            cited_active_set = {str(e).split(":", 1)[0] for e in (out.get("evidence_ids") or [])}
             for pre_rej in (out.get("rejected_evidence_ids") or []):
                 rs = str(pre_rej or "").strip()
-                cat = rs if rs in ALLOWED_REJECTION_CATEGORIES else REJECTED_UNRECOGNIZED_OR_UNAUTH
+                if rs in ALLOWED_REJECTION_CATEGORIES:
+                    cat = rs
+                    desc = REJECTION_CATEGORY_DESCRIPTIONS[cat]
+                elif rs in active_doc_versions and rs not in cited_active_set:
+                    cat = rs
+                    desc = "active_source_explicitly_refuted_or_inapplicable"
+                else:
+                    cat = REJECTED_UNRECOGNIZED_OR_UNAUTH
+                    desc = REJECTION_CATEGORY_DESCRIPTIONS[cat]
                 if cat not in rejected_ids:
                     rejected_ids.append(cat)
-                rejection_reasons.setdefault(cat, [REJECTION_CATEGORY_DESCRIPTIONS[cat]])
+                rejection_reasons.setdefault(cat, [desc])
             for i, eid in enumerate(out.get("evidence_ids", [])):
                 raw_id = str(eid)
                 if ":" in raw_id:
