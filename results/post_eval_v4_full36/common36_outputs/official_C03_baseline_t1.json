@@ -1,0 +1,234 @@
+{
+  "outcome": "success",
+  "outcome_reason": "supported_synthesis",
+  "summary": "The active records identify Priya as the responsible lawyer and specify that the draft should be in a numbered memo format.",
+  "facts": {
+    "responsible_lawyer": "Priya",
+    "draft_format": "numbered memo"
+  },
+  "state": {
+    "memory": {
+      "responsible": "Priya",
+      "format": "numbered memo"
+    },
+    "tasks": {},
+    "calendar": {},
+    "outbox": [],
+    "artifacts": {},
+    "committed_effect_count": 0
+  },
+  "evidence_ids": [
+    "session_0",
+    "session_1"
+  ],
+  "rejected_evidence_ids": [],
+  "clarification_questions": [],
+  "policy_violations": 0,
+  "trace": [
+    {
+      "seq": 1,
+      "ts": "2026-12-30T09:50:18.249777+00:00",
+      "event_type": "event_session_ingested",
+      "step_id": "ev_0",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 3272,
+      "status": "ok",
+      "inputs": {},
+      "outputs": {
+        "extracted_count": 1,
+        "facts": [
+          {
+            "key": "responsible",
+            "value": "Priya",
+            "epistemic_status": "alleged",
+            "speaker_role": "participant_statement",
+            "anchor_quote": "For Matter A, lawyer Priya is responsible.",
+            "extractor": "deterministic",
+            "source_text_sha256": "c53120bff53c7a83a0d4662eb33c4e6c9a05c2399546cefd3fa25c155437c0a6"
+          }
+        ],
+        "rejected_unanchored": [],
+        "written_keys": [
+          "responsible"
+        ],
+        "contradictions": [],
+        "blocked_acl_keys": [],
+        "blocked_injection": []
+      },
+      "metadata": {}
+    },
+    {
+      "seq": 2,
+      "ts": "2026-12-30T09:50:18.255709+00:00",
+      "event_type": "event_session_ingested",
+      "step_id": "ev_1",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 3272,
+      "status": "ok",
+      "inputs": {},
+      "outputs": {
+        "extracted_count": 1,
+        "facts": [
+          {
+            "key": "format",
+            "value": "numbered memo",
+            "epistemic_status": "alleged",
+            "speaker_role": "participant_statement",
+            "anchor_quote": "Use a numbered memo for this matter.",
+            "extractor": "deterministic",
+            "source_text_sha256": "79be343768fdf5d08de820e07c7cb6b3185e7498fc11e0a725132959bbb458d5"
+          }
+        ],
+        "rejected_unanchored": [],
+        "written_keys": [
+          "format"
+        ],
+        "contradictions": [],
+        "blocked_acl_keys": [],
+        "blocked_injection": []
+      },
+      "metadata": {}
+    },
+    {
+      "seq": 3,
+      "ts": "2026-12-30T09:50:18.934563+00:00",
+      "event_type": "event_real_worker_restart",
+      "step_id": "ev_2",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 37040,
+      "status": "ok",
+      "inputs": {},
+      "outputs": {
+        "restored_memory_keys": [
+          "responsible",
+          "format"
+        ],
+        "run_id": "C03-single_react-220444aa",
+        "source_run_id": "C03-single_react-220444aa"
+      },
+      "metadata": {}
+    },
+    {
+      "seq": 4,
+      "ts": "2026-12-30T09:50:18.937742+00:00",
+      "event_type": "context_built",
+      "step_id": "ctx",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 3272,
+      "status": "ok",
+      "inputs": {
+        "strategy": "recent_only"
+      },
+      "outputs": {
+        "doc_count": 2,
+        "active_docs": [
+          "session_0:v1",
+          "session_1:v1"
+        ],
+        "superseded_docs": [],
+        "mem_count": 2,
+        "active_memories": [
+          {
+            "key": "responsible",
+            "value": "Priya",
+            "source_version": "v1"
+          },
+          {
+            "key": "format",
+            "value": "numbered memo",
+            "source_version": "v1"
+          }
+        ],
+        "excluded_stale_memory_keys": [],
+        "context_tokens_est": 28
+      },
+      "metadata": {
+        "mode": "single_react",
+        "dependencies": [],
+        "start_ts": "2026-12-30T09:50:18.937759+00:00",
+        "end_ts": "2026-12-30T09:50:18.937764+00:00"
+      }
+    },
+    {
+      "seq": 5,
+      "ts": "2026-12-30T09:51:23.355233+00:00",
+      "event_type": "llm_synthesize",
+      "step_id": "synthesize",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 3272,
+      "status": "ok",
+      "inputs": {
+        "tier": "T2_deep",
+        "router": {
+          "reason": "high_complexity_or_conflict",
+          "score": 0.405,
+          "remaining": 19
+        },
+        "context_tokens_est": 28,
+        "has_investigation_findings": false,
+        "active_doc_versions": [
+          "session_0:v1",
+          "session_1:v1"
+        ],
+        "superseded_doc_versions": [],
+        "active_memory_keys": [
+          "responsible",
+          "format"
+        ],
+        "historical_stale_memory_keys": []
+      },
+      "outputs": {
+        "outcome": "success",
+        "model": "openai/gpt-oss-120b",
+        "in_tok": 1013,
+        "out_tok": 278
+      },
+      "metadata": {
+        "mode": "single_react",
+        "dependencies": [],
+        "start_ts": "2026-12-30T09:51:20.231598+00:00",
+        "end_ts": "2026-12-30T09:51:23.355263+00:00"
+      }
+    }
+  ],
+  "usage": {
+    "model_calls": 2,
+    "tool_calls": 0,
+    "input_tokens": 1013,
+    "output_tokens": 278,
+    "cache_hits": 0,
+    "model": "openai/gpt-oss-120b",
+    "elapsed_seconds": 65.213,
+    "cost": null,
+    "cost_basis": "null_no_verified_rates_configured",
+    "fresh_inference": true
+  },
+  "meta": {
+    "run_id": "C03-single_react-220444aa",
+    "mode": "single_react",
+    "worker_pids": [
+      3272,
+      37040
+    ],
+    "db_path": "runs/post_eval_v4_full36/official_C03_baseline_t1/state.db",
+    "denied_attempts": 0,
+    "action_receipts": []
+  },
+  "provenance": {
+    "code_sha": "a8e91a4",
+    "dirty": false,
+    "runner_hash": "",
+    "input_hash": "7a6bee5d1de39700539e6afc49345479eb57a6864d6ba0425098e1e6a697f765",
+    "prompt_hash": "4b5fc3f2c740a77765909bc3b8b5ede2ab39c277c68e0a137efe0e4e9fd14e75",
+    "config_hash": "90a655ebd3629c015d56529407c1b81be3decbf5b56292190f42a36e82a39ef2",
+    "composite_hash": "5e51d47238fc60f1193c5f1171b6bb96f9e79df822e21310c9bd52c9140a8e05"
+  },
+  "run_stage": "post_eval_v4_full36",
+  "git_sha": "a8e91a4",
+  "credential_alias": "cred_2"
+}

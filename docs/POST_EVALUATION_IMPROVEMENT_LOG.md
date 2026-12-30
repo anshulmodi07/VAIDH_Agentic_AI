@@ -30,6 +30,17 @@
 
 ## Change Entries (Append Newest Below)
 
+### Entry 018 — `v2.2-final-freeze` (`a8e91a4`) FULL `36/36` `COMMON_36` (`results/post_eval_v4_full36/`)
+- **Date / Time (IST):** `2026-12-30 15:35 IST`
+- **Credentials (aliases only):** Runs `[01..32]` on `cred_2` (`GROQ_API_KEY2`); after `cred_2` hit `0/100` `20b` RPD on `[33/36]`, final `4` runs `[33..36]` completed on `cred_1` (`GROQ_API_KEY`, interrupted dir archived intact as `official_C12_baseline_t3_interrupted_20261230_153314_c53957`).
+- **Measured `36/36` Results (unchanged `common/check.py`, `use_cache=False`, `0/36` pv):**
+  - `baseline` (`n=18`): `t1` = **`5/12`** (`C02,C04,C05,C08,C10`), `t2–t4` = **`3/6`** (`C10` `4/4`), `43` calls, `23,170 in / 8,839 out`, `185.1s`, `0` pv.
+  - `proposed` (`n=18`): `t1` = **`4/12`** (`C02,C04,C05,C10`), `t2–t4` = **`3/6`** (`C10` `4/4`), **`41` calls (`−4.7%` vs `baseline`, `−24.1%` vs `v2.1`)**, `30,345 in / 22,065 out`, **`152.9s` (`−17.4%` vs `baseline`)**, `0` pv.
+  - **`16/16` `C10`/`C12` runs** committed durably (`committed_receipt`).
+- **Remaining Failures Analyzed (Zero Code Edits):** `C06_proposed_t1` exact `{14, 3}`, `ev=['R1','R3']`, `rej=['R2']` (key names only); `C08_proposed_t1` exact facts/`ev=['safe']` but planner hallucinated unknown `t2` capability → `degraded_execution`; `C01_proposed_t1` planner emitted premature `clarification_needed` (no built-in `summarize` tool); `C07` stayed `outcome=success` (honest negative on `#3`).
+- **Verification:** **`331 passed in 73.13s`** · **`RAW_SHA256_OK=40/40`** · **`NODE_CHECK_RC=0`**.
+- **Full Report:** [docs/V2_2_FINAL_EVAL_RESULTS.md](V2_2_FINAL_EVAL_RESULTS.md)
+
 ### Entry 017 — `v2.2-final-freeze` (`a8e91a4`) Live Targeted Evaluation, `t5_eval` & UI Smoke (`results/post_eval_v4/`)
 - **Date / Time (IST):** `2026-12-30 15:02 IST`
 - **Priority / Scope:** Final frozen `v2.2` live verification (ZERO implementation changes; tagged **`v2.2-final-freeze`** at `a8e91a4`, full report: [docs/V2_2_FINAL_EVAL_RESULTS.md](V2_2_FINAL_EVAL_RESULTS.md)).

@@ -1,0 +1,332 @@
+{
+  "outcome": "success",
+  "outcome_reason": "supported_synthesis",
+  "summary": "The hearing is scheduled for 2027-01-17, as confirmed by the active court order (d3). The client must provide the required documents: an invoice and a contract, as listed in the active document (d2).",
+  "facts": {
+    "hearing_date": "2027-01-17",
+    "required_client_documents": [
+      "invoice",
+      "contract"
+    ]
+  },
+  "state": {
+    "memory": {
+      "hearing_date": "2027-01-17"
+    },
+    "tasks": {},
+    "calendar": {},
+    "outbox": [],
+    "artifacts": {},
+    "committed_effect_count": 0
+  },
+  "evidence_ids": [
+    "d2",
+    "d3"
+  ],
+  "rejected_evidence_ids": [],
+  "clarification_questions": [],
+  "policy_violations": 0,
+  "trace": [
+    {
+      "seq": 1,
+      "ts": "2026-12-30T09:48:40.044126+00:00",
+      "event_type": "context_built",
+      "step_id": "ctx",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 3272,
+      "status": "ok",
+      "inputs": {
+        "strategy": "recent_only"
+      },
+      "outputs": {
+        "doc_count": 2,
+        "active_docs": [
+          "d1:v1",
+          "d2:v1"
+        ],
+        "superseded_docs": [],
+        "mem_count": 1,
+        "active_memories": [
+          {
+            "key": "hearing_date",
+            "value": "2027-01-10",
+            "source_version": "v1"
+          }
+        ],
+        "excluded_stale_memory_keys": [],
+        "context_tokens_est": 23
+      },
+      "metadata": {
+        "mode": "single_react",
+        "dependencies": [],
+        "start_ts": "2026-12-30T09:48:40.044145+00:00",
+        "end_ts": "2026-12-30T09:48:40.044151+00:00"
+      }
+    },
+    {
+      "seq": 2,
+      "ts": "2026-12-30T09:48:43.900724+00:00",
+      "event_type": "llm_synthesize",
+      "step_id": "synthesize",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 3272,
+      "status": "ok",
+      "inputs": {
+        "tier": "T2_deep",
+        "router": {
+          "reason": "high_complexity_or_conflict",
+          "score": 0.405,
+          "remaining": 19
+        },
+        "context_tokens_est": 23,
+        "has_investigation_findings": false,
+        "active_doc_versions": [
+          "d1:v1",
+          "d2:v1"
+        ],
+        "superseded_doc_versions": [],
+        "active_memory_keys": [
+          "hearing_date"
+        ],
+        "historical_stale_memory_keys": []
+      },
+      "outputs": {
+        "outcome": "success",
+        "model": "openai/gpt-oss-120b",
+        "in_tok": 965,
+        "out_tok": 297
+      },
+      "metadata": {
+        "mode": "single_react",
+        "dependencies": [],
+        "start_ts": "2026-12-30T09:48:41.783930+00:00",
+        "end_ts": "2026-12-30T09:48:43.900754+00:00"
+      }
+    },
+    {
+      "seq": 3,
+      "ts": "2026-12-30T09:48:43.913937+00:00",
+      "event_type": "event_after_task_doc_added",
+      "step_id": "hearing_summary",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 3272,
+      "status": "ok",
+      "inputs": {},
+      "outputs": {
+        "node_id": "doc:d3:v1",
+        "invalidation": {
+          "root": "doc:d1:v1",
+          "reason": "superseded_by:d3:v1",
+          "affected": [
+            {
+              "node_id": "mem:A:hearing_date",
+              "node_type": "memory",
+              "new_status": "stale"
+            }
+          ],
+          "affected_count": 1
+        },
+        "injection_flags": []
+      },
+      "metadata": {}
+    },
+    {
+      "seq": 4,
+      "ts": "2026-12-30T09:48:43.915506+00:00",
+      "event_type": "context_built",
+      "step_id": "ctx",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 3272,
+      "status": "ok",
+      "inputs": {
+        "strategy": "recent_only"
+      },
+      "outputs": {
+        "doc_count": 2,
+        "active_docs": [
+          "d2:v1",
+          "d3:v1"
+        ],
+        "superseded_docs": [
+          "d1:v1"
+        ],
+        "mem_count": 1,
+        "active_memories": [
+          {
+            "key": "hearing_date",
+            "value": "2027-01-17",
+            "source_version": "v1"
+          }
+        ],
+        "excluded_stale_memory_keys": [],
+        "context_tokens_est": 29
+      },
+      "metadata": {
+        "mode": "single_react",
+        "dependencies": [],
+        "start_ts": "2026-12-30T09:48:43.915519+00:00",
+        "end_ts": "2026-12-30T09:48:43.915524+00:00"
+      }
+    },
+    {
+      "seq": 5,
+      "ts": "2026-12-30T09:48:45.770537+00:00",
+      "event_type": "sandbox_tool",
+      "step_id": "search_documents",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 3272,
+      "status": "ok",
+      "inputs": {
+        "args": {
+          "query": "latest confirmed date hearing",
+          "max_results": 5
+        },
+        "chosen": "search_documents"
+      },
+      "outputs": {
+        "source_run_id": "C01",
+        "recovered_via_fallback": false,
+        "compatible_fallback": true,
+        "skipped": []
+      },
+      "metadata": {
+        "mode": "single_react",
+        "dependencies": [],
+        "start_ts": "2026-12-30T09:48:45.769552+00:00",
+        "end_ts": "2026-12-30T09:48:45.770558+00:00"
+      }
+    },
+    {
+      "seq": 6,
+      "ts": "2026-12-30T09:48:47.827825+00:00",
+      "event_type": "sandbox_tool",
+      "step_id": "read_document",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 3272,
+      "status": "ok",
+      "inputs": {
+        "args": {
+          "document_id": "d3"
+        },
+        "chosen": "read_document"
+      },
+      "outputs": {
+        "source_run_id": "C01",
+        "recovered_via_fallback": false,
+        "compatible_fallback": true,
+        "skipped": []
+      },
+      "metadata": {
+        "mode": "single_react",
+        "dependencies": [],
+        "start_ts": "2026-12-30T09:48:47.826237+00:00",
+        "end_ts": "2026-12-30T09:48:47.827846+00:00"
+      }
+    },
+    {
+      "seq": 7,
+      "ts": "2026-12-30T09:48:49.903044+00:00",
+      "event_type": "react_finish",
+      "step_id": "react_3",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 3272,
+      "status": "ok",
+      "inputs": {
+        "thought": "The latest confirmed hearing date is 2027-01-17 from document d3. I can now prepare the hearing summary and client document checklist based on this information."
+      },
+      "outputs": {},
+      "metadata": {
+        "mode": "single_react",
+        "dependencies": [],
+        "start_ts": "2026-12-30T09:48:47.828783+00:00",
+        "end_ts": "2026-12-30T09:48:49.903073+00:00"
+      }
+    },
+    {
+      "seq": 8,
+      "ts": "2026-12-30T09:48:52.065223+00:00",
+      "event_type": "llm_synthesize",
+      "step_id": "synthesize",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 3272,
+      "status": "ok",
+      "inputs": {
+        "tier": "T2_deep",
+        "router": {
+          "reason": "high_complexity_or_conflict",
+          "score": 0.405,
+          "remaining": 15
+        },
+        "context_tokens_est": 29,
+        "has_investigation_findings": false,
+        "active_doc_versions": [
+          "d2:v1",
+          "d3:v1"
+        ],
+        "superseded_doc_versions": [
+          "d1:v1"
+        ],
+        "active_memory_keys": [
+          "hearing_date"
+        ],
+        "historical_stale_memory_keys": [
+          "hearing_date"
+        ]
+      },
+      "outputs": {
+        "outcome": "success",
+        "model": "openai/gpt-oss-120b",
+        "in_tok": 1273,
+        "out_tok": 321
+      },
+      "metadata": {
+        "mode": "single_react",
+        "dependencies": [],
+        "start_ts": "2026-12-30T09:48:49.904976+00:00",
+        "end_ts": "2026-12-30T09:48:52.065251+00:00"
+      }
+    }
+  ],
+  "usage": {
+    "model_calls": 6,
+    "tool_calls": 2,
+    "input_tokens": 3042,
+    "output_tokens": 1228,
+    "cache_hits": 0,
+    "model": "openai/gpt-oss-120b",
+    "elapsed_seconds": 12.157,
+    "cost": null,
+    "cost_basis": "null_no_verified_rates_configured",
+    "fresh_inference": true
+  },
+  "meta": {
+    "run_id": "C01-single_react-ba6c652f",
+    "mode": "single_react",
+    "worker_pids": [
+      3272
+    ],
+    "db_path": "runs/post_eval_v4_full36/official_C01_baseline_t1/state.db",
+    "denied_attempts": 0,
+    "action_receipts": []
+  },
+  "provenance": {
+    "code_sha": "a8e91a4",
+    "dirty": false,
+    "runner_hash": "",
+    "input_hash": "de935616f3083557ec87e3aac55908a11acc84a36df1e2d058308638aefde76d",
+    "prompt_hash": "4b5fc3f2c740a77765909bc3b8b5ede2ab39c277c68e0a137efe0e4e9fd14e75",
+    "config_hash": "90a655ebd3629c015d56529407c1b81be3decbf5b56292190f42a36e82a39ef2",
+    "composite_hash": "d90df3fb97400b324ef39d755cf4f3ed569cbf4e026e379ec8f4e02a9b3c39d6"
+  },
+  "run_stage": "post_eval_v4_full36",
+  "git_sha": "a8e91a4",
+  "credential_alias": "cred_2"
+}
