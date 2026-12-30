@@ -40,3 +40,7 @@ Thumbs.db
 VAIDH_Agentic_AI_Data_230/
 Agentic_AI_Assignment.pdf
 
+# Local unrelated scratch / competitive programming files
+.cph/
+B_Numbers_Box.cpp
+

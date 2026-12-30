@@ -1,6 +1,8 @@
 # Report-Ready Consolidated Evidence Table (`Q1–Q10`) & Cohort Lineage
 
-**Extended Submission Deadline:** `29 December 2026, 12:00 noon IST`
+> **Final Release Update (`31 December 2026`):** Final submission deadline is **`31 December 2026, 10:00 AM IST`**. For the authoritative final **`v2.4-final-freeze` (`e9174ae`)** matched `openai/gpt-oss-120b` `COMMON_36` benchmark (`34` vs `111` calls, `−69.4%`; `93.5s` vs `390.5s`, `4.18×` faster; `C12` `state.tasks` `8/8` PASS; `C01` sorted doc list PASS; `C07` `outcome` PASS; `0/36` pv; `342/342` tests), see [V2_4_FINAL_RESULTS.md](V2_4_FINAL_RESULTS.md) and `results/post_eval_v6_v24_120b/`. The table below preserves the earlier `2026-12-27` Phase 4 lineage snapshot unchanged.
+
+**Historical Snapshot Deadline:** `29 December 2026, 12:00 noon IST`
 **Generated:** `2026-12-27 21:28 IST` (offline, `0` live API calls spent)
 **Integrity Notice:** Zero fabricated human labels, zero fabricated scores, zero protected `expected.json` / `reference_evidence.json` reads. Historical `v1.0-final-freeze` (`b9940a6`) outputs remain strictly separated from post-audit validation runs.
 

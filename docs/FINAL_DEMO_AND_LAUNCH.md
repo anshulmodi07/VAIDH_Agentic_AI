@@ -1,11 +1,9 @@
 # Final Launch Instructions & 3–5 Minute Demo Guide (`docs/FINAL_DEMO_AND_LAUNCH.md`)
 
-**UI Integration Commit (`main`):** `6f3cdb7` (merges `ui/polish-portal` `17b0fa4` — modifies only `vaidh_app/web/index.html` and `docs/UI_BACKEND_REQUIREMENTS.md`).  
-**Frozen Core / Experimental Tags Preserved:**
-- `v1.0-final-freeze` = `b9940a6` (untouched original `COMMON_36` results & scores)
-- `v1.1-post-audit-freeze` = `de1c63e` (Codex-cleared core; `t4_wf`, `t1_orch`, `t2_mem`, `ablation`, `t2_models`)
-- `v1.1.1-budget-guards` = `18210e0` (`t2_lesson`, `budget`, `t3_inv`)
-- `v1.1.2-t5opt-mode-fix` = `ef04934` (`t5_opt` `fixed_sequential` + `verify_cap=24` fix)
+> **Final Submission Update (`31 December 2026`):** The authoritative final release is **`v2.4-final-freeze` (`e9174ae`)** — **`342/342` passing tests**, **`40/40` frozen hashes**, and full matched `openai/gpt-oss-120b` `COMMON_36` results in [V2_4_FINAL_RESULTS.md](V2_4_FINAL_RESULTS.md) (`results/post_eval_v6_v24_120b/`). All automated experiments are complete; the Lab UI (`vaidh_app/web/index.html`) already displays `v2.4`. Historical `v1.0–v1.1.2` notes below are preserved for lineage.
+
+**Earlier UI Integration Commit:** `6f3cdb7` (merges `ui/polish-portal` `17b0fa4` — modifies only `vaidh_app/web/index.html` and `docs/UI_BACKEND_REQUIREMENTS.md`).  
+**All Frozen Tags Preserved:** `v1.0-final-freeze` (`b9940a6`), `v1.1-post-audit-freeze` (`de1c63e`), `v1.1.1-budget-guards` (`18210e0`), `v1.1.2-t5opt-mode-fix` (`ef04934`), `v2.0-phase3-freeze` (`70019cc`), `v2.1-perf-freeze` (`7922550`), `v2.2-final-freeze` (`a8e91a4`), `v2.3-final-freeze` (`6ddad4e`), **`v2.4-final-freeze` (`e9174ae`)**.
 
 ---
 

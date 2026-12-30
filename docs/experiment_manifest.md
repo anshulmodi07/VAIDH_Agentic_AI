@@ -1,5 +1,7 @@
 # Experiment Execution Manifest
 
+> **Final Executed Results (`31 December 2026`):** All pre-freeze estimates below have been superseded by preserved measured runs across `v1.0` (`b9940a6`) through **`v2.4-final-freeze` (`e9174ae`)** — see [V2_4_FINAL_RESULTS.md](V2_4_FINAL_RESULTS.md), [V2_2_FINAL_EVAL_RESULTS.md](V2_2_FINAL_EVAL_RESULTS.md), [PHASE4_LIVE_RESULTS.md](PHASE4_LIVE_RESULTS.md), and `results/post_eval_v6_v24_120b/`.
+
 > Machine-readable source of truth: [experiment_manifest.json](experiment_manifest.json).
 > **Preliminary call counts** are planning estimates ONLY — final budgets will be locked after a live measured LLM ping verifies actual RPM/TPM/daily quotas.
 

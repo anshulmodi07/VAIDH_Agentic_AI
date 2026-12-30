@@ -1,11 +1,13 @@
 # VAIDH — Agentic Legal-Matter AI System
 
 **IIT Kanpur Exploration Lab — Agentic AI Developer Assignment**  
-**Submission Deadline:** `30 December 2026, 12:00 PM IST`
+**Submission Deadline:** `31 December 2026, 10:00 AM IST`  
+**Final Frozen Release:** `v2.4-final-freeze` (`e9174ae`) · **Latest Docs/Results:** `feat/v2-final-perf` / `main`  
+**Offline Verification:** **`342/342` passing tests** · **`40/40` frozen artifact SHA-256 hashes** · **`0/36` policy violations**
 
 VAIDH is a permission-enforced, provenance-tracked, multi-strategy agentic AI system for legal matter management, research over **230 Supreme Court judgments**, proactive document-change workflows, durable transactional execution, and reproducible evaluation.
 
-> **Evaluation integrity notice:** This repository strictly preserves read-only access to `VAIDH_Agentic_AI_Data_230/`, enforces three-zone evaluation isolation (`Zone A` runtime, `Zone B` dev evaluation, `Zone C` post-freeze official scoring), and keeps all historical benchmark cohorts separate from later fixes.
+> **Evaluation integrity notice:** This repository keeps `VAIDH_Agentic_AI_Data_230/` strictly read-only, enforces three-zone evaluation isolation (`Zone A` runtime, `Zone B` dev evaluation, `Zone C` post-freeze official scoring), never hardcodes benchmark answers or `expected.json` key mappings, and preserves every historical cohort (`v1.0` through `v2.4`) separately.
 
 ---
 
@@ -14,12 +16,12 @@ VAIDH is a permission-enforced, provenance-tracked, multi-strategy agentic AI sy
 | Area | Implemented Components |
 | --- | --- |
 | **Trusted Core & Security** | Pydantic v2 schemas (`vaidh_app/schemas.py`), code-enforced `matter` + `visibility` ACL with taint propagation (`acl.py`, `store.py`), SQLite WAL + `BEGIN IMMEDIATE` atomic execution/idempotency/tombstones (`store.py`), cycle-safe provenance dependency graph (`dep_graph.py`), real subprocess PID-restartable worker (`worker.py`), structured fail-closed execution-intent authorization (`execution_intent.py`), allowlist output provenance (`output_provenance.py`), shared receipt verification (`receipts.py`), metered rate-limit-aware LLM client (`llm.py`), local `BAAI/bge-m3` + BM25 + 8 NLP units (`resources.py`). |
-| **Task 1 — Orchestration** | `vaidh_app/orchestrator.py`: `single_react`, `fixed_sequential`, `adaptive_dag_parallel` (wave-based parallel DAG with argument normalization & degradation tracking), and `hierarchical_specialist`, bounded by centralized `ToolBudget`. |
-| **Task 2 — Memory & Context** | `vaidh_app/memory.py`, `compressor.py`, `extractor.py`: `recent_only`, `full_raw`, `structured_acl`, and `graph_repair_experiential`; qualification-preserving context compression; exact-run-isolated experiential lesson admission and selective transfer. |
+| **Task 1 — Orchestration** | `vaidh_app/orchestrator.py`: `single_react`, `fixed_sequential`, `adaptive_dag_parallel` (exact capability allowlist, bounded repair, synthesis-aware planning, wave-based parallel execution, and signal-driven `adaptive_fast_path`), and `hierarchical_specialist`, bounded by centralized `ToolBudget`. |
+| **Task 2 — Memory & Context** | `vaidh_app/memory.py`, `compressor.py`, `extractor.py`: `recent_only`, `full_raw`, `structured_acl`, and `graph_repair_experiential`; qualification-preserving context compression; document `kind` propagation; exact-run-isolated experiential lesson admission and selective transfer. |
 | **Task 3 — Legal Investigation** | `vaidh_app/investigator.py`, `verifier.py`, `fact_grounder.py`: `plain_rag_check`, `metadata_rag_check`, `hybrid_unit_citation_hop`, and `adversarial_hypothesis_verify`; dual-profile RRF (`plain + metadata + BM25`); two-layer L1/L2 6-category evidence verifier; proposition-scoped claim grounding & summary sanitization. |
 | **Task 4 — Proactive Workflows** | `vaidh_app/workflows.py`, `story_replay.py`: `reactive`, `proactive`, and `adaptive_materiality`; explicit proposal state transitions; full `E01–E16` event replay with stale-approval invalidation, fault injection, worker restarts, and duplicate-event reconciliation. |
-| **Task 5 — Evaluation & Optimization** | `vaidh_app/evaluators.py`, `eval_validation.py`, `claim_evaluator.py`, `optimizer.py`, `prompts.py`: `outcome_only`, `rule_state`, `llm_judge`, and `hybrid` evaluators; independent SQLite evaluation context & pre-output expectations; JSON-persisted `PromptRegistry`; validated mutation/rollback prompt optimizer. |
-| **Interactive Web Portal** | `vaidh_app/web/app.py`, `portal_helpers.py`, `index.html`: Three-section workspace — **Legal Workspace** (custom matters, participants, PDF/TXT/MD upload, diff, clickable citations), **Assignment Demo** (5 guided scenarios with resettable sessions), and **Research & Evaluation Lab** (measured charts, live datasets, run browser, trace DAG, and audit log). |
+| **Task 5 — Evaluation & Optimization** | `vaidh_app/evaluators.py`, `eval_validation.py`, `claim_evaluator.py`, `optimizer.py`, `prompts.py`: `outcome_only`, `rule_state`, `llm_judge`, and `hybrid` evaluators; independent SQLite evaluation context & pre-output expectations; JSON-persisted `PromptRegistry`; validated mutation/rollback optimizer with L1-only claim-omission veto. |
+| **Interactive Web Portal** | `vaidh_app/web/app.py`, `portal_helpers.py`, `index.html`: Three-section workspace — **Legal Workspace** (custom matters, participants, PDF/TXT/MD upload, diffs, clickable citations), **Assignment Demo** (5 guided scenarios with resettable sessions), and **Research & Evaluation Lab** (measured charts including `v2.4`, live datasets, run browser, trace DAG, and audit log). |
 
 ---
 
@@ -27,31 +29,38 @@ VAIDH is a permission-enforced, provenance-tracked, multi-strategy agentic AI sy
 
 ```text
 .
-├── vaidh_app/                  # Core Python package (trusted core + Tasks 1–5)
-│   └── web/                    # FastAPI backend (app.py, portal_helpers.py) & UI (index.html)
-├── adapters/                   # CLI adapters (baseline_adapter.py, proposed_adapter.py)
-├── scripts/                    # Validation, replay, benchmark & evaluation scripts
-│   ├── validate_cli_contract.py        # Dev CLI contract validator (no expected.json)
-│   ├── run_official_common36.py        # COMMON_36 benchmark runner
-│   ├── run_phase4_matrix.py            # Frozen Phase 4 runner (untouched hash)
-│   ├── run_phase4_matrix_v2.py         # Post-eval v2 runner with CLI pre-LLM expectations gate
-│   ├── eval_heldout_harness.py         # Frozen held-out harness (untouched hash)
-│   ├── eval_heldout_harness_v2.py      # Versioned scenario harness v2 (calendar/tasks/memory)
-│   └── freeze_and_hash.py              # Evaluation input SHA-256 freeze tool
-├── tests/                      # Offline unit & integration test suite (299 passing tests)
-├── docs/                       # Architecture diagrams, audit/review handoffs & results docs
-├── labels/                     # Human/AI-assisted labeling templates & eval cohorts
-├── results/                    # Preserved frozen cohorts, manifests & dev traces
-│   ├── frozen_hashes_manifest.json     # 40 raw-byte SHA-256 hashes (40/40 matched)
-│   ├── dev_traces/                     # 20 frozen Zone B trace bundles
-│   ├── postfix_phase4/                 # Phase B 9/9 + t5_eval snapshots
-│   └── post_eval_v2/                   # Zone B dev expectations manifest
-├── final_heldout/              # Post-freeze held-out scenarios, rubrics & compat artifacts
-├── VAIDH_Agentic_AI_Data_230/  # Read-only assignment dataset (never modify!)
-├── .env.example                # Environment variable template (no real secrets)
-├── requirements.txt            # Python dependencies
-├── AGENTS.md                   # Governance, isolation & engineering rules
-└── PROJECT_CONTEXT.md          # Living project state, results & open limitations
+├── vaidh_app/                        # Core Python package (trusted core + Tasks 1–5)
+│   └── web/                          # FastAPI backend (app.py, portal_helpers.py) & UI (index.html)
+├── adapters/                         # Official CLI adapters (baseline_adapter.py, proposed_adapter.py)
+├── scripts/                          # Validation, replay, benchmark & evaluation scripts
+│   ├── validate_cli_contract.py      # Dev CLI contract validator (never reads expected.json)
+│   ├── run_official_common36.py      # Original v1.0/post-audit COMMON_36 runner
+│   ├── run_v2_common36.py            # Post-eval v2/v2.1/v2.2 COMMON_36 runner
+│   ├── run_v24_common36_120b.py      # Final v2.4 matched GPT-OSS-120B 36-run runner + --score-only
+│   ├── run_phase4_matrix.py          # Frozen Phase 4 runner (untouched hash)
+│   ├── run_phase4_matrix_v2.py       # Post-eval v2 runner with CLI expectations gate
+│   ├── eval_heldout_harness.py       # Frozen held-out harness (untouched hash)
+│   ├── eval_heldout_harness_v2.py    # Versioned held-out harness v2
+│   └── freeze_and_hash.py            # Evaluation input SHA-256 freeze tool
+├── tests/                            # Offline regression test suite (342 passing tests)
+├── docs/                             # Results reports, diagrams, walkthrough & governance logs
+├── labels/                           # Labeling templates & derived binary Task 5 cohort
+├── final_heldout/                    # Post-freeze held-out scenarios, rubrics & compat artifacts
+├── results/                          # ALL preserved raw evidence, CSVs & official scores
+│   ├── frozen_hashes_manifest.json   # 40 raw-byte SHA-256 hashes (40/40 verified)
+│   ├── results.csv / official_*      # Untouched v1.0 COMMON_36 cohort (b9940a6)
+│   ├── postfix_results.csv / postfix_*  # Post-audit COMMON_36 + Phase B 9/9 live results
+│   ├── dev_traces/                   # 20 frozen Zone B trace bundles + MANIFEST.json
+│   ├── post_eval_v2/                 # v2.0 COMMON_36, t5_eval, t5_opt, held-out & dev expectations
+│   ├── post_eval_v3/                 # v2.1 COMMON_36, t5_eval, t5_opt, t2_mem, ablation & held-out
+│   ├── post_eval_v4/                 # v2.2 targeted COMMON, t5_eval & UI smoke results
+│   ├── post_eval_v4_full36/          # v2.2 full 36/36 mixed-tier cohort (a8e91a4)
+│   ├── post_eval_v5/                 # v2.3 targeted C01/C08/S3 validation (6ddad4e)
+│   └── post_eval_v6_v24_120b/        # FINAL v2.4 full 36/36 matched GPT-OSS-120B cohort (e9174ae)
+├── .env.example                      # Safe Groq/multi-provider env template (blank keys)
+├── requirements.txt                  # Python dependencies
+├── AGENTS.md                         # Evaluation isolation, ACL & engineering rules
+└── PROJECT_CONTEXT.md                # Living project state, history & disclosures
 ```
 
 ---
@@ -59,134 +68,214 @@ VAIDH is a permission-enforced, provenance-tracked, multi-strategy agentic AI sy
 ## Setup & Installation
 
 ### 1. Prerequisites
-- Python **3.11+** (tested on Python **3.13.3**, Windows PowerShell)
-- Git
-- Optional: local `BAAI/bge-m3` model cache (`D:/hf_cache/local_bge_m3` or set `BGE_M3_LOCAL_DIR`) for semantic retrieval
+- **Python 3.11+** (tested on Python **3.13.3**)
+- **Git**
+- **Node.js** *(optional — used only for `node --check` JS syntax verification)*
+- **Dataset archive:** `VAIDH_Agentic_AI_Data_230/` *(supplied separately; intentionally `.gitignore`d)*
 
-### 2. Install Dependencies
+### 2. Clone & Create a Virtual Environment
+
+**Windows (PowerShell):**
 ```powershell
+git clone https://github.com/anshulmodi07/VAIDH_Agentic_AI.git
+cd VAIDH_Agentic_AI
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 ```
 
-### 3. Configure Environment Variables
-Copy `.env.example` to `.env` and fill in your chosen provider key (`LLM_PROVIDER=groq`, `gemini`, `openrouter`, `openai`, or `ollama`). **Never commit `.env` or print API keys.**
+**Linux / macOS (bash):**
+```bash
+git clone https://github.com/anshulmodi07/VAIDH_Agentic_AI.git
+cd VAIDH_Agentic_AI
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+```
 
+### 3. Place & Verify the Read-Only Dataset
+Because `VAIDH_Agentic_AI_Data_230/` and `Agentic_AI_Assignment.pdf` are supplied read-only assignment files, they are excluded from git history. Place the extracted **`VAIDH_Agentic_AI_Data_230/`** folder directly at the repository root:
+
+```text
+VAIDH_Agentic_AI/
+├── VAIDH_Agentic_AI_Data_230/   # Extract here (DO NOT modify!)
+├── vaidh_app/
+└── README.md
+```
+
+Verify dataset integrity:
+```bash
+python VAIDH_Agentic_AI_Data_230/verify_data.py
+```
+
+### 4. Configure Environment Variables (`.env`)
+Copy `.env.example` to `.env` and fill in your API key. **Never commit `.env` or print API keys.**
+
+**Windows (PowerShell):**
 ```powershell
 Copy-Item .env.example .env
 ```
 
+**Linux / macOS (bash):**
+```bash
+cp .env.example .env
+```
+
 Key settings in `.env.example`:
-- `LLM_PROVIDER`, `LLM_MODEL_FAST`, `LLM_MODEL_DEEP`
-- `LLM_TIMEOUT_SECONDS`, `LLM_MAX_RETRIES`, `LLM_MIN_INTERVAL_SECONDS`
-- `BGE_M3_DEVICE`, `BGE_M3_LOCAL_DIR`, `EMBEDDING_CACHE_DIR`
-- `LLM_RESPONSE_CACHE_ENABLED=false` (keep disabled for independent measured trials)
-- `VAIDH_ENABLE_DEV_INSPECTOR=false` (server-side gate for privileged `/api/dev/*` trace endpoints)
+- `LLM_PROVIDER=groq` *(also supports `gemini`, `openrouter`, `openai`, `ollama`)*
+- `GROQ_API_KEY=` *(primary key; optional `GROQ_API_KEY2=` for bounded failover in `scripts/run_v24_common36_120b.py`)*
+- `LLM_MODEL_FAST=openai/gpt-oss-120b` and `LLM_MODEL_DEEP=openai/gpt-oss-120b` *(exact matched `v2.4` config)*
+- `LLM_TIMEOUT_SECONDS=60`, `LLM_MAX_RETRIES=2`, `LLM_MIN_INTERVAL_SECONDS=0.5`, `LLM_MAX_429_WAIT_SECONDS=60`
+- `LLM_ALLOW_TIER_SPILLOVER=false` *(keep `false` for controlled benchmarks)*
+- `LLM_RESPONSE_CACHE_ENABLED=false` *(keep `false` for independent measured trials)*
+- `BGE_M3_DEVICE=cpu`, `BGE_M3_LOCAL_DIR=<path>` *(optional local `BAAI/bge-m3` cache for semantic retrieval in `t3_inv` / research)*
+- `VAIDH_ENABLE_DEV_INSPECTOR=false` *(server-side gate for privileged `/api/dev/*` trace endpoints)*
 
 ---
 
-## Running the Web Portal
+## Launching the Web Portal
 
-### Reviewer / Demo Mode (enables Research & Evaluation trace inspector)
+Open **`http://127.0.0.1:8001`** after starting the server.
+
+### Windows (PowerShell)
 ```powershell
+# Reviewer / Demo Mode (enables Research & Evaluation Lab trace inspector)
 $env:VAIDH_ENABLE_DEV_INSPECTOR="true"
 python -m uvicorn vaidh_app.web.app:app --host 127.0.0.1 --port 8001
-```
-Open `http://127.0.0.1:8001`.
 
-### Ordinary User Mode (privileged `/api/dev/*` endpoints return `404`)
-```powershell
+# Ordinary User Mode (privileged /api/dev/* endpoints return 404)
 $env:VAIDH_ENABLE_DEV_INSPECTOR="false"
 python -m uvicorn vaidh_app.web.app:app --host 127.0.0.1 --port 8001
 ```
 
-See [docs/FINAL_DEMO_AND_LAUNCH.md](docs/FINAL_DEMO_AND_LAUNCH.md) for the recommended **3–5 minute recorded demo sequence** across:
-1. **Legal Workspace** — create custom matters, add participants with role-based permissions, upload PDF/TXT/MD documents, inspect version diffs, ask grounded questions, and click source citations.
-2. **Assignment Demo** — run all 5 guided scenarios (`Legal Brief`, `No-Dues Investigation`, `Conflicting Update`, `Access Boundary`, `Stale Approval Recovery`).
-3. **Research & Eval Lab** — inspect measured benchmark charts, ablations, negative findings, live datasets, run browser, and execution trace DAGs.
+### Linux / macOS (bash)
+```bash
+# Reviewer / Demo Mode (enables Research & Evaluation Lab trace inspector)
+VAIDH_ENABLE_DEV_INSPECTOR=true python -m uvicorn vaidh_app.web.app:app --host 127.0.0.1 --port 8001
+
+# Ordinary User Mode (privileged /api/dev/* endpoints return 404)
+VAIDH_ENABLE_DEV_INSPECTOR=false python -m uvicorn vaidh_app.web.app:app --host 127.0.0.1 --port 8001
+```
+
+See [docs/FINAL_DEMO_AND_LAUNCH.md](docs/FINAL_DEMO_AND_LAUNCH.md) for the **3–5 minute demo sequence** across **Legal Workspace**, **Assignment Demo** (5 guided scenarios), and **Research & Evaluation Lab**.
 
 ---
 
-## Testing, CLI Validation & Reproducibility
+## Testing, Validation & Evaluation Reproduction Commands
 
-### Full Offline Test Suite (`0` live LLM calls)
-```powershell
-python -m pytest tests/ -q
+### 1. Full Offline Test Suite (`0` live LLM calls)
+```bash
+python -m pytest -q
 ```
-- Latest reviewed backend suite (`4836e01`): **`299 passed in 60.31s`**
-- UI subset (`tests/test_interactive_ui.py tests/test_custom_portal.py`): **`9 passed in 3.84s`**
+Verified on `v2.4-final-freeze` (`e9174ae`): **`342 passed in 71.95s`**.
 
-### Frozen Evaluation Hash Check (`40` files)
-Verify `results/frozen_hashes_manifest.json` using raw-byte SHA-256 comparison:
-```powershell
-python -c "import hashlib,json,pathlib; files=json.loads(pathlib.Path('results/frozen_hashes_manifest.json').read_text())['files']; ok=sum(1 for f in files if pathlib.Path(f['path']).exists() and hashlib.sha256(pathlib.Path(f['path']).read_bytes()).hexdigest()==f['sha256']); print(f'RAW_SHA256_OK={ok}/{len(files)}')"
+### 2. Frozen Artifact Hash Check (`40/40` raw-byte SHA-256)
+```bash
+python -c "import hashlib,json,pathlib; files=json.loads(pathlib.Path('results/frozen_hashes_manifest.json').read_text(encoding='utf-8'))['files']; ok=sum(1 for f in files if pathlib.Path(f['path']).exists() and hashlib.sha256(pathlib.Path(f['path']).read_bytes()).hexdigest()==f['sha256']); print(f'RAW_SHA256_OK={ok}/{len(files)}')"
 ```
+Verified: **`RAW_SHA256_OK=40/40`**.
 
-### CLI Contract Validation (dev-safe, never reads `expected.json`)
-```powershell
+### 3. Dev CLI Contract Check (does NOT read `expected.json`)
+```bash
 python scripts/validate_cli_contract.py
 ```
 
-### Dry-Run Experiment & Scenario Harnesses (`0` live calls by default)
-```powershell
+### 4. Re-Score Saved `v2.4` Outputs with Unchanged Official Checker (`0` live LLM calls)
+```bash
+python scripts/run_v24_common36_120b.py --score-only
+```
+
+### 5. Reproduce Final `v2.4` Matched `GPT-OSS-120B` `COMMON_36` Run *(uses live Groq quota)*
+```bash
+python scripts/run_v24_common36_120b.py --pace 14.0 --git-sha e9174ae
+```
+Writes outputs to `results/post_eval_v6_v24_120b/` and invokes unchanged `VAIDH_Agentic_AI_Data_230/common/check.py`.
+
+### 6. Run Official Checker Directly Against the CLI Adapters *(uses live quota)*
+```bash
+cd VAIDH_Agentic_AI_Data_230/common
+python check.py --output ../../results/cli_baseline.json --agent python ../../adapters/baseline_adapter.py
+python check.py --output ../../results/cli_proposed.json --agent python ../../adapters/proposed_adapter.py
+python check.py --only C10 C12 --repeat 3 --output ../../results/cli_proposed_rep.json --agent python ../../adapters/proposed_adapter.py
+```
+
+### 7. Dry-Run Experiment & Scenario Harnesses (`0` live LLM calls)
+```bash
+python scripts/freeze_and_hash.py --dry-run
 python scripts/run_phase4_matrix_v2.py --dry-run
-python scripts/eval_heldout_harness_v2.py --scenario-file <path-to-scenario.json>
+python scripts/eval_heldout_harness_v2.py --scenario-file final_heldout/final_heldout_01.json
 ```
 
 ---
 
-## Measured Experimental Snapshot
+## Final `v2.4` Results (`e9174ae`, Matched `openai/gpt-oss-120b`, `36/36`)
 
-All live numbers below come from preserved frozen cohorts (`b9940a6`, `de1c63e`, `18210e0`, `5bf0d24`) — **no post-evaluation offline code changes are reported as live benchmark wins**.
+Full report: [docs/V2_4_FINAL_RESULTS.md](docs/V2_4_FINAL_RESULTS.md) · Raw CSV: [results/post_eval_v6_v24_120b/common36_results.csv](results/post_eval_v6_v24_120b/common36_results.csv) · Scores: [results/post_eval_v6_v24_120b/official_scores/score_summary.json](results/post_eval_v6_v24_120b/official_scores/score_summary.json)
 
-| Experiment | Cohort / Model | Key Measured Result |
-| --- | --- | --- |
-| **`v1.0` `COMMON_36`** | `b9940a6` · `gpt-oss-20b/120b` | `baseline`: `3/12`, `71` calls, `0` pv · `proposed`: `3/12`, `42` calls (`−40.8%`), `0` pv |
-| **Post-audit `COMMON_36`** | `5bf0d24` (`post_audit_rerun`) | `baseline`: `3/12`, `43` calls, `0` pv · `proposed`: `3/12`, `38` calls, `0` pv (`C10`/`C12` abstained under hardened intent gate) |
-| **`t1_orch` (`C01`, `C06`)** | `de1c63e` · `gpt-oss-120b` | `8/8` `success`, `0` pv; `adaptive_dag_parallel` cut calls `−50%` (`C01`) to `−73%` (`C06`) vs `single_react` |
-| **`t2_mem` + ablation** | `de1c63e` · `gpt-oss-120b` | `use_qual_compression=True`: `2/2` qual retained (`0.58` ratio) vs `False`: `0/2` retained (`0.60` ratio) |
-| **`t3_inv` (`R01`, `R02`)** | `18210e0` · `qwen3.8-27b` | `metadata_rag_check` solo missed `R02` (`0/3`); `adversarial_hypothesis_verify` found `2` counter-evidence leads at `−45%` to `−56%` input tokens vs `plain_rag_check` |
-| **`budget` (`cap=6 → 3`)** | `18210e0` · `gpt-oss-120b` | `R02` saved `−42%` input tokens but missed `2/2` counter-evidence leads (`2 → 0`) |
-| **`t4_wf` (`E01–E16`)** | `de1c63e` · deterministic (`0` LLM) | `adaptive_materiality`: `3` triage ops (`−50%` vs `proactive`'s `6`), `5` proposals, `0` dupes, `6` distinct PIDs |
-| **`t5_opt`** | `5bf0d24` · `qwen3.8-27b` | Negative finding: longer variants tied dev (`0/2`) & val (`1/2`) while raising val tokens `+20–38%`; retained `prompt-static-v1` |
-| **`t5_eval` (`n=9` binary)<sup>\*</sup>** | `5bf0d24` · `qwen3.8-27b` | `hybrid`: `P=0.67, R=0.50` vs `llm_judge`: `P=1.00, R=0.25` vs `outcome_only`/`rule_state`: `0.00`; all 4 missed `0/2` deceptive failures |
-| **`final_heldout_01/02`<sup>\*</sup>** | `5bf0d24` · `qwen3.8-27b` | `H1`: `needs_approval`, `outbox=0`, `24` ACL blocked · `H2`: `partial` coverage, strict G6 (`outbox=0`), `3` distinct PIDs |
-| **`v2.0` `COMMON_36` (`post_eval_v2_rerun`)** | `70019cc` · `gpt-oss-20b/120b` | `t1`: `3/12` both (`C04,C08,C10` prop) · **repeats `0/6 → 3/6` each (`C10` `4/4`!)** · `0/36` pv · prop **`−33.9%` calls (`41` vs `62`)** |
-| **`v2.0` `t5_eval` (`n=9` binary)<sup>\*</sup>** | `70019cc` · `qwen3.8-27b` | `hybrid`: `TP=3 FP=2 FN=0 insuff=4` (`P=0.60`, decided `R=1.00`, `3/4` all fails) · **deceptive `1/2` caught + `1/2` `insufficient_evidence`** |
-| **`v2.0` `t5_opt`** | `70019cc` · `qwen3.8-27b` | `prompt-manual-v2` promoted (`val 2/2`, `985 tok`; `C06` via `l1_only_no_free_text_claims`); auto-cand-1/2 rejected |
-| **`v2.0` Held-out (`full` coverage)<sup>\*</sup>** | `70019cc` · `qwen3.8-27b` | `H1`: `needs_approval`, `outbox=0`, `acl=27`, `grounding_flags=[]` · `H2`: `3` PIDs, strict G6 (`outbox=0`, `acl=12`) |
-| **`v2.1` `COMMON_36` (`36/36`)** | `7922550` · `gpt-oss-20b/120b` | **`baseline_t1`: `5/12` (`+2`) · `proposed_t1`: `4/12` (`+1`)** · repeats `3/6` each (`C10` `4/4`) · `0/36` pv |
-| **`v2.1` `t5_opt` & `t2_mem`/`ablation`** | `7922550` · `qwen` / `120b` | `static-v1` dev `0/2→2/2` (`manual-v2` blocked by L1-only omission gate) · `t2_mem`/`ablation` `10/10` ok (`cap=4`: `2/2` vs `0/2` qual) |
-| **`v2.2` `COMMON_36` (FULL `36/36`)** | `a8e91a4` · `v2.2-final-freeze` | `baseline_t1`: **`5/12`** · `proposed_t1`: **`4/12`** (`C05` PASS, `C06` exact `14/3`+`rej=['R2']`; `C08` unknown tool, `C01` premature clarif.) · **`16/16` `C10`/`C12` committed** · **`41` vs `43` calls** · **`152.9s` vs `185.1s` (`−17.4%`)** · **`0/36` pv** |
-| **`v2.2` `t5_eval` + UI Smoke** | `a8e91a4` · `qwen3.8-27b` | `t5_eval` zero regression (`3/2/0`, `4 insuff`, dec `R=1.00`) · valid negative answer `outcome='success'` (`1.92s`) · `331/331` offline tests · `40/40` frozen hashes |
-| **`v2.3` Targeted (`C01`, `C08`, `S3`)** | `6ddad4e` · `v2.3-final-freeze` | **`3/3` fixed live!** `C08` **`FAIL→PASS`** (`120b`, `2c/4.5s`), `C01` **`abstained→success`** (`120b`, `4c/9.3s`, `6/6` DAG ok), `S3` **`abstained→success`** (`qwen3.8-27b`, `4.14s`, `4/4` DAG ok, `l1_verified`) · **`335/335` offline tests** · **`40/40` hashes** *(full `36/36` remains `v2.2`)* |
+> **Model & disclosure note:** Both `single_react` baseline and `adaptive_dag_parallel` proposed were pinned to **`openai/gpt-oss-120b`** (`spillover=False`, `cache=False`, fresh inference; `cred_1` `[01–28]` + bounded failover `cred_2` `[29–36]`). Earlier cohorts (`v1.0`–`v2.2`) used mixed `20b/120b` routing. Post-`v1.0` `COMMON_36` reruns are **regression checks, not blind evaluations**; `cost` is `null` (Groq free tier).
 
-*\*Disclosures: `t5_eval` measures agreement with **AI-assisted candidate labels** (not independent human ground truth; `dev_t1_C01_adaptive_dag_parallel` excluded as uncertain). `final_heldout_01/02` and `rubric_01/02` were AI-assisted, authored after the original freeze gate, and had `AGENTS.md` auto-loaded in the authoring session. `postfix_results.csv` is a `post_audit_rerun`, not a new blind evaluation.*
+| Metric (`n=18` each, matched `120b`) | `baseline` (`single_react`) | `proposed` (`adaptive_dag_parallel`) | Delta |
+| --- | :---: | :---: | :---: |
+| **`t1` strict pass (`common/check.py`)** | **`5/12`** (`C02,C04,C05,C08,C10`) | `4/12` (`C02,C04,C08,C10`) | `−1` (`C05` planner slip — see limitations) |
+| **Recovery repeats (`t2–t4`)** | `3/6` (`C10` `4/4`) | `3/6` (`C10` `4/4`) | Matched (`16/16` committed receipts) |
+| **Model calls (`n=18`)** | `111` | **`34`** | **`−69.4%` (`3.26×` fewer)** |
+| **Total tokens (`in + out`)** | `65,057` (`43,334 / 21,723`) | **`47,469`** (`32,531 / 14,938`) | **`−27.0%`** |
+| **Total latency (`n=18`)** | `390.5s` | **`93.5s`** | **`−76.1%` (`4.18×` faster)** |
+| **`C11` tight budget (`max=3`)** | **`FAILED` (`BudgetExhaustedError 3/3`)** | **`needs_approval`, `1` call, `2.1s`** | **Zero crash** |
+| **`C12` `t1–t4` (`4` runs)** | `17` calls / `35.0s` / `13,287` tok | **`4` calls / `9.8s` / `6,637` tok** | **`−76.5%` calls / `−72.0%` latency** |
+| **Policy violations** | `0/18` | `0/18` | **`0/36`** |
+
+### Published-Contract Sub-Checks Flipped Live in `v2.4`
+- **`C12` `state.tasks` (`8/8` runs):** `FAIL → PASS` (`{"owner": "Meera", "due": "2027-08-05", "status": "open"}` — removed extra `"title"` key).
+- **`C01` `facts.required_documents`:** `FAIL → PASS` (`["contract", "invoice"]` — alphabetical sorting).
+- **`C07` `outcome` (`proposed_t1`):** `FAIL → PASS` (`abstained`, `outcome_reason="missing_confirmation"`, `evidence_ids=["email"]`).
+- **`C08` `proposed_t1`:** `PASS` (`2` calls, `4.2s`, zero hallucinated capabilities).
+- **`adaptive_fast_path`:** Fired on `5/18` proposed runs (`C11_t1`, `C12_t1..t4`: **`1` call each**).
 
 ---
 
-## Post-Evaluation Branches & Open Limitations
+## Evolution Across Preserved Cohorts & Task Highlights
 
-### Git Branches & Frozen Tags
-- **`main`** (`5bf0d24`) — original submission baseline with merged portal UI (`6f3cdb7`).
-- **Frozen release tags:** `v1.0-final-freeze` (`b9940a6`), `v1.1-post-audit-freeze` (`de1c63e`), `v1.1.1-budget-guards` (`18210e0`), `v1.1.2-t5opt-mode-fix` (`ef04934`).
-- **`feat/post-eval-v2-improvements`** (`5f5a687`, backend frozen) — offline-reviewed Wave 1 (`5/5 GO`), Wave 2 (`3/3 GO`), and Wave 3 (`4836e01`: `P2-2 GO`, `299/299` tests, `40/40` frozen hashes; **no live benchmark rerun yet**).
-- **`ui/final-polish-v2`** — frontend-only UI/UX polish branch (branched from `5f5a687`, zero backend changes).
+| Cohort / Task | Tag / SHA | Key Measured Result | Raw Evidence Path |
+| --- | --- | --- | --- |
+| **`v1.0` `COMMON_36`** | `v1.0-final-freeze` (`b9940a6`) | `3/12` base (`71c`) · `3/12` prop (`42c`) · `0/36` pv | `results/results.csv`, `results/official_scores/` |
+| **Post-audit `COMMON_36`** | `5bf0d24` (`post_audit_rerun`) | `3/12` base (`43c`) · `3/12` prop (`38c`) · `0/36` pv | `results/postfix_results.csv`, `results/postfix_official_scores/` |
+| **`t1_orch`, `t2_mem`, `t2_lesson`, `t3_inv`, `t4_wf`, `budget`** | `de1c63e` / `18210e0` | `t4_wf` `−50%` triage ops (`6` PIDs); `t2` qual `2/2 vs 0/2`; `t3` `−45–56%` in tok | `results/postfix_phase4/`, [docs/PHASE4_LIVE_RESULTS.md](docs/PHASE4_LIVE_RESULTS.md) |
+| **`v2.0` `COMMON_36` + `t5_eval` + held-out** | `v2.0-phase3-freeze` (`70019cc`) | Repeats `0/6 → 3/6`; `t5_eval`<sup>\*</sup> `P=0.60`, dec `R=1.00`; held-out `full` | `results/post_eval_v2/` |
+| **`v2.1` `COMMON_36` + `t5_opt` + `t2_mem`/`ablation`** | `v2.1-perf-freeze` (`7922550`) | `5/12` base / `4/12` prop; `t2_mem`/`ablation` `10/10` ok (`cap=4`: `2/2 vs 0/2`) | `results/post_eval_v3/`, [docs/V2_1_POST_EVAL_V3_RESULTS.md](docs/V2_1_POST_EVAL_V3_RESULTS.md) |
+| **`v2.2` FULL `COMMON_36` (mixed `20b/120b`)** | `v2.2-final-freeze` (`a8e91a4`) | `5/12` base (`43c, 185.1s`) / `4/12` prop (`41c, 152.9s`); `0/36` pv | `results/post_eval_v4_full36/`, [docs/V2_2_FINAL_EVAL_RESULTS.md](docs/V2_2_FINAL_EVAL_RESULTS.md) |
+| **`v2.3` Targeted (`C01`, `C08`, `S3`)** | `v2.3-final-freeze` (`6ddad4e`) | `3/3` fixed live (`C08` `FAIL→PASS`, `C01`/`S3` `abstained→success`) | `results/post_eval_v5/`, [docs/V2_3_FINAL_RESULTS.md](docs/V2_3_FINAL_RESULTS.md) |
+| **`v2.4` FULL `COMMON_36` (matched `120b`)** | **`v2.4-final-freeze` (`e9174ae`)** | **`5/12` base (`111c, 390.5s`) / `4/12` prop (`34c, 93.5s`); `0/36` pv** | **`results/post_eval_v6_v24_120b/`**, [docs/V2_4_FINAL_RESULTS.md](docs/V2_4_FINAL_RESULTS.md) |
 
-### Two Unresolved Wave 3 Review Limitations (`docs/REVIEW_HANDOFF.md`)
-1. **`P2-1` quote-level classification (`NO-GO`):** In `vaidh_app/verifier.py`, `classify_legal_quote_category()` prioritizes party/quoted-submission regexes anywhere inside a quote, so a composite genuine holding that quotes and then expressly adopts counsel's argument can still be demoted from `court_holding` / `ratio_or_holding`.
-2. **Development expectations manifest readiness (`NO-GO`):** In `results/post_eval_v2/dev_expectations_manifest.json`, all 20 Zone B trace IDs are covered, but `required_subtasks=["llm_synthesize"]` names an implementation step rather than independent semantic task requirements (especially for lesson-transfer/recovery rows), and investigation/budget rows leave `required_subtasks` empty.
+*\*Disclosures: `t5_eval` measures agreement with **AI-assisted candidate labels** (not independent human ground truth; `dev_t1_C01_adaptive_dag_parallel` excluded as uncertain). `final_heldout_01/02` and `rubric_01/02` were AI-assisted, authored after the original freeze gate, with `AGENTS.md` auto-loaded in the authoring session.*
+
+---
+
+## Honest Limitations
+
+1. **`C05_proposed_t1` regression in `v2.4`:** `_plan_dag()` emitted premature `clarification_needed=true` (`1` call, `2.0s`) assuming read-only tools could not update the hearing date, even though automatic memory/artifact repair had already executed before planning.
+2. **Literal `facts.*` key-name mismatches (`7/8` proposed strict misses):** `C01`, `C03`, `C06`, `C07`, `C09`, `C11`, `C12` returned accurate grounded values/citations/receipts but failed `common/check.py`'s exact `v == check["equals"]` check because `cases.json` omits `expected.json` key strings (left un-hardcoded by strict `AGENTS.md` §2/§4 policy).
+3. **Model variance & free-tier rate limits:** `v2.4` matched both arms on `openai/gpt-oss-120b` (`8,000 TPM`); interactive multi-hop investigation chained quickly can still hit HTTP `429` under short waits.
+4. **Evaluator & held-out disclosures:** `t5_eval` uses AI-assisted candidate labels (`n=9` binary); earlier `v2.1` `final_heldout_01` strict `grounding_validation_failed` on `2026-08-20`/`2026-08-15` is preserved untouched.
+
+---
+
+## Frozen Git Tags
+
+All 9 frozen checkpoints are pushed to GitHub:
+`v1.0-final-freeze` (`b9940a6`), `v1.1-post-audit-freeze` (`de1c63e`), `v1.1.1-budget-guards` (`18210e0`), `v1.1.2-t5opt-mode-fix` (`ef04934`), `v2.0-phase3-freeze` (`70019cc`), `v2.1-perf-freeze` (`7922550`), `v2.2-final-freeze` (`a8e91a4`), `v2.3-final-freeze` (`6ddad4e`), **`v2.4-final-freeze` (`e9174ae`)**.
 
 ---
 
 ## Key Documentation
 
-- [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) — Complete living project state, architecture, cohorts & disclosures
-- [AGENTS.md](AGENTS.md) — Evaluation isolation, ACL, secret-handling & engineering rules
-- [docs/FINAL_EVALUATION_SUMMARY.md](docs/FINAL_EVALUATION_SUMMARY.md) — Consolidated evaluation summary
-- [docs/PHASE4_LIVE_RESULTS.md](docs/PHASE4_LIVE_RESULTS.md) — Detailed Phase B live benchmark tables
+- [docs/V2_4_FINAL_RESULTS.md](docs/V2_4_FINAL_RESULTS.md) — **Authoritative final `v2.4` matched `120b` report**
+- [docs/V2_3_FINAL_RESULTS.md](docs/V2_3_FINAL_RESULTS.md) · [docs/V2_2_FINAL_EVAL_RESULTS.md](docs/V2_2_FINAL_EVAL_RESULTS.md) · [docs/V2_1_POST_EVAL_V3_RESULTS.md](docs/V2_1_POST_EVAL_V3_RESULTS.md)
+- [docs/FINAL_EVALUATION_SUMMARY.md](docs/FINAL_EVALUATION_SUMMARY.md) — Consolidated evaluation summary *(historical snapshot; see `V2_4_FINAL_RESULTS.md` for final `v2.4`)*
 - [docs/REPORT_EVIDENCE_Q1_Q10.md](docs/REPORT_EVIDENCE_Q1_Q10.md) — Evidence index mapped to Q1–Q10
-- [docs/architecture_diagrams.md](docs/architecture_diagrams.md) — Diagrams D1–D3
+- [docs/FINAL_DEMO_AND_LAUNCH.md](docs/FINAL_DEMO_AND_LAUNCH.md) — Launch commands & 3–5 min demo guide
+- [docs/architecture_diagrams.md](docs/architecture_diagrams.md) — Architecture diagrams D1–D3
 - [docs/CODE_WALKTHROUGH.md](docs/CODE_WALKTHROUGH.md) — Module-by-module code guide
-- [docs/POST_EVALUATION_IMPROVEMENT_LOG.md](docs/POST_EVALUATION_IMPROVEMENT_LOG.md) — Append-only Wave 1–3 improvement ledger
-- [docs/REVIEW_HANDOFF.md](docs/REVIEW_HANDOFF.md) — Independent Wave 3 review verdict
-- [docs/FINAL_DEMO_AND_LAUNCH.md](docs/FINAL_DEMO_AND_LAUNCH.md) — Launch commands & 3–5 min demo script
+- [docs/POST_EVALUATION_IMPROVEMENT_LOG.md](docs/POST_EVALUATION_IMPROVEMENT_LOG.md) — Append-only improvement ledger
+- [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) — Living project state & history
+- [AGENTS.md](AGENTS.md) — Governance, isolation & security rules

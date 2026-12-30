@@ -1,6 +1,8 @@
 # Final Evaluation Summary & Submission Readiness Checklist
 
-**Frozen Manifest:** [frozen_hashes_manifest.json](file:///c:/Users/Anshul%20Modi/Downloads/VAIDH_Agentic_AI_Assignment%20(1)/results/frozen_hashes_manifest.json) (**`40` files**, SHA-256 verified before execution, untouched).  
+> **Authoritative Final Update (`31 December 2026`):** After the `5bf0d24` snapshot recorded below, post-evaluation engineering waves progressed cleanly through `v2.0` (`70019cc`), `v2.1` (`7922550`), `v2.2` (`a8e91a4`, full mixed-tier `36/36`), `v2.3` (`6ddad4e`), and **`v2.4-final-freeze` (`e9174ae`)** (**`342/342` tests**, **`40/40` frozen hashes**, full matched `openai/gpt-oss-120b` `COMMON_36` in [V2_4_FINAL_RESULTS.md](V2_4_FINAL_RESULTS.md) & `results/post_eval_v6_v24_120b/`). This file preserves the original `5bf0d24` `t5_eval`/held-out evaluation summary unchanged.
+
+**Frozen Manifest:** [frozen_hashes_manifest.json](../results/frozen_hashes_manifest.json) (**`40` files**, raw-byte SHA-256 verified, untouched).  
 **Core Implementation SHA:** `5bf0d249c86c` (`main` — includes Codex-cleared `de1c63e`, budget guards `18210e0`, `t5_opt` fix `ef04934`, UI merge `6f3cdb7`, launch guide `5bf0d24`).  
 **Model Used for Final Wave (`t5_eval` + `final_heldout_01/02`):** `qwen/qwen3.8-27b` (`use_cache=False`, fresh inference, **no core logic, prompt, threshold, or `COMMON_36` changes**).
 
