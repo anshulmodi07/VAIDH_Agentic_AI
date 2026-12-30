@@ -1,25 +1,22 @@
-# Focused review of `70019cc` (handoff docs `232fc00`)
+# Focused review of v2.1 checkpoint `7922550` (docs `69a96a2`)
 
-## Verdict
+## Decision
 
-**GO for Phase 3 live evaluation, with zero critical blockers found in the reviewed scope.** The review covered P2-1 adoption classification, semantic expectations, recovery intent parsing, evaluator lookup, and the isolated COMMON_36 runner. Focused P2 regression tests passed **13/13**. Frozen manifest raw-byte SHA-256 and lengths matched **40/40**. No protected answer contents were opened and no live API calls were made.
+**GO for the proposed Phase 3 live evaluation. No critical blockers found in the reviewed scope.** The complete offline suite passed **326 tests in 51.40 seconds**. Raw-byte SHA-256 and byte-length verification matched **40/40 frozen entries**. No live calls were made and protected answer contents were not opened.
 
-## P2-1 adoption-aware quote classification
+## Reviewed checks
 
-The paired tests distinguish express adoption from rejection/distinguishing of counsel arguments. Adopted composites classify as `court_holding`, remain ratio-level, and produce supporting status. Rejected and distinguished arguments remain non-holding. Guard 3 keeps inline qualifications and counter-evidence remains represented as counter-evidence. Deterministic guards use zero additional LLM calls. The previous adopted-holding demotion blocker is resolved.
+- The Batch A/B grounding and extractor changes add morphology, wrapped-line extraction, event/proposition association and historical-revision handling. The orchestrator applies grounding before returning, removes unsupported structured claims, downgrades allegation-as-verified facts, and sanitizes the natural-language summary. Existing source-version and ACL checks remain in the answer pipeline. The reviewed diff does not remove authorization or receipt checks.
+- Evaluator changes retain provenance and actual-effect checks while adding the qualified-finding investigation state. A `qualified_finding` maps to CLI `success` only when a checked verification verdict has `l1_passed`, `l2_checked`, and `overall_status == counter_evidence`, and execution is not degraded. The investigator emits `qualified_finding` from verified counter-evidence conditions. A genuine abstention without that evidence remains abstained. This is a justified outcome for a completed investigation that reaches a qualified result, not an unconditional success rewrite. The distinct investigation outcome and reason are preserved in the output. No score inflation blocker was found.
+- Tier spillover defaults off in configuration. Interactive UI enables it under its bounded UI policy. Controlled benchmark paths retain pinned model configuration and do not opt into spillover.
+- Prompt optimizer retains its L1-only claim-omission safety veto. Claim evaluation continues to enforce source version and actor access checks.
+- The isolated COMMON_36 runner writes new outputs and DBs under post-evaluation directories, labels runs as post-evaluation reruns, and preserves historical result files. Its optional score mode is explicit and invokes the unchanged checker. I did not run score mode.
+- Frozen originals remain separate from v2.1 changes. The reviewed implementation commit is on the feature branch and the handoff states the historical branches/artifacts are untouched.
 
-## Semantic expectations
+## Regression evidence
 
-The dev manifest contains 20 trace IDs and uses implementation-agnostic `required_outcomes`. Lesson recovery/transfer traces require `recovery_chain_verified` plus either relevant or no-irrelevant lesson transfer. They set `requires_external_actions=false`, which is appropriate because these expectations describe learning/recovery checks, not a user-authorized external write. `required_subtasks` is empty rather than asserting tool names such as `llm_synthesize`. The evaluator checks required outcomes against supplied evidence and fails missing criteria. This resolves the prior manifest blocker.
+The v2.1 tests include negative controls for unsupported/stale/overclaimed claims, qualified positive controls, ACL and approval paths, and genuine abstention versus verified counter-evidence. The 326-test suite passed. No weakened correctness assertion or protected-data dependency was identified in the relevant diffs.
 
-## Execution-intent and evaluator changes
+## Limitations
 
-Recovery metadata stopwords now allow timeout/repeated-delivery descriptions without treating those nouns as unknown action targets. Tests retain negative controls for unknown `omega` and explicit prohibitions. Nested evaluator lookup finds expectation and completion fields at root or result levels. These changes preserve the previously tested fail-closed paths.
-
-## Isolated COMMON_36 runner and evaluation isolation
-
-`scripts/run_v2_common36.py` writes its runs to `runs/post_eval_v2_common36/` and outputs to `results/post_eval_v2/`, labels rows as post-evaluation reruns, and does not overwrite frozen official outputs/results. Its `--score` option is separate and invokes the unchanged checker only when explicitly requested. I did not run that option. No official score or protected answer was inspected. No critical evaluation-isolation blocker was found in the default run path.
-
-## Remaining limitations
-
-The role classifier is deterministic and cannot guarantee perfect interpretation of every legal passage. The paired express-adoption/rejection controls now cover the formerly blocking case. Any residual performance errors belong in live measurement and qualitative error analysis. No other critical blocker was found in this focused scope.
+Offline tests cannot establish live semantic accuracy, quote classification quality across unseen legal writing, or provider availability. Those are measurements for the authorized evaluation. No critical blocker remains for Phase 3.
