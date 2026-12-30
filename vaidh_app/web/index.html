@@ -1162,27 +1162,27 @@
       </div>
     </div>
 
-    <!-- Post-Evaluation v2.0 → v2.2 → v2.3 Measured Live Results -->
+    <!-- Post-Evaluation v2.1 → v2.2 → v2.3 → v2.4 Measured Live Results -->
     <div id="lab-v2status" class="panel" style="margin-bottom:22px; background:var(--bg-canvas);">
       <h3>
-        <span>Post-Evaluation Evolution: <code>v2.0</code> → <code>v2.1</code> → <code>v2.2</code> → <code>v2.3-final-freeze</code> (<code>6ddad4e</code>)</span>
-        <span class="pill-tag pill-ok">335/335 tests · 40/40 hashes</span>
+        <span>Post-Evaluation Evolution: <code>v2.1</code> → <code>v2.2</code> → <code>v2.3</code> → <code>v2.4-final-freeze</code> (<code>e9174ae</code>)</span>
+        <span class="pill-tag pill-ok">342/342 tests · 40/40 hashes</span>
       </h3>
       <div class="subtle-note" style="margin-bottom:14px;">
-        <b>Disclosures:</b> Post-<code>v1.0</code> <code>COMMON_36</code> reruns are regression checks (not blind tests). <code>v2.2</code> (<code>a8e91a4</code>) is the latest full <code>36/36</code> cohort (<code>cred_2</code> 01–32, <code>cred_1</code> 33–36). <code>v2.3</code> (<code>6ddad4e</code>) ran targeted live validation on <code>C01</code>/<code>C08</code> (<code>openai/gpt-oss-120b</code>) and <code>S3</code> (<code>qwen/qwen3.8-27b</code>) — model overrides disclosed in <code>docs/V2_3_FINAL_RESULTS.md</code>. All free-tier Groq runs record <code>cost: null</code>.
+        <b>Disclosures:</b> Post-<code>v1.0</code> <code>COMMON_36</code> reruns are regression checks (not blind tests). <b><code>v2.4</code> (<code>e9174ae</code>)</b> is the latest full <code>36/36</code> matched cohort — <b>BOTH</b> architectures pinned to <code>openai/gpt-oss-120b</code> (<code>spillover=False</code>, <code>cache=False</code>; <code>cred_1</code> [01–28], bounded failover to <code>cred_2</code> [29–36]). Prior <code>v2.2</code> (<code>a8e91a4</code>) used mixed <code>20b/120b</code> dual-tier routing. All free-tier Groq runs record <code>cost: null</code>. Details: <code>docs/V2_4_FINAL_RESULTS.md</code>.
       </div>
       <table class="tbl">
-        <thead><tr><th>Metric / Experiment</th><th><code>v2.1</code> (<code>7922550</code>)</th><th><code>v2.2</code> (<code>a8e91a4</code>, FULL <code>36/36</code>)</th><th><code>v2.3</code> (<code>6ddad4e</code>, targeted)</th><th>Status</th></tr></thead>
+        <thead><tr><th>Metric / Experiment</th><th><code>v2.2</code> (<code>a8e91a4</code>, mixed <code>20b/120b</code>)</th><th><code>v2.3</code> (<code>6ddad4e</code>, targeted)</th><th><code>v2.4</code> (<code>e9174ae</code>, FULL matched <code>120b</code>)</th><th>Status</th></tr></thead>
         <tbody>
-          <tr><td><b>COMMON_36 t1 strict</b> (base / prop)</td><td>5/12 / 4/12</td><td><b>5/12 / 4/12</b> (C05 prop PASS; <b>0/36 pv</b>)</td><td><b>C08 prop: FAIL → PASS!</b> (2 calls, 4.5s)</td><td><span class="pill-tag pill-ok">3/3 targeted fixed</span></td></tr>
-          <tr><td><b>Recovery repeats (t2–t4)</b> (base / prop)</td><td>3/6 / 3/6 (C10 4/4)</td><td><b>3/6 / 3/6 (C10 4/4 · 16/16 committed)</b></td><td>Untouched (runner/execution unchanged)</td><td><span class="pill-tag pill-ok">100% durable</span></td></tr>
-          <tr><td><b>Efficiency</b> (calls / latency, n=18)</td><td>61/54 · 134.6s/148.7s</td><td><b>prop 41 vs base 43 (−4.7%) · 152.9s vs 185.1s (−17.4%)</b></td><td>C01 4c/9.3s · C08 2c/4.5s · S3 4.14s</td><td><span class="pill-tag pill-ok">Faster &amp; leaner</span></td></tr>
-          <tr><td><b>C01 &amp; S3 planner reliability</b></td><td>C01 key · S3 12.18s</td><td>C01 prem. clarif. · S3 Qwen <code>extract_dates</code></td><td><b>C01→success (6/6 ok) · S3→success (4/4 ok, l1_verified)</b></td><td><span class="pill-tag pill-ok">#1/#2 verified live</span></td></tr>
-          <tr><td><b>t5_eval hybrid</b> (P / R / deceptive)</td><td>P=0.60 · dec R=1.00 · 1/2+1i</td><td>P=0.60 · dec R=1.00 · 1/2+1i</td><td><b>P=0.60 · dec R=1.00 · 3/2/0 (4 insuff)</b></td><td><span class="pill-tag pill-ok">Zero regression</span></td></tr>
-          <tr><td><b>t5_opt prompt opt</b> (<code>qwen3.8-27b</code>)</td><td>manual-v2 promoted (caveat)</td><td><b>static-v1 dev 0/2→2/2; manual-v2 blocked</b></td><td>Unchanged (code untouched)</td><td><span class="pill-tag pill-ok">Omission gate works</span></td></tr>
-          <tr><td><b>t2_mem / ablation</b> (<code>120b</code>)</td><td>HTTP 400 / 2/2 budget fail</td><td><b>10/10 ok (cap=4): 2/2 vs 0/2 qual (−14–15% in tok)</b></td><td>Unchanged (code untouched)</td><td><span class="pill-tag pill-ok">Reproduced</span></td></tr>
-          <tr><td><b>Held-out coverage &amp; ACL</b></td><td>full/full · H1 ok · H2 3 PIDs</td><td>full/full · H1 strict gr_fail · H2 3 PIDs</td><td>Unchanged (code untouched)</td><td><span class="pill-tag pill-ok">Strict G6 enforced</span></td></tr>
-          <tr><td><b>UI Smoke (S3 + neg. answer)</b></td><td>130.6s stall · gr missing</td><td><b>12.18s (−90.7%) · 2026-03-30 · l1_verified</b></td><td><b>Neg. answer→success (1.92s)</b> · Qwen unknown tool logged</td><td><span class="pill-tag pill-warn">8k TPM &amp; Qwen note</span></td></tr>
+          <tr><td><b>COMMON_36 t1 strict</b> (base / prop)</td><td>5/12 / 4/12 (0/36 pv)</td><td>C08 prop: FAIL → PASS (2c/4.5s)</td><td><b>5/12 / 4/12 (0/36 pv)</b> · C05 prop slip</td><td><span class="pill-tag pill-ok">0 policy violations</span></td></tr>
+          <tr><td><b>Contract sub-checks flipped</b></td><td>C01 list unsorted · C07 ok · C12 title</td><td>C01→success · S3→success</td><td><b>C12 <code>state.tasks</code> 8/8 PASS · C01 list PASS · C07 outcome PASS</b></td><td><span class="pill-tag pill-ok">3/3 live contract wins</span></td></tr>
+          <tr><td><b>Recovery repeats (t2–t4)</b> (base / prop)</td><td>3/6 / 3/6 (C10 4/4 · 16/16 rcpt)</td><td>Untouched</td><td><b>3/6 / 3/6 (C10 4/4 · 16/16 committed)</b></td><td><span class="pill-tag pill-ok">100% durable</span></td></tr>
+          <tr><td><b>Efficiency</b> (calls / tok / latency, n=18)</td><td>prop 41 vs base 43 · 152.9s vs 185.1s</td><td>C01 4c/9.3s · C08 2c/4.5s · S3 4.14s</td><td><b>prop 34 vs base 111 (−69.4%) · 47.5k vs 65.1k (−27.0%) · 93.5s vs 390.5s (−76.1%)</b></td><td><span class="pill-tag pill-ok">4.18× faster</span></td></tr>
+          <tr><td><b>C11 tight budget (max=3)</b></td><td>base ok · prop needs_approval</td><td>Untouched</td><td><b>base FAILED (3/3) · prop needs_approval (1c, 2.1s!)</b></td><td><span class="pill-tag pill-ok">Fast path win</span></td></tr>
+          <tr><td><b>t5_eval hybrid</b> (P / R / deceptive)</td><td>P=0.60 · dec R=1.00 · 1/2+1i</td><td>P=0.60 · dec R=1.00 · 3/2/0 (4 insuff)</td><td>Unchanged (code untouched)</td><td><span class="pill-tag pill-ok">Zero regression</span></td></tr>
+          <tr><td><b>t5_opt prompt opt</b> (<code>qwen3.8-27b</code>)</td><td>static-v1 dev 0/2→2/2; manual-v2 blocked</td><td>Unchanged</td><td>Unchanged (code untouched)</td><td><span class="pill-tag pill-ok">Omission gate works</span></td></tr>
+          <tr><td><b>t2_mem / ablation</b> (<code>120b</code>)</td><td>10/10 ok (cap=4): 2/2 vs 0/2 qual (−14–15%)</td><td>Unchanged</td><td>Unchanged (code untouched)</td><td><span class="pill-tag pill-ok">Reproduced</span></td></tr>
+          <tr><td><b>Held-out coverage &amp; ACL</b></td><td>full/full · H1 strict gr_fail · H2 3 PIDs</td><td>Unchanged</td><td>Unchanged (strict G6 enforced)</td><td><span class="pill-tag pill-ok">Strict G6 enforced</span></td></tr>
         </tbody>
       </table>
     </div>
@@ -1193,7 +1193,7 @@
       <table class="tbl">
         <thead><tr><th>Item</th><th>Status</th><th>Detail</th></tr></thead>
         <tbody>
-          <tr><td><b>Automated Evaluations</b></td><td><span class="status-label"><span class="status-dot dot-ok"></span>Complete (v2.1 36/36 + v2.2 targeted)</span></td><td>Full <code>v2.2</code> <code>36/36</code> rerun pending <code>gpt-oss-20b</code> reset (<code>docs/V2_2_FINAL_EVAL_RESULTS.md</code>); <code>40/40</code> frozen hashes verified.</td></tr>
+          <tr><td><b>Automated Evaluations</b></td><td><span class="status-label"><span class="status-dot dot-ok"></span>Complete (v2.4 36/36 matched 120b)</span></td><td>Full <code>v2.4</code> <code>36/36</code> matched <code>openai/gpt-oss-120b</code> complete (<code>docs/V2_4_FINAL_RESULTS.md</code>); <code>342/342</code> tests · <code>40/40</code> frozen hashes verified.</td></tr>
           <tr><td><b>Handwritten Report &amp; Demo Video</b></td><td><span class="status-label"><span class="status-dot dot-warn"></span>Human due</span></td><td>Handwritten Q1–Q10 PDF (<code>docs/FINAL_EVALUATION_SUMMARY.md</code>) and 3–5 min video due before <b>31 December 2026, 10:00 AM IST</b>.</td></tr>
         </tbody>
       </table>

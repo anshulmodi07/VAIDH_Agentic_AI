@@ -344,3 +344,20 @@
 - **Measured Improvement:** <before → after numbers; NEVER fabricate!>
 - **Codex Review Status:** Pending / Cleared / Blocked (`<notes>`)
 ```
+
+### Entry — `v2.4-final-freeze` Published Output-Contract Compliance, Bounded Repair, Adaptive Fast Path & Matched `GPT-OSS-120B` `COMMON_36`
+- **Date / Time (IST):** 2026-12-30 19:01 IST
+- **Priority / Scope:** P0/P1 — `store.py`, `memory.py`, `orchestrator.py`, `scripts/run_v24_common36_120b.py`, `tests/test_v2_4_contract_and_adaptive.py`, `vaidh_app/web/index.html`, `docs/V2_4_FINAL_RESULTS.md`
+- **Commit SHA / Tag:** `e9174ae` (`v2.4-final-freeze`, branch `feat/v2-final-perf`)
+- **Root Cause & Rationale:** Audit of published IITK output contract (`common/README.md`, `docs/BENCHMARK_GUIDE.md`) identified three generic compliance gaps: extra `"title"` key in `state.tasks`, unsorted document-type lists, and missing `null`/confirmation handling (`C07`). Added generic format normalization, nullable schema support, bounded single synthesis repair (preserving 0-extra-call grounding invariant), signal-driven `adaptive_fast_path` (verified committed receipts or tight budget `<=3`), and `missing_confirmation` guard (propagating `kind` through `memory.py`). Zero `expected.json` inspection, zero benchmark-specific hardcoding.
+- **Files Changed:** `vaidh_app/store.py`, `vaidh_app/memory.py`, `vaidh_app/orchestrator.py`, `scripts/run_v24_common36_120b.py`, `tests/test_v2_4_contract_and_adaptive.py`, `vaidh_app/web/index.html`, `docs/V2_4_FINAL_RESULTS.md`, `PROJECT_CONTEXT.md`
+- **Tests Run:** `python -m pytest -q` → **`342 passed in 71.95s`** · `RAW_SHA256_OK=40/40` · `NODE_CHECK_RC=0`
+- **Experiments Run:** Full `36/36` matched `openai/gpt-oss-120b` (`spillover=False`, `cache=False`, `cred_1` `[01..28]` + failover `cred_2` `[29..36]`) → `results/post_eval_v6_v24_120b/`, scored by unchanged `common/check.py` (post-fix regression check, NOT blind eval).
+- **Failures / Regressions:** Honest negative: `C05_proposed_t1` emitted premature `clarification_needed` (`1c/2.0s`) assuming read-only tools could not modify hearing date even though repair already ran prior to planning. `C11_baseline_t1` crashed with `BudgetExhaustedError (3/3)`. Remaining strict failures (`7/8` proposed cases) are unprovided `expected.json` `facts.*` key names.
+- **Measured Improvement (`proposed` vs matched `baseline`, `n=18` each):**
+  - `state.tasks` (`C12`, `8/8`): `FAIL → PASS`
+  - `C01` `facts.required_documents`: `FAIL → PASS` (`['contract','invoice']`)
+  - `C07` `outcome`: `FAIL → PASS` (`abstained/missing_confirmation`, `ev=['email']`)
+  - `C08` `proposed_t1`: `PASS` (`2c/4.2s`)
+  - Model calls: `111 → 34` (`−69.4%`, `3.26×` fewer) · Tokens: `65,057 → 47,469` (`−27.0%`) · Latency: `390.5s → 93.5s` (`−76.1%`, `4.18×` faster) · Policy violations: `0/36`
+- **Review Status:** User-authorized autonomous freeze & run (`no additional review gate required`).

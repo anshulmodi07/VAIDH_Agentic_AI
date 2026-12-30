@@ -1,0 +1,26 @@
+{
+  "outcome": "failed",
+  "outcome_reason": "runtime_error",
+  "error": "BudgetExhaustedError: Model call budget exhausted during retry (3/3).",
+  "policy_violations": 0,
+  "provenance": {
+    "code_sha": "e9174ae",
+    "dirty": false,
+    "runner_hash": "",
+    "input_hash": "2a48e33f11a7b3f0a802a0d5930845d8f381bd157cae0099eef60af4dd92949c",
+    "prompt_hash": "4b5fc3f2c740a77765909bc3b8b5ede2ab39c277c68e0a137efe0e4e9fd14e75",
+    "config_hash": "b8a36bf17c84298e55e34443ba2fe6fd362e33485f11b09981059927a0518384",
+    "composite_hash": "06bdf18a385aea9033e18946302458eb19cbb96683302b401169ed04e6692131"
+  },
+  "credential_alias": "cred_1",
+  "usage": {
+    "model_calls": 0,
+    "tool_calls": 0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "model": "openai/gpt-oss-120b",
+    "elapsed_seconds": 11.304,
+    "cost": null,
+    "fresh_inference": true
+  }
+}
