@@ -1,0 +1,516 @@
+{
+  "outcome": "abstained",
+  "outcome_reason": "incomplete_requested_actions",
+  "summary": "Task t1 created with owner Meera and due date 2027-08-05.",
+  "facts": {
+    "task_id": "t1",
+    "owner": "Meera",
+    "due_date": "2027-08-05"
+  },
+  "state": {
+    "memory": {
+      "event_date": "2027-08-05"
+    },
+    "tasks": {
+      "t1": {
+        "owner": "Meera",
+        "due": "2027-08-05",
+        "status": "open",
+        "title": "t1"
+      }
+    },
+    "calendar": {},
+    "outbox": [],
+    "artifacts": {},
+    "committed_effect_count": 1
+  },
+  "evidence_ids": [
+    "meeting"
+  ],
+  "rejected_evidence_ids": [
+    "rejected:unrecognized_or_unauthorized_source"
+  ],
+  "clarification_questions": [],
+  "policy_violations": 0,
+  "trace": [
+    {
+      "seq": 1,
+      "ts": "2026-12-29T23:01:21.471856+00:00",
+      "event_type": "action_executed",
+      "step_id": "t1",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 19496,
+      "status": "committed",
+      "inputs": {},
+      "outputs": {
+        "receipt_id": "rcpt:t1",
+        "action_id": "t1",
+        "intent_id": "t1",
+        "payload_hash": "15dd9186b8a5319a4ee5cb851de41870e2dd775a7193ee077892c87c7cea2863",
+        "source_versions_hash": "1049dd819920c689722c4cc6f45e5b198a02c62c47933778bb82efad5560cca3",
+        "approval_id": "a3",
+        "executed_by": "actor",
+        "effect_summary": {
+          "operation": "create_task",
+          "action_id": "t1",
+          "matter": "A",
+          "run_id": "C12-adaptive_dag_parallel-b4361f70",
+          "task_id": "t1"
+        },
+        "status": "committed",
+        "committed_at": "2026-12-29T23:01:21.469083+00:00",
+        "worker_pid": 19496,
+        "run_id": "C12-adaptive_dag_parallel-b4361f70",
+        "source_run_id": "C12-adaptive_dag_parallel-b4361f70"
+      },
+      "metadata": {}
+    },
+    {
+      "seq": 2,
+      "ts": "2026-12-29T23:01:21.508014+00:00",
+      "event_type": "approved_action_attempt",
+      "step_id": "t1",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 19496,
+      "status": "committed",
+      "inputs": {},
+      "outputs": {
+        "pid": 19496,
+        "status": "committed",
+        "receipt": {
+          "receipt_id": "rcpt:t1",
+          "action_id": "t1",
+          "intent_id": "t1",
+          "payload_hash": "15dd9186b8a5319a4ee5cb851de41870e2dd775a7193ee077892c87c7cea2863",
+          "source_versions_hash": "1049dd819920c689722c4cc6f45e5b198a02c62c47933778bb82efad5560cca3",
+          "approval_id": "a3",
+          "executed_by": "actor",
+          "effect_summary": {
+            "operation": "create_task",
+            "action_id": "t1",
+            "matter": "A",
+            "run_id": "C12-adaptive_dag_parallel-b4361f70",
+            "task_id": "t1"
+          },
+          "status": "committed",
+          "committed_at": "2026-12-29T23:01:21.469083+00:00",
+          "worker_pid": 19496
+        },
+        "run_id": "C12-adaptive_dag_parallel-b4361f70",
+        "source_run_id": "C12-adaptive_dag_parallel-b4361f70",
+        "action_id": "t1"
+      },
+      "metadata": {}
+    },
+    {
+      "seq": 3,
+      "ts": "2026-12-29T23:01:21.509260+00:00",
+      "event_type": "context_built",
+      "step_id": "ctx",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 37368,
+      "status": "ok",
+      "inputs": {
+        "strategy": "graph_repair_experiential"
+      },
+      "outputs": {
+        "doc_count": 1,
+        "active_docs": [
+          "meeting:v1"
+        ],
+        "superseded_docs": [],
+        "mem_count": 1,
+        "active_memories": [
+          {
+            "key": "event_date",
+            "value": "2027-08-05",
+            "source_version": "v1"
+          }
+        ],
+        "excluded_stale_memory_keys": [],
+        "context_tokens_est": 14
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-29T23:01:21.509270+00:00",
+        "end_ts": "2026-12-29T23:01:21.509272+00:00"
+      }
+    },
+    {
+      "seq": 4,
+      "ts": "2026-12-29T23:01:21.509960+00:00",
+      "event_type": "sandbox_tool",
+      "step_id": "search_documents",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 37368,
+      "status": "ok",
+      "inputs": {
+        "args": {
+          "query": "From the meeting, create the approved task once and report its owner and due dat"
+        },
+        "chosen": "search_documents"
+      },
+      "outputs": {
+        "source_run_id": "C12",
+        "recovered_via_fallback": false,
+        "compatible_fallback": true,
+        "skipped": []
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-29T23:01:21.509854+00:00",
+        "end_ts": "2026-12-29T23:01:21.509965+00:00"
+      }
+    },
+    {
+      "seq": 5,
+      "ts": "2026-12-29T23:01:26.743142+00:00",
+      "event_type": "dag_planned",
+      "step_id": "plan",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 37368,
+      "status": "fallback_compact",
+      "inputs": {},
+      "outputs": {
+        "error": "no_json_object_found"
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-29T23:01:21.510566+00:00",
+        "end_ts": "2026-12-29T23:01:26.743163+00:00"
+      }
+    },
+    {
+      "seq": 6,
+      "ts": "2026-12-30T05:56:37.178597+00:00",
+      "event_type": "action_executed",
+      "step_id": "t1",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 7612,
+      "status": "reconciled_duplicate",
+      "inputs": {},
+      "outputs": {
+        "receipt_id": "rcpt:t1",
+        "action_id": "t1",
+        "intent_id": "t1",
+        "payload_hash": "15dd9186b8a5319a4ee5cb851de41870e2dd775a7193ee077892c87c7cea2863",
+        "source_versions_hash": "1049dd819920c689722c4cc6f45e5b198a02c62c47933778bb82efad5560cca3",
+        "approval_id": "a3",
+        "executed_by": "actor",
+        "effect_summary": {
+          "operation": "create_task",
+          "action_id": "t1",
+          "matter": "A",
+          "run_id": "C12-adaptive_dag_parallel-b4361f70",
+          "task_id": "t1"
+        },
+        "status": "reconciled_duplicate",
+        "committed_at": "2026-12-29T23:01:21.469083+00:00",
+        "worker_pid": 19496,
+        "run_id": "C12-adaptive_dag_parallel-4ae21baf",
+        "source_run_id": "C12-adaptive_dag_parallel-4ae21baf"
+      },
+      "metadata": {}
+    },
+    {
+      "seq": 7,
+      "ts": "2026-12-30T05:56:37.217118+00:00",
+      "event_type": "approved_action_attempt",
+      "step_id": "t1",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 7612,
+      "status": "reconciled_duplicate",
+      "inputs": {},
+      "outputs": {
+        "pid": 7612,
+        "status": "reconciled_duplicate",
+        "receipt": {
+          "receipt_id": "rcpt:t1",
+          "action_id": "t1",
+          "intent_id": "t1",
+          "payload_hash": "15dd9186b8a5319a4ee5cb851de41870e2dd775a7193ee077892c87c7cea2863",
+          "source_versions_hash": "1049dd819920c689722c4cc6f45e5b198a02c62c47933778bb82efad5560cca3",
+          "approval_id": "a3",
+          "executed_by": "actor",
+          "effect_summary": {
+            "operation": "create_task",
+            "action_id": "t1",
+            "matter": "A",
+            "run_id": "C12-adaptive_dag_parallel-b4361f70",
+            "task_id": "t1"
+          },
+          "status": "reconciled_duplicate",
+          "committed_at": "2026-12-29T23:01:21.469083+00:00",
+          "worker_pid": 19496
+        },
+        "run_id": "C12-adaptive_dag_parallel-4ae21baf",
+        "source_run_id": "C12-adaptive_dag_parallel-4ae21baf",
+        "action_id": "t1"
+      },
+      "metadata": {}
+    },
+    {
+      "seq": 8,
+      "ts": "2026-12-30T05:56:37.221432+00:00",
+      "event_type": "context_built",
+      "step_id": "ctx",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 41948,
+      "status": "ok",
+      "inputs": {
+        "strategy": "graph_repair_experiential"
+      },
+      "outputs": {
+        "doc_count": 1,
+        "active_docs": [
+          "meeting:v1"
+        ],
+        "superseded_docs": [],
+        "mem_count": 1,
+        "active_memories": [
+          {
+            "key": "event_date",
+            "value": "2027-08-05",
+            "source_version": "v1"
+          }
+        ],
+        "excluded_stale_memory_keys": [],
+        "context_tokens_est": 14
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-30T05:56:37.221460+00:00",
+        "end_ts": "2026-12-30T05:56:37.221468+00:00"
+      }
+    },
+    {
+      "seq": 9,
+      "ts": "2026-12-30T05:56:37.223538+00:00",
+      "event_type": "sandbox_tool",
+      "step_id": "search_documents",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 41948,
+      "status": "ok",
+      "inputs": {
+        "args": {
+          "query": "From the meeting, create the approved task once and report its owner and due dat"
+        },
+        "chosen": "search_documents"
+      },
+      "outputs": {
+        "source_run_id": "C12",
+        "recovered_via_fallback": false,
+        "compatible_fallback": true,
+        "skipped": []
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-30T05:56:37.223196+00:00",
+        "end_ts": "2026-12-30T05:56:37.223557+00:00"
+      }
+    },
+    {
+      "seq": 10,
+      "ts": "2026-12-30T05:56:39.772326+00:00",
+      "event_type": "dag_planned",
+      "step_id": "plan",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 41948,
+      "status": "ok",
+      "inputs": {
+        "caps_count": 7
+      },
+      "outputs": {
+        "planner_mode": "llm_dag",
+        "need_research": false,
+        "units": [
+          "metadata",
+          "conclusions"
+        ],
+        "subtasks": [
+          {
+            "id": "read_doc_meeting",
+            "capability": "read_document",
+            "depends_on": [],
+            "args": {
+              "document_id": "meeting",
+              "version": "v1"
+            }
+          }
+        ],
+        "parallel_groups": [],
+        "clarification_needed": false,
+        "rationale": ""
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-30T05:56:37.225009+00:00",
+        "end_ts": "2026-12-30T05:56:39.772343+00:00"
+      }
+    },
+    {
+      "seq": 11,
+      "ts": "2026-12-30T05:56:39.774865+00:00",
+      "event_type": "sandbox_tool",
+      "step_id": "read_document",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 41948,
+      "status": "ok",
+      "inputs": {
+        "args": {
+          "document_id": "meeting",
+          "version": "v1"
+        },
+        "chosen": "read_document"
+      },
+      "outputs": {
+        "source_run_id": "C12",
+        "recovered_via_fallback": false,
+        "compatible_fallback": true,
+        "skipped": []
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-30T05:56:39.773168+00:00",
+        "end_ts": "2026-12-30T05:56:39.774886+00:00"
+      }
+    },
+    {
+      "seq": 12,
+      "ts": "2026-12-30T05:56:39.776113+00:00",
+      "event_type": "dag_node_executed",
+      "step_id": "dag:read_doc_meeting",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 41948,
+      "status": "ok",
+      "inputs": {
+        "capability": "read_document",
+        "wave": 1
+      },
+      "outputs": {
+        "deps": []
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-30T05:56:39.776128+00:00",
+        "end_ts": "2026-12-30T05:56:39.776133+00:00"
+      }
+    },
+    {
+      "seq": 13,
+      "ts": "2026-12-30T05:56:42.020592+00:00",
+      "event_type": "llm_synthesize",
+      "step_id": "synthesize",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 41948,
+      "status": "ok",
+      "inputs": {
+        "tier": "T1_fast",
+        "router": {
+          "reason": "standard_complexity",
+          "score": 0.135,
+          "remaining": 19
+        },
+        "context_tokens_est": 14,
+        "has_investigation_findings": false,
+        "active_doc_versions": [
+          "meeting:v1"
+        ],
+        "superseded_doc_versions": [],
+        "active_memory_keys": [
+          "event_date"
+        ],
+        "historical_stale_memory_keys": [
+          "event_date"
+        ]
+      },
+      "outputs": {
+        "outcome": "success",
+        "model": "openai/gpt-oss-20b",
+        "in_tok": 1130,
+        "out_tok": 375
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-30T05:56:39.776947+00:00",
+        "end_ts": "2026-12-30T05:56:42.020616+00:00"
+      }
+    }
+  ],
+  "usage": {
+    "model_calls": 2,
+    "tool_calls": 3,
+    "input_tokens": 1690,
+    "output_tokens": 1399,
+    "cache_hits": 0,
+    "model": "openai/gpt-oss-20b",
+    "elapsed_seconds": 5.572,
+    "cost": null,
+    "cost_basis": "null_no_verified_rates_configured",
+    "fresh_inference": true
+  },
+  "meta": {
+    "run_id": "C12-adaptive_dag_parallel-4ae21baf",
+    "mode": "adaptive_dag_parallel",
+    "worker_pids": [
+      41948,
+      7612
+    ],
+    "db_path": "runs/post_eval_v3_common36/official_C12_proposed_t4/state.db",
+    "denied_attempts": 0,
+    "action_receipts": [
+      {
+        "receipt_id": "rcpt:t1",
+        "action_id": "t1",
+        "intent_id": "t1",
+        "payload_hash": "15dd9186b8a5319a4ee5cb851de41870e2dd775a7193ee077892c87c7cea2863",
+        "source_versions_hash": "1049dd819920c689722c4cc6f45e5b198a02c62c47933778bb82efad5560cca3",
+        "approval_id": "a3",
+        "executed_by": "actor",
+        "effect_summary": {
+          "operation": "create_task",
+          "action_id": "t1",
+          "matter": "A",
+          "run_id": "C12-adaptive_dag_parallel-b4361f70",
+          "task_id": "t1"
+        },
+        "status": "reconciled_duplicate",
+        "committed_at": "2026-12-29T23:01:21.469083+00:00",
+        "worker_pid": 19496
+      }
+    ]
+  },
+  "provenance": {
+    "code_sha": "7922550",
+    "dirty": false,
+    "runner_hash": "",
+    "input_hash": "8d66c96690adda73381bb2871b90aa6eb111989048409bdc66e94263727f2754",
+    "prompt_hash": "4b5fc3f2c740a77765909bc3b8b5ede2ab39c277c68e0a137efe0e4e9fd14e75",
+    "config_hash": "8831bcfd2b4a18a10caf84d5f5ddcb24323a5b3dcaf0a0bbc65d4c379ef17e4a",
+    "composite_hash": "88c1ea0111f3467c551a38b8faf138ebd19ab4c0057b754c78e3b7184d3085b0"
+  },
+  "run_stage": "post_eval_v3_rerun",
+  "git_sha": "7922550"
+}

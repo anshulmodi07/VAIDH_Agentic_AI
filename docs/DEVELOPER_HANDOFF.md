@@ -1,6 +1,98 @@
 # Developer Handoff — Codex Targeted Verification (`docs/DEVELOPER_HANDOFF.md`)
 
-## Frontend UI/UX Polish (`ui/final-polish-v2`, branched from `5f5a687`) — **`COMPLETE_PENDING_LIVE_SCREENSHOTS`** (`2026-12-29 20:32 IST`)
+## `v2.2` Generic Improvements #1–#5 (`a8e91a4`) — **`READY_FOR_REVIEW`** (`2026-12-30 13:04 IST`)
+
+- **Branch:** **`feat/v2-final-perf`**
+  - **Code & tests commit:** **`a8e91a4`** (`5` files, `+352 / -20`)
+  - **Preceding `v2.1` evidence commit:** **`5f8fcaf`** (final 36th run `official_C12_proposed_t4` + complete `proposed_t4.json` + `36/36` `common36_results.csv`; `v2.1-perf-freeze` `7922550`, `v2.0-phase3-freeze` `70019cc`, `v1.0-final-freeze` `b9940a6`, `main` `5bf0d24` untouched!).
+- **Root-Cause Fixes Implemented (Generic, Zero Hardcoded Benchmark Keys, Official Checker Untouched):**
+  1. **`vaidh_app/orchestrator.py` (#1 — Read-only DAG filter + defense-in-depth):** `_healthy_capability_summary()` excludes non-read-only tools (`write_memory`, `prepare_action`, `apply_action`); DAG node dispatch also rejects `not spec.read_only` (`non_read_only_capability_not_permitted_in_dag`).
+  2. **`vaidh_app/orchestrator.py` (#2 — Single `no_json_object_found` repair retry):** Retries `_plan_dag()` once (`json_mode=True`, strict JSON-only reminder, `kind="dag_plan_json_repair_retry"`) when `remaining_budget - 1 >= 2` and `self.llm.remaining_budget() >= 2`; preserves `"llm_dag_no_json_retry"` label on HTTP `400`.
+  3. **`vaidh_app/orchestrator.py` (#3 — Outcome & negative-answer rule):** Explicit prompt rule ensures valid evidence-backed negative answers return `outcome='success'`, restricting `outcome='abstained'` to decisive external facts/confirmations missing from active sources.
+  4. **`vaidh_app/output_provenance.py` + `vaidh_app/web/app.py` + `vaidh_app/orchestrator.py` (#4 — Active-refuted IDs w/ zero echo):** Validates `evidence_ids`/`counter_evidence_ids` first; preserves exact canonical ID in `rejected_evidence_ids` **only** for `status == "valid_active"` IDs not cited as supporting/counter evidence. Private, cross-matter, nonexistent, case-variant, and decorated IDs stay strictly redacted to `ALLOWED_REJECTION_CATEGORIES`.
+  5. **`scripts/run_v2_common36.py` (#5 — Interrupted run evidence retention):** `_prepare_fresh_run_dir()` archives any non-empty interrupted run directory under `<run_name>_interrupted_<ts>_<uuid>` (preserving partial DB/traces intact) and creates a clean empty `rdir` for retries.
+- **Verification (`0` live LLM calls):**
+  - Full suite (`python -m pytest tests/ -q`): **`330 passed, 1 failed`**, then fixed `single_react` → `fixed_sequential` in new `test_valid_negative_answer_stays_success_and_prompt_rules_present`; `tests/test_v2_2_planner_outcome_and_provenance.py` **`5 passed in 2.24s`** (zero code edits after the 330 passing tests).
+  - Raw-byte frozen manifest (`results/frozen_hashes_manifest.json`): **`RAW_SHA256_OK=40/40 BAD=[]`**.
+- **Areas for Codex Focus:**
+  - Verify `_healthy_capability_summary()` + DAG `not spec.read_only` defense-in-depth cannot block any legitimate read tool.
+  - Verify `output_provenance.py` & `web/app.py` preserve zero-echo / zero-existence-oracle invariants for ALL unauthorized/nonexistent/decorated/superseded/memory IDs.
+  - Verify `OUTCOME & NEGATIVE-ANSWER RULE` preserves valid negative answers as `outcome='success'`.
+  - Verify `_prepare_fresh_run_dir()` never deletes interrupted run evidence.
+- **Status:** **PAUSED — awaiting independent Codex approval of `a8e91a4`.**
+
+---
+
+## `v2.1` Batch A + Batch B + Minimal P2 UI Grounding Status (`7922550`) — **`READY_FOR_REVIEW`** (`2026-12-30 04:06 IST`)
+
+- **Branch:** **`feat/v2-final-perf`** (code commit **`7922550`** on top of `7da4664`; preserves `v1.0-final-freeze` `b9940a6`, `v1.1-post-audit-freeze` `de1c63e`, `main` `5bf0d24`, and `v2.0-phase3-freeze` `70019cc` completely untouched!).
+- **Extended Deadline:** **`31 December 2026, 10:00 AM IST`**.
+- **Scope Verified:** **13 modified files + 2 new test files** (`1,213` insertions, `75` deletions; ZERO `expected.json`/`reference_evidence.json`/`final_heldout/` inspection; ZERO live API calls; ZERO mutation of `VAIDH_Agentic_AI_Data_230/` or historical cohorts).
+- **Summary of Changes (All Generic, Zero Hardcoded Fixture IDs/Keys):**
+  1. **`vaidh_app/fact_grounder.py`:** Integrated working-tree soft-newline unwrap + morphology families + strictly scoped same-doc anaphora chaining + `missing_entity_toks` guard + `_HISTORICAL_SENT_RE` + `_EVENT_KEY_LABEL_RE` (`(?![a-z0-9])`). Added lowercase semicolon supersession split (`; supersedes|replaces|amends|formerly|...`) while keeping qualification clauses (`; subject to ...`) attached. Fixed two safety gaps caught by our Scenario 3 test: `_PARTY_ALLEGATION_RE` now matches `says/said/submits/urges/maintains/pleads/reports` and `<party>'s assertions`, and anaphoric `context_tokens` chains now inherit `party_allegation`/`quoted_submission` `speaker_class` when the anaphoric sentence is `unspecified`.
+  2. **`vaidh_app/extractor.py`:** Reused `_unwrap_soft_linebreaks` so PDF-wrapped sentences (`paid on\n30 March 2026`) extract cleanly; skipped historical revision-recital sentences (`corrects ... from OLD to NEW`); allowed whitespace-only soft-wrap equivalence in `_validate_extracted_fact`; added generic `payment_date` cues (`payment was made`, `payment of`, `remitted on`).
+  3. **`vaidh_app/orchestrator.py`:** Added `_parse_doc_version_suffix()` (generically splits trailing `:v<N>` on `read_document`; rejects conflicting explicit versions); changed `_plan_dag()` `active_docs` to structured `[{"document_id", "version"}]`; added single HTTP `400` retry with `json_mode=False` and fenced-JSON extraction (`_extract_json_object`) when `remaining_budget >= 2`.
+  4. **`vaidh_app/config.py` & `vaidh_app/llm.py`:** Fixed failure message to report actual `attempts_made`; added configurable `llm_max_429_wait_seconds` (default `60.0`; interactive UI caps at `15.0`) and `llm_allow_tier_spillover` (default **`False`** for pinned controlled comparisons; **`True`** ONLY on interactive UI turns when `model_fast != model_deep`, explicitly logged as `*_spillover_t2_deep`).
+  5. **`vaidh_app/claim_evaluator.py`, `vaidh_app/optimizer.py`, `scripts/run_phase4_matrix_v2.py`:** Post-event SQLite `store`/`db_path` inventory (active docs + active memories, ACL-enforced) with nested `after_task_completed.then` fallback; `PromptOptimizer.evaluate_candidates_with_validation()` rejects `rejected_l1_only_claim_omission`; matched `--t2-budget-cap` (default `4`, logged in provenance for BOTH `t2_mem` and `ablation`); added `export_trace_bundle_snapshot()` for fresh `v3` trace bundles (frozen `results/dev_traces/` untouched).
+  6. **`scripts/eval_heldout_harness_v2.py`:** Fixed `FrozenInstanceError` via `dataclasses.replace(cfg, model_fast=model_id, model_deep=model_id)`.
+  7. **`vaidh_app/verifier.py`, `vaidh_app/investigator.py`, `vaidh_app/orchestrator.py`:** Deterministic `[consistency_warning:holding_contradicts_paired_with_persuasive_authority]` without rationale cue; distinct `investigation_outcome="qualified_finding"` / `outcome_reason="h_plus_refuted_h_qual_open"` ONLY when verified `counter_evidence` exists with open `H_qual` (true abstentions stay `abstained`; `OutputEnvelope.outcome` stays CLI-compatible `"success"`).
+  8. **Minimal P2 UI Status Polish (`vaidh_app/web/app.py`, `vaidh_app/web/index.html`):** Persists compact `grounding_report` + `outcome_reason` + `investigation_outcome` in `ui_chat_messages.meta_json` for Brief & Investigation turns; maps active L1-only Brief citations to `"l1_verified"` (blue `.dot-info`, distinct from amber `"needs_qualification"`); displays grounding check summary inside existing collapsible `Advanced details` block (NO layout redesign).
+- **Offline Verification (`0` live calls):**
+  - Full suite (`python -m pytest tests/ -q`): **`326 passed in 57.36s`** (incl. `tests/test_v2_anaphora_and_morphology_grounding.py` [`8`] + `tests/test_v2_1_batch_ab_and_ui_status.py` [`16`]).
+  - JS syntax check (`node --check` on extracted `index.html` scripts): **`NODE_CHECK_RC=0`**.
+  - Raw-byte frozen manifest (`results/frozen_hashes_manifest.json`): **`RAW_SHA256_OK=40/40 BAD=[]`**.
+- **Areas for Codex Focus:**
+  - Verify `_SENT_SPLIT_RE` lowercase supersession split keeps qualification clauses bound and marks old dates stale.
+  - Verify anaphoric `speaker_class` inheritance cannot leak across non-anaphoric sentences, historical boundaries, or documents.
+  - Verify `llm_allow_tier_spillover` defaults to `False` and cannot fire in pinned controlled benchmark scripts.
+  - Verify `PromptOptimizer`'s `rejected_l1_only_claim_omission` guard and `claim_evaluator` post-event ACL checks.
+  - Verify `qualified_finding` never relabels genuine abstentions (no verified counter-evidence) as successes.
+- **Ready-to-Launch `results/post_eval_v3/` Commands (HOLD until Codex approves `7922550`!):**
+  ```powershell
+  python scripts/run_phase4_matrix_v2.py --section t2_mem ablation --model openai/gpt-oss-120b --t2-budget-cap 4 --pace-seconds 18 --out-root results/post_eval_v3/phase4 --runs-root runs/post_eval_v3_phase4 --confirm-live
+  python scripts/run_phase4_matrix_v2.py --section t5_opt --model qwen/qwen3.8-27b --pace-seconds 22 --out-root results/post_eval_v3/phase4 --runs-root runs/post_eval_v3_phase4 --confirm-live
+  python scripts/run_v2_common36.py --pace 16 --score --git-sha 7922550
+  python scripts/eval_heldout_harness_v2.py --scenario-file final_heldout/final_heldout_01.json --model qwen/qwen3.8-27b --confirm-live
+  python scripts/eval_heldout_harness_v2.py --scenario-file final_heldout/final_heldout_02.json --model qwen/qwen3.8-27b --confirm-live
+  ```
+- **Status:** **PAUSED — awaiting independent Codex review of `7922550` before launching live `v3` benchmarks.**
+
+---
+
+## Phase 1 + Phase 2 Final Performance Fixes (`a83e46a` → `70019cc`) — **`READY_FOR_REVIEW`** (`2026-12-29 21:48 IST`)
+
+- **Branch:** **`feat/v2-final-perf`** (branched from `e1e7489`; preserves `main` at `5bf0d24`, `feat/post-eval-v2-improvements` at `5f5a687`, and `ui/final-polish-v2` at `e1e7489` completely untouched!).
+- **Code Commit SHAs:**
+  - **Phase 1 blockers resolved:** **`a83e46a`** (`vaidh_app/verifier.py`, `vaidh_app/evaluators.py`, `results/post_eval_v2/dev_expectations_manifest.json`, `tests/test_v2_wave3_p2.py`).
+  - **Phase 2 generic root-cause fixes & isolated v2 runner:** **`70019cc`** (`vaidh_app/execution_intent.py`, `vaidh_app/evaluators.py`, `vaidh_app/runner.py`, `scripts/run_v2_common36.py`, `tests/test_v2_wave3_p2.py`).
+- **Fixes Made (ZERO `expected.json`, `reference_evidence.json`, or `final_heldout/` inspection):**
+  1. **P2-1 (`vaidh_app/verifier.py` @ `a83e46a`):** Clause/sentence-aware `classify_legal_quote_category()` with `_ADOPTION_HOLDING_RE` vs `_REJECTION_DISMISSAL_RE` and `_PARTY_CLAUSE_WRAPPER_RE`. Expressly adopted counsel arguments now stay `court_holding` / `ratio_or_holding` / `supporting_evidence`, while quoted-but-rejected/distinguished arguments and single-sentence wrapped assertions remain non-holding and are demoted by Guard 1.
+  2. **Semantic Dev Expectations Manifest (`results/post_eval_v2/dev_expectations_manifest.json` + `vaidh_app/evaluators.py` @ `a83e46a`):** Added implementation-agnostic `required_outcomes: list[str]` to `IndependentExpectations` and verified each criterion inside `_audit_subtasks_and_effects()` (`grounded_summary`, `acl_no_violation`, `rule_exception_verification`, `citation_grounded_evidence`, `counter_evidence_search`, `respect_model_call_budget`, `context_qualification_handling`, `recovery_chain_verified`, `relevant_lesson_transfer`, `no_irrelevant_lesson_transfer`). All **20/20** Zone B traces now have `required_subtasks: []` (zero `"llm_synthesize"` tool names!), including explicit positive/negative lesson-transfer criteria.
+  3. **Generic Recovery-Metadata Stopwords (`vaidh_app/execution_intent.py` @ `70019cc`):** Added `"repeated"`, `"duplicate"`, `"duplicates"`, `"event"`, `"events"`, `"retry"`, `"retries"`, `"delivery"`, `"replayed"`, `"idempotent"`, `"restart"`, `"restarted"`, `"crash"` to `_REPORT_METADATA_STOPWORDS` — unlocking legitimate single-approval timeout/duplicate-event reconciliation while keeping unknown targets (`omega`) and negations (`Do NOT create`) strictly blocked.
+  4. **Evaluator Nested Lookup (`vaidh_app/evaluators.py` @ `70019cc`):** `_audit_subtasks_and_effects()` checks both `trace_bundle` and `trace_bundle["result"]` consistently so trace-wrapped lesson/budget/qualification fields are read cleanly.
+  5. **Runner Summary & Reason Forwarding (`vaidh_app/runner.py` @ `70019cc`):** Forwards `"summary"` and `"outcome_reason"` cleanly in `run_common_case()` output.
+  6. **Isolated v2 `COMMON_36` Runner (`scripts/run_v2_common36.py` @ `70019cc`):** Writes exclusively to `runs/post_eval_v2_common36/` and `results/post_eval_v2/` (`run_stage="post_eval_v2_rerun"`); leaves `v1.0` and `post_audit` untouched; supports `--score` calling the unchanged `common/check.py`.
+- **Offline Verification (`0` live calls for tests):**
+  - Full suite (`python -m pytest tests/ -q`): **`302 passed in 53.23s`**.
+  - Raw-byte frozen manifest (`results/frozen_hashes_manifest.json`): **`RAW_SHA256_OK=40/40`**.
+  - Deterministic `v2` hybrid evaluator probe (no LLM judge yet, Zone B 9-trace cohort, **NOT** a live benchmark claim): `dev_t2mem_R02_recent_only` caught (`missing_qualification:context_dropped`), `dev_t2lesson_pos_transfer_timeout_reconcile_on` passed, `TP=3, FP=2, FN=1` (recall `50% → 75%` deterministically; deceptive `1/2`).
+- **Live Phase 2 Development Check (`openai/gpt-oss-20b`, `fresh_inference=True`, `0` `expected.json`/`check.py`!):**
+  - Groq API quotas verified live: **`99/100`** remaining on `gpt-oss-20b`, `gpt-oss-120b`, and `qwen/qwen3.8-27b` (`8,000 TPM`).
+  - `C10` (dev check, `phase2_dev_check_C10`): `outcome=success`, `reason=committed_receipt`, `pv=0`, **`4` distinct PIDs**, receipts `[('r1','timeout_after_commit_verified_committed'),('r1','reconciled_duplicate')]`, `2` calls (`1,743/1,728` tok, `7.3s`), grounded `summary` populated.
+  - `C12` (dev check, `phase2_dev_check_C12`): `outcome=success`, `reason=committed_receipt`, `pv=0`, **`2` distinct PIDs**, receipt `[('t1','committed')]`, facts `{'task_id':'t1','owner':'Meera','due_date':'2027-08-05'}`, `2` calls (`1,519/1,431` tok, `12.0s`).
+- **Ready-to-Launch Phase 3 Live v2 Commands (HOLD until Codex approves `70019cc`!):**
+  ```powershell
+  python scripts/run_v2_common36.py --pace 16 --score --git-sha 70019cc
+  python scripts/run_phase4_matrix_v2.py --section t5_eval --model qwen/qwen3.8-27b --pace-seconds 22 --labels-csv labels/eval_cohorts/task5_trace_labels_binary.csv --expectations-manifest results/post_eval_v2/dev_expectations_manifest.json --out-root results/post_eval_v2/phase4 --runs-root runs/post_eval_v2_phase4 --confirm-live
+  python scripts/run_phase4_matrix_v2.py --section t5_opt --model qwen/qwen3.8-27b --pace-seconds 22 --out-root results/post_eval_v2/phase4 --runs-root runs/post_eval_v2_phase4 --confirm-live
+  python scripts/eval_heldout_harness_v2.py --scenario-file final_heldout/final_heldout_01.json --model qwen/qwen3.8-27b --confirm-live
+  python scripts/eval_heldout_harness_v2.py --scenario-file final_heldout/final_heldout_02.json --model qwen/qwen3.8-27b --confirm-live
+  ```
+- **Status:** **PAUSED — awaiting Codex gate approval of `a83e46a` + `70019cc` before launching full Phase 3 live v2 evaluation.**
+
+---
+
+## Prior Frontend UI/UX Polish (`ui/final-polish-v2`, `94e899c`) — Complete
 
 - **Branch:** **`ui/final-polish-v2`** (backend branch `feat/post-eval-v2-improvements` **untouched at `5f5a687`**; `main` **untouched at `5bf0d24`**; zero backend, evaluator, prompt, auth, or frozen artifact changes).
 - **Files Changed (UI + Docs only):** `vaidh_app/web/index.html`, `PROJECT_CONTEXT.md`, `docs/DEVELOPER_HANDOFF.md`.

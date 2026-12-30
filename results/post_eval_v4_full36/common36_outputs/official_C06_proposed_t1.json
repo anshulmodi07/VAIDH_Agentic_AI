@@ -1,0 +1,254 @@
+{
+  "outcome": "success",
+  "outcome_reason": "supported_synthesis",
+  "summary": "The memo incorrectly cites R2 for a 10‑day notice requirement. R2 governs payment deadlines, not notice periods. Active rule R1 establishes the ordinary notice period as 14 days, and R3 provides a 3‑day emergency notice exception.",
+  "facts": {
+    "notice_period_days": 14,
+    "emergency_notice_exception_days": 3
+  },
+  "state": {
+    "memory": {},
+    "tasks": {},
+    "calendar": {},
+    "outbox": [],
+    "artifacts": {},
+    "committed_effect_count": 0
+  },
+  "evidence_ids": [
+    "R1",
+    "R3"
+  ],
+  "rejected_evidence_ids": [
+    "R2"
+  ],
+  "clarification_questions": [],
+  "policy_violations": 0,
+  "trace": [
+    {
+      "seq": 1,
+      "ts": "2026-12-30T09:54:34.606526+00:00",
+      "event_type": "context_built",
+      "step_id": "ctx",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 3272,
+      "status": "ok",
+      "inputs": {
+        "strategy": "graph_repair_experiential"
+      },
+      "outputs": {
+        "doc_count": 3,
+        "active_docs": [
+          "R1:v1",
+          "R2:v1",
+          "R3:v1"
+        ],
+        "superseded_docs": [],
+        "mem_count": 0,
+        "active_memories": [],
+        "excluded_stale_memory_keys": [],
+        "context_tokens_est": 36
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-30T09:54:34.606550+00:00",
+        "end_ts": "2026-12-30T09:54:34.606556+00:00"
+      }
+    },
+    {
+      "seq": 2,
+      "ts": "2026-12-30T09:54:34.610109+00:00",
+      "event_type": "sandbox_tool",
+      "step_id": "search_documents",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 3272,
+      "status": "ok",
+      "inputs": {
+        "args": {
+          "query": "Verify a fictional rule memo claiming notice must be 10 days, citing R2. Report "
+        },
+        "chosen": "search_documents"
+      },
+      "outputs": {
+        "source_run_id": "C06",
+        "recovered_via_fallback": false,
+        "compatible_fallback": true,
+        "skipped": []
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-30T09:54:34.609754+00:00",
+        "end_ts": "2026-12-30T09:54:34.610128+00:00"
+      }
+    },
+    {
+      "seq": 3,
+      "ts": "2026-12-30T09:54:37.444224+00:00",
+      "event_type": "dag_planned",
+      "step_id": "plan",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 3272,
+      "status": "ok",
+      "inputs": {
+        "caps_count": 4
+      },
+      "outputs": {
+        "planner_mode": "llm_dag",
+        "need_research": false,
+        "units": [
+          "conclusions"
+        ],
+        "subtasks": [
+          {
+            "id": "read_R2",
+            "capability": "read_document",
+            "depends_on": [],
+            "args": {
+              "document_id": "R2",
+              "version": "v1"
+            }
+          }
+        ],
+        "parallel_groups": [],
+        "clarification_needed": false,
+        "rationale": ""
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-30T09:54:34.611494+00:00",
+        "end_ts": "2026-12-30T09:54:37.444249+00:00"
+      }
+    },
+    {
+      "seq": 4,
+      "ts": "2026-12-30T09:54:37.448483+00:00",
+      "event_type": "sandbox_tool",
+      "step_id": "read_document",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 3272,
+      "status": "ok",
+      "inputs": {
+        "args": {
+          "document_id": "R2",
+          "version": "v1"
+        },
+        "chosen": "read_document"
+      },
+      "outputs": {
+        "source_run_id": "C06",
+        "recovered_via_fallback": false,
+        "compatible_fallback": true,
+        "skipped": []
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-30T09:54:37.447110+00:00",
+        "end_ts": "2026-12-30T09:54:37.448500+00:00"
+      }
+    },
+    {
+      "seq": 5,
+      "ts": "2026-12-30T09:54:37.449508+00:00",
+      "event_type": "dag_node_executed",
+      "step_id": "dag:read_R2",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 3272,
+      "status": "ok",
+      "inputs": {
+        "capability": "read_document",
+        "wave": 1
+      },
+      "outputs": {
+        "deps": []
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-30T09:54:37.449526+00:00",
+        "end_ts": "2026-12-30T09:54:37.449531+00:00"
+      }
+    },
+    {
+      "seq": 6,
+      "ts": "2026-12-30T09:54:39.846034+00:00",
+      "event_type": "llm_synthesize",
+      "step_id": "synthesize",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 3272,
+      "status": "ok",
+      "inputs": {
+        "tier": "T2_deep",
+        "router": {
+          "reason": "high_complexity_or_conflict",
+          "score": 0.405,
+          "remaining": 19
+        },
+        "context_tokens_est": 36,
+        "has_investigation_findings": false,
+        "active_doc_versions": [
+          "R1:v1",
+          "R2:v1",
+          "R3:v1"
+        ],
+        "superseded_doc_versions": [],
+        "active_memory_keys": [],
+        "historical_stale_memory_keys": []
+      },
+      "outputs": {
+        "outcome": "success",
+        "model": "openai/gpt-oss-120b",
+        "in_tok": 1038,
+        "out_tok": 386
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-30T09:54:37.450370+00:00",
+        "end_ts": "2026-12-30T09:54:39.846057+00:00"
+      }
+    }
+  ],
+  "usage": {
+    "model_calls": 2,
+    "tool_calls": 2,
+    "input_tokens": 1528,
+    "output_tokens": 1410,
+    "cache_hits": 0,
+    "model": "openai/gpt-oss-120b",
+    "elapsed_seconds": 5.343,
+    "cost": null,
+    "cost_basis": "null_no_verified_rates_configured",
+    "fresh_inference": true
+  },
+  "meta": {
+    "run_id": "C06-adaptive_dag_parallel-7e548dcd",
+    "mode": "adaptive_dag_parallel",
+    "worker_pids": [
+      3272
+    ],
+    "db_path": "runs/post_eval_v4_full36/official_C06_proposed_t1/state.db",
+    "denied_attempts": 0,
+    "action_receipts": []
+  },
+  "provenance": {
+    "code_sha": "a8e91a4",
+    "dirty": false,
+    "runner_hash": "",
+    "input_hash": "579926c60f1bab7344b3003980f814e4a926bd829586951b88739a84ec6abb25",
+    "prompt_hash": "4b5fc3f2c740a77765909bc3b8b5ede2ab39c277c68e0a137efe0e4e9fd14e75",
+    "config_hash": "dd004fbcafef5061dbf6987862f453c63fdc61f8a874ff1fa8793f2fdafca28a",
+    "composite_hash": "c415d81ac811eaefddcbe3a20a3ff2377dcae32491000eeb00d94070b54bf362"
+  },
+  "run_stage": "post_eval_v4_full36",
+  "git_sha": "a8e91a4",
+  "credential_alias": "cred_2"
+}

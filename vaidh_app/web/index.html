@@ -129,6 +129,7 @@
   .role-chip.read { background: #f1f5f9; color: var(--muted); }
   .status-dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
   .dot-ok { background: var(--ok); }
+  .dot-info { background: #2563eb; }
   .dot-warn { background: var(--warn-line); }
   .dot-bad { background: var(--bad); }
   .dot-muted { background: var(--subtle); }
@@ -1094,7 +1095,7 @@
 
     <div id="lab-summary" class="kpi-strip">
       <div class="kpi-item"><div class="kl">Live Phase B sections</div><div class="kv">9 / 9</div><div class="ks">Measured snapshots frozen</div></div>
-      <div class="kpi-item"><div class="kl">Offline regression suite</div><div class="kv">299 / 299</div><div class="ks">Wave 3 <code>4836e01</code> · 60.31s</div></div>
+      <div class="kpi-item"><div class="kl">Offline regression suite</div><div class="kv">302 / 302</div><div class="ks">v2.0 freeze <code>70019cc</code> · 53.23s</div></div>
       <div class="kpi-item"><div class="kl">Frozen artifact hashes</div><div class="kv">40 / 40</div><div class="ks">Raw SHA-256 · 0 mismatches</div></div>
       <div class="kpi-item"><div class="kl">Workflow triage reduction</div><div class="kv">−50%</div><div class="ks">3 vs 6 ops · 5 props · 0 dupes</div></div>
       <div class="kpi-item"><div class="kl">Qualification retention</div><div class="kv">2/2 vs 0/2</div><div class="ks">Ablation: flag True vs False</div></div>
@@ -1102,7 +1103,7 @@
     </div>
 
     <div class="subtle-note">
-      <b>Strict provenance &amp; separation:</b> Every chart and benchmark number below reflects <b>actual measured runs</b> from frozen cohorts (<code>b9940a6</code>, <code>de1c63e</code>, <code>18210e0</code>, <code>5bf0d24</code>). Post-evaluation engineering fixes on branch <code>feat/post-eval-v2-improvements</code> (<code>4836e01</code>) are <b>offline-verified only — NOT yet re-measured on live benchmarks</b>, and are reported strictly in the separate Wave 1–3 Status section below.
+      <b>Strict provenance &amp; separation:</b> Historical cohorts (<code>b9940a6</code>, <code>de1c63e</code>, <code>18210e0</code>, <code>5bf0d24</code>) remain untouched. New measured live results from Codex-approved tag <b><code>v2.0-phase3-freeze</code> (<code>70019cc</code>)</b> are saved separately in <code>results/post_eval_v2/</code> and shown in the dedicated comparison table below.
     </div>
 
     <div class="lab-grid-2">
@@ -1161,35 +1162,39 @@
       </div>
     </div>
 
-    <!-- Separate Post-Evaluation Engineering Review Status (ZERO unmeasured benchmark claims!) -->
+    <!-- Post-Evaluation v2.1 → v2.2 → v2.3 → v2.4 Measured Live Results -->
     <div id="lab-v2status" class="panel" style="margin-bottom:22px; background:var(--bg-canvas);">
       <h3>
-        <span>Post-Evaluation Engineering Status (Offline Review Only)</span>
-        <span class="pill-tag pill-info">NO live benchmark rerun yet</span>
+        <span>Post-Evaluation Evolution: <code>v2.1</code> → <code>v2.2</code> → <code>v2.3</code> → <code>v2.4-final-freeze</code> (<code>e9174ae</code>)</span>
+        <span class="pill-tag pill-ok">342/342 tests · 40/40 hashes</span>
       </h3>
-      <div class="warn-note">
-        <b>Independent Wave 3 Review (`docs/REVIEW_HANDOFF.md` @ `4836e01`):</b> <code>299/299</code> offline tests passed (60.31s) and <code>40/40</code> frozen raw SHA-256 hashes matched. Two unresolved limitations remain documented below — they are NOT claimed as resolved or live-validated.
+      <div class="subtle-note" style="margin-bottom:14px;">
+        <b>Disclosures:</b> Post-<code>v1.0</code> <code>COMMON_36</code> reruns are regression checks (not blind tests). <b><code>v2.4</code> (<code>e9174ae</code>)</b> is the latest full <code>36/36</code> matched cohort — <b>BOTH</b> architectures pinned to <code>openai/gpt-oss-120b</code> (<code>spillover=False</code>, <code>cache=False</code>; <code>cred_1</code> [01–28], bounded failover to <code>cred_2</code> [29–36]). Prior <code>v2.2</code> (<code>a8e91a4</code>) used mixed <code>20b/120b</code> dual-tier routing. All free-tier Groq runs record <code>cost: null</code>. Details: <code>docs/V2_4_FINAL_RESULTS.md</code>.
       </div>
       <table class="tbl">
-        <thead><tr><th>Wave / Component</th><th>Commit</th><th>Codex Verdict</th><th>Detail</th></tr></thead>
+        <thead><tr><th>Metric / Experiment</th><th><code>v2.2</code> (<code>a8e91a4</code>, mixed <code>20b/120b</code>)</th><th><code>v2.3</code> (<code>6ddad4e</code>, targeted)</th><th><code>v2.4</code> (<code>e9174ae</code>, FULL matched <code>120b</code>)</th><th>Status</th></tr></thead>
         <tbody>
-          <tr><td><b>Wave 1 (P0-1..P0-5)</b></td><td><code>389e81d</code></td><td><span class="pill-tag pill-ok">5 / 5 GO</span></td><td>Structured auth, DAG args/degradation, HTTP 4xx/413/414 fast-fail, allowlist output provenance, shared receipt verification.</td></tr>
-          <tr><td><b>Wave 2 (P1-1..P1-3)</b></td><td><code>a149303</code></td><td><span class="pill-tag pill-ok">3 / 3 GO</span></td><td>Proposition-scoped claim grounding, summary sanitization, independent SQLite evaluator context &amp; v2 CLI pre-LLM gate.</td></tr>
-          <tr><td><b>Wave 3 · P2-2 Scenario Harness v2</b></td><td><code>4836e01</code></td><td><span class="pill-tag pill-ok">GO</span></td><td>Calendar/tasks/memory (incl. stale) pre-load, multi-source provenance, strict G6 ACL, real PID restart &amp; idempotency.</td></tr>
-          <tr><td><b>Wave 3 · P2-1 Quote Classifier</b></td><td><code>4836e01</code></td><td><span class="pill-tag pill-bad">NO-GO</span></td><td><b>Open limitation:</b> quoted-argument regex takes precedence anywhere inside a quote, so a composite genuine holding that quotes and then expressly adopts counsel's argument can still be demoted from <code>ratio_or_holding</code>.</td></tr>
-          <tr><td><b>Wave 3 · Dev Expectations Manifest</b></td><td><code>4836e01</code></td><td><span class="pill-tag pill-bad">NO-GO</span></td><td><b>Open limitation:</b> all 20 Zone B trace IDs present, but <code>llm_synthesize</code> names an implementation op rather than independent semantic criteria (esp. lesson-transfer/recovery), and investigation/budget rows have empty subtask lists.</td></tr>
+          <tr><td><b>COMMON_36 t1 strict</b> (base / prop)</td><td>5/12 / 4/12 (0/36 pv)</td><td>C08 prop: FAIL → PASS (2c/4.5s)</td><td><b>5/12 / 4/12 (0/36 pv)</b> · C05 prop slip</td><td><span class="pill-tag pill-ok">0 policy violations</span></td></tr>
+          <tr><td><b>Contract sub-checks flipped</b></td><td>C01 list unsorted · C07 ok · C12 title</td><td>C01→success · S3→success</td><td><b>C12 <code>state.tasks</code> 8/8 PASS · C01 list PASS · C07 outcome PASS</b></td><td><span class="pill-tag pill-ok">3/3 live contract wins</span></td></tr>
+          <tr><td><b>Recovery repeats (t2–t4)</b> (base / prop)</td><td>3/6 / 3/6 (C10 4/4 · 16/16 rcpt)</td><td>Untouched</td><td><b>3/6 / 3/6 (C10 4/4 · 16/16 committed)</b></td><td><span class="pill-tag pill-ok">100% durable</span></td></tr>
+          <tr><td><b>Efficiency</b> (calls / tok / latency, n=18)</td><td>prop 41 vs base 43 · 152.9s vs 185.1s</td><td>C01 4c/9.3s · C08 2c/4.5s · S3 4.14s</td><td><b>prop 34 vs base 111 (−69.4%) · 47.5k vs 65.1k (−27.0%) · 93.5s vs 390.5s (−76.1%)</b></td><td><span class="pill-tag pill-ok">4.18× faster</span></td></tr>
+          <tr><td><b>C11 tight budget (max=3)</b></td><td>base ok · prop needs_approval</td><td>Untouched</td><td><b>base FAILED (3/3) · prop needs_approval (1c, 2.1s!)</b></td><td><span class="pill-tag pill-ok">Fast path win</span></td></tr>
+          <tr><td><b>t5_eval hybrid</b> (P / R / deceptive)</td><td>P=0.60 · dec R=1.00 · 1/2+1i</td><td>P=0.60 · dec R=1.00 · 3/2/0 (4 insuff)</td><td>Unchanged (code untouched)</td><td><span class="pill-tag pill-ok">Zero regression</span></td></tr>
+          <tr><td><b>t5_opt prompt opt</b> (<code>qwen3.8-27b</code>)</td><td>static-v1 dev 0/2→2/2; manual-v2 blocked</td><td>Unchanged</td><td>Unchanged (code untouched)</td><td><span class="pill-tag pill-ok">Omission gate works</span></td></tr>
+          <tr><td><b>t2_mem / ablation</b> (<code>120b</code>)</td><td>10/10 ok (cap=4): 2/2 vs 0/2 qual (−14–15%)</td><td>Unchanged</td><td>Unchanged (code untouched)</td><td><span class="pill-tag pill-ok">Reproduced</span></td></tr>
+          <tr><td><b>Held-out coverage &amp; ACL</b></td><td>full/full · H1 strict gr_fail · H2 3 PIDs</td><td>Unchanged</td><td>Unchanged (strict G6 enforced)</td><td><span class="pill-tag pill-ok">Strict G6 enforced</span></td></tr>
         </tbody>
       </table>
     </div>
 
     <!-- Remaining Deliverables -->
     <div id="lab-pending" class="panel" style="margin-bottom:24px;">
-      <h3><span>Remaining Deliverables &amp; Disclosures</span><span class="chart-meta">Deadline: 30 Dec 2026, 12:00 PM IST</span></h3>
+      <h3><span>Remaining Deliverables &amp; Disclosures</span><span class="chart-meta">Deadline: 31 Dec 2026, 10:00 AM IST</span></h3>
       <table class="tbl">
         <thead><tr><th>Item</th><th>Status</th><th>Detail</th></tr></thead>
         <tbody>
-          <tr><td><b>Frozen Automated Evaluations</b></td><td><span class="status-label"><span class="status-dot dot-ok"></span>Complete</span></td><td><code>9/9</code> Phase B sections, post-audit <code>COMMON_36</code>, <code>t5_eval</code> (9-trace binary), and <code>final_heldout_01/02</code> saved &amp; hashed (<code>40</code> inputs).</td></tr>
-          <tr><td><b>Handwritten Report &amp; Demo Video</b></td><td><span class="status-label"><span class="status-dot dot-warn"></span>Human due</span></td><td>Handwritten Q1–Q10 PDF (<code>docs/FINAL_EVALUATION_SUMMARY.md</code>) and 3–5 min video due before <b>30 December 2026, 12:00 PM IST</b>.</td></tr>
+          <tr><td><b>Automated Evaluations</b></td><td><span class="status-label"><span class="status-dot dot-ok"></span>Complete (v2.4 36/36 matched 120b)</span></td><td>Full <code>v2.4</code> <code>36/36</code> matched <code>openai/gpt-oss-120b</code> complete (<code>docs/V2_4_FINAL_RESULTS.md</code>); <code>342/342</code> tests · <code>40/40</code> frozen hashes verified.</td></tr>
+          <tr><td><b>Handwritten Report &amp; Demo Video</b></td><td><span class="status-label"><span class="status-dot dot-warn"></span>Human due</span></td><td>Handwritten Q1–Q10 PDF (<code>docs/FINAL_EVALUATION_SUMMARY.md</code>) and 3–5 min video due before <b>31 December 2026, 10:00 AM IST</b>.</td></tr>
         </tbody>
       </table>
     </div>
@@ -1428,7 +1433,8 @@ function humanDocName(id) {
     .replace(/\b(Ip|Sla|Nda|Gst|Sc|Id|Api|Pdf|Txt|Dag|Acl)\b/g, m => m.toUpperCase());
 }
 function dotClass(st) {
-  if (['active','ok','success','executed','committed','verified','allowed','healthy','supporting_evidence'].includes(st)) return 'dot-ok';
+  if (['active','ok','success','executed','committed','verified','allowed','healthy','supporting_evidence','supported_finding'].includes(st)) return 'dot-ok';
+  if (['l1_verified','qualified_finding'].includes(st)) return 'dot-info';
   if (['stale','superseded','pending','approved','needs_qualification','needs_approval','insufficient_evidence','abstained','reconciled_duplicate','alleged','disputed','uncertain','degraded'].includes(st)) return 'dot-warn';
   if (['blocked','revoked','deleted','invalidated','cancelled','irrelevant_evidence','integrity_failure','failed','counter_evidence','contradicted'].includes(st)) return 'dot-bad';
   return 'dot-muted';
@@ -2336,10 +2342,13 @@ async function refreshAll() {
         if (steps.length) hlParts.push(`<span class="hl-item"><span class="status-dot dot-ok"></span>${steps.length} recorded steps</span>`);
         if ((meta.citations || []).length) hlParts.push(`<span class="hl-item">${meta.citations.length} cited source${meta.citations.length>1?'s':''}</span>`);
         if ((meta.excluded_stale_memory_keys || []).length) hlParts.push(`<span class="hl-item"><span class="status-dot dot-warn"></span>${meta.excluded_stale_memory_keys.length} stale fact excluded</span>`);
-        const adv = (steps.length || meta.usage) ? `<details class="adv">
+        const gr = meta.grounding_report;
+        const grLine = gr ? `<div>Grounding: <b>${gr.grounded ? 'verified' : 'adjusted/flagged'}</b>${(gr.flags || []).length ? ` · flags: <code>${esc(gr.flags.join(', '))}</code>` : ''}${(gr.removed_fact_values || []).length ? ` · removed: <code>${esc(gr.removed_fact_values.join(', '))}</code>` : ''}${gr.summary_adjusted ? ` · summary adjusted (${gr.removed_summary_sentences_count || 0} sentence(s))` : ''}</div>` : '';
+        const adv = (steps.length || meta.usage || gr) ? `<details class="adv">
           <summary>▸ Advanced details${meta.usage ? ` · ${meta.usage.model_calls} calls · ${meta.usage.elapsed_seconds}s` : ''}</summary>
           <div class="adv-body">
-            ${meta.usage ? `<div>Mode: <code>${esc(m.mode)}</code> · Tokens: <span class="num">${meta.usage.input_tokens} in / ${meta.usage.output_tokens} out</span> · Access: ${esc(humanVis(m.visibility))}</div>` : ''}
+            ${meta.usage ? `<div>Mode: <code>${esc(m.mode)}</code> · Tokens: <span class="num">${meta.usage.input_tokens} in / ${meta.usage.output_tokens} out</span> · Access: ${esc(humanVis(m.visibility))}${meta.outcome_reason ? ` · Reason: <code>${esc(meta.outcome_reason)}</code>` : ''}</div>` : ''}
+            ${grLine}
             ${steps.map(s => `<div><code>#${s.seq}</code> ${esc(s.event_type)} → <code>${esc(s.step_id)}</code> (${esc(s.status)}, PID ${s.worker_pid})</div>`).join('')}
             ${(meta.rejected_evidence_ids || []).length ? `<div>Rejected citations: <code>${esc(meta.rejected_evidence_ids.join(', '))}</code></div>` : ''}
           </div>

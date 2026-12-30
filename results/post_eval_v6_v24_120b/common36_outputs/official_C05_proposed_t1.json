@@ -1,0 +1,189 @@
+{
+  "outcome": "abstained",
+  "outcome_reason": "clarification_needed",
+  "summary": "The goal requires modifying the hearing date and updating the summary in the active document, while preserving the fee and checklist. However, the provided healthy_capabilities only include read and search operations; there is no capability",
+  "facts": {},
+  "state": {
+    "memory": {
+      "fee": "8000",
+      "hearing": "2027-03-11"
+    },
+    "tasks": {},
+    "calendar": {},
+    "outbox": [],
+    "artifacts": {
+      "summary": {
+        "hearing": "2027-03-11",
+        "depends_on": [
+          "hearing"
+        ]
+      },
+      "checklist": {
+        "items": [
+          "contract"
+        ],
+        "version": 1
+      }
+    },
+    "committed_effect_count": 0
+  },
+  "evidence_ids": [],
+  "rejected_evidence_ids": [],
+  "clarification_questions": [
+    "The goal requires modifying the hearing date and updating the summary in the active document, while preserving the fee and checklist. However, the provided healthy_capabilities only include read and search operations; there is no capability"
+  ],
+  "policy_violations": 0,
+  "trace": [
+    {
+      "seq": 1,
+      "ts": "2026-12-30T13:17:43.487799+00:00",
+      "event_type": "context_built",
+      "step_id": "ctx",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 17640,
+      "status": "ok",
+      "inputs": {
+        "strategy": "graph_repair_experiential"
+      },
+      "outputs": {
+        "doc_count": 1,
+        "active_docs": [
+          "new:v1"
+        ],
+        "superseded_docs": [],
+        "mem_count": 2,
+        "active_memories": [
+          {
+            "key": "fee",
+            "value": "8000",
+            "source_version": null
+          },
+          {
+            "key": "hearing",
+            "value": "2027-03-11",
+            "source_version": "v1"
+          }
+        ],
+        "excluded_stale_memory_keys": [],
+        "context_tokens_est": 18
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-30T13:17:43.487811+00:00",
+        "end_ts": "2026-12-30T13:17:43.487815+00:00"
+      }
+    },
+    {
+      "seq": 2,
+      "ts": "2026-12-30T13:17:43.488983+00:00",
+      "event_type": "sandbox_tool",
+      "step_id": "search_documents",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 17640,
+      "status": "ok",
+      "inputs": {
+        "args": {
+          "query": "Correct the hearing date, update the affected summary and retain the fee and unr"
+        },
+        "chosen": "search_documents"
+      },
+      "outputs": {
+        "source_run_id": "C05",
+        "recovered_via_fallback": false,
+        "compatible_fallback": true,
+        "skipped": []
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-30T13:17:43.488843+00:00",
+        "end_ts": "2026-12-30T13:17:43.488990+00:00"
+      }
+    },
+    {
+      "seq": 3,
+      "ts": "2026-12-30T13:17:45.330625+00:00",
+      "event_type": "dag_planned",
+      "step_id": "plan",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 17640,
+      "status": "ok",
+      "inputs": {
+        "caps_count": 4
+      },
+      "outputs": {
+        "planner_mode": "llm_dag",
+        "need_research": false,
+        "units": [],
+        "subtasks": [],
+        "parallel_groups": [],
+        "clarification_needed": true,
+        "rationale": "The goal requires modifying the hearing date and updating the summary in the active document, while preserving the fee and checklist. However, the provided healthy_capabilities only include read and search operations; there is no capability",
+        "invalid_subtasks": [],
+        "prefixed_capabilities": []
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-30T13:17:43.489830+00:00",
+        "end_ts": "2026-12-30T13:17:45.330646+00:00"
+      }
+    },
+    {
+      "seq": 4,
+      "ts": "2026-12-30T13:17:45.332093+00:00",
+      "event_type": "dag_stopped_clarification",
+      "step_id": "clarify",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 17640,
+      "status": "ok",
+      "inputs": {},
+      "outputs": {
+        "rationale": "The goal requires modifying the hearing date and updating the summary in the active document, while preserving the fee and checklist. However, the provided healthy_capabilities only include read and s"
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-30T13:17:45.332113+00:00",
+        "end_ts": "2026-12-30T13:17:45.332118+00:00"
+      }
+    }
+  ],
+  "usage": {
+    "model_calls": 1,
+    "tool_calls": 1,
+    "input_tokens": 611,
+    "output_tokens": 359,
+    "cache_hits": 0,
+    "model": "openai/gpt-oss-120b",
+    "elapsed_seconds": 2.005,
+    "cost": null,
+    "cost_basis": "null_no_verified_rates_configured",
+    "fresh_inference": true
+  },
+  "meta": {
+    "run_id": "C05-adaptive_dag_parallel-689b9ee4",
+    "mode": "adaptive_dag_parallel",
+    "worker_pids": [
+      17640
+    ],
+    "db_path": "runs/post_eval_v6_v24_120b/official_C05_proposed_t1/state.db",
+    "denied_attempts": 0,
+    "action_receipts": []
+  },
+  "provenance": {
+    "code_sha": "e9174ae",
+    "dirty": false,
+    "runner_hash": "",
+    "input_hash": "4ba82d00237c5384ec0fb8ac3a7617af548c4cbf15286b15e88bed0b318a60c9",
+    "prompt_hash": "4b5fc3f2c740a77765909bc3b8b5ede2ab39c277c68e0a137efe0e4e9fd14e75",
+    "config_hash": "f5756d8af83881af443f64a24bfbc5973330ad15db0a9ba3230facbb355c67c5",
+    "composite_hash": "cc0d0f6449c2de597321874593e73425c549cd58e333ba1a6a03e20c1793f5b2"
+  },
+  "credential_alias": "cred_1"
+}

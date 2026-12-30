@@ -18,6 +18,7 @@ import re
 from typing import Any, Literal
 
 from .acl import detect_prompt_injection
+from .fact_grounder import _unwrap_soft_linebreaks
 from .llm import BudgetExhaustedError, MeteredLLMClient
 from .schemas import ActorScope, DocumentRecord, GraphEdge, MemoryRecord, VISIBILITY_RANK
 from .store import SQLiteStore
@@ -47,7 +48,7 @@ _DISPUTED_TOK = ("disputes", "disputed", "denies", "denied", "contradicts", "cha
 _KEY_RULES: list[tuple[str, tuple[str, ...]]] = [
     ("hearing_date", ("hearing", "listed for", "court date", "adjourned")),
     ("filing_deadline", ("filing deadline", "filing date", "due date", "last date")),
-    ("payment_date", ("paid on", "payment date", "alleged payment", "settlement date")),
+    ("payment_date", ("paid on", "payment date", "alleged payment", "settlement date", "payment was made", "payment of", "remitted on")),
     ("termination_date", ("termination date", "terminated on", "notice of termination")),
     ("renewal_date", ("renewal date", "renewed on", "expiry date", "expires on")),
 ]
@@ -93,11 +94,24 @@ _ROLE_ASSIGN_RE = re.compile(r"\b(?:lawyer|counsel|attorney|lead)\s+([A-Z][a-z]+
 _FORMAT_PREF_RE = re.compile(r"\b(?:use|prepare|prefer|format\s+as)\s+(?:a|an)\s+([a-z][a-z -]{2,28}(?:memo|brief|summary|report|letter|email|checklist|table))\b", re.I)
 
 
+_REVISION_RECITAL_RE = re.compile(
+    r"\b(?:corrects?|revised?|amended?|updated?|changed?)\b[^.]{0,100}\bfrom\b[^.]{0,60}\bto\b",
+    re.I,
+)
+
+
 def _validate_extracted_fact(fact: dict[str, Any], doc: DocumentRecord) -> dict[str, Any] | None:
     """M2 fix: enforce exact source-span quote anchoring & authority ceiling on epistemic status."""
     quote = str(fact.get("anchor_quote") or "").strip()
-    if not quote or quote not in (doc.text or ""):
+    doc_txt = doc.text or ""
+    if not quote:
         return None
+    if quote not in doc_txt:
+        # Allow PDF soft-linebreak <-> single-space equivalence ONLY (never alter words/numbers!).
+        q_ws = re.sub(r"\s+", " ", quote)
+        d_ws = re.sub(r"\s+", " ", doc_txt)
+        if q_ws not in d_ws:
+            return None
     epist = str(fact.get("epistemic_status", "alleged"))
     if epist not in {"alleged", "verified", "disputed", "uncertain"}:
         epist = "alleged"
@@ -130,9 +144,13 @@ def extract_facts_deterministic(doc: DocumentRecord) -> list[dict[str, Any]]:
     seen: set[tuple[str, str]] = set()
     speaker = _infer_speaker_role(doc)
 
-    for raw_line in re.split(r"(?<=[.!?])\s+|\n+", doc.text or ""):
+    unwrapped = _unwrap_soft_linebreaks(doc.text or "")
+    for raw_line in re.split(r"(?<=[.!?])\s+|\n\s*\n+", unwrapped):
         line = raw_line.strip()
         if len(line) < 10:
+            continue
+        if _REVISION_RECITAL_RE.search(line):
+            # Revision recital ("corrects X from OLD to NEW") is historical context, not a standalone current fact.
             continue
         low = line.lower()
         epist = _classify_epistemic(line, doc)

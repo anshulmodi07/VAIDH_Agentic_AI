@@ -95,39 +95,109 @@ _COURT_HOLDING_RE = re.compile(
     r"\b(?:we\s+hold\s+that|accordingly\s+held|it\s+is\s+(?:hereby\s+)?ordered|we\s+conclude\s+and\s+hold|the\s+court\s+holds?|ratio\s+decidendi)\b",
     re.I,
 )
+_ADOPTION_HOLDING_RE = re.compile(
+    r"\b(?:"
+    r"we\s+(?:expressly\s+|respectfully\s+|fully\s+)?(?:accept|adopt|agree\s+with|uphold|endorse|affirm)\s+(?:this|that|the\s+said|the\s+above|such|counsel'?s|petitioner'?s|appellant'?s|plaintiff'?s|claimant'?s|respondent'?s|defendant'?s)\s+(?:submission|argument|contention|proposition|view|plea|principle)"
+    r"|we\s+find\s+(?:merit|force|substance)\s+in\s+(?:this|that|the\s+(?:said|above)|counsel'?s|petitioner'?s|respondent'?s)\s+(?:submission|argument|contention|plea)"
+    r"|is\s+(?:accordingly\s+|expressly\s+|hereby\s+)?(?:accepted|adopted|upheld|affirmed)\s+as\s+(?:the\s+)?(?:rule|law|settled\s+position|governing\s+principle)"
+    r"|we\s+adopt\s+(?:it|the\s+same)\s+as\s+(?:the\s+)?(?:rule|law|binding\s+principle)"
+    r"|we\s+hold\s+accordingly"
+    r")\b",
+    re.I,
+)
+_REJECTION_DISMISSAL_RE = re.compile(
+    r"\b(?:"
+    r"we\s+(?:expressly\s+|respectfully\s+)?(?:reject|decline\s+to\s+accept|cannot\s+accept|do\s+not\s+accept|are\s+unable\s+to\s+accept|overrule|dismiss|repel)\s+(?:this|that|the\s+(?:said|above)|such|counsel'?s|petitioner'?s|appellant'?s|plaintiff'?s|claimant'?s|respondent'?s|defendant'?s)\s+(?:submission|argument|contention|proposition|view|plea)"
+    r"|find[s]?\s+no\s+(?:merit|force|substance)\s+in\s+(?:this|that|the\s+(?:said|above)|such|counsel'?s)"
+    r"|(?:is|was|stands?)\s+(?:accordingly\s+)?(?:rejected|negatived|repelled|overruled|not\s+relied\s+(?:on|upon))"
+    r"|not\s+relied\s+(?:on|upon)"
+    r"|distinguished\s+(?:in|by|on)"
+    r")\b",
+    re.I,
+)
+_PARTY_CLAUSE_WRAPPER_RE = re.compile(
+    r"^\s*(?:the\s+)?(?:learned\s+counsel\s+for\s+the\s+(?:petitioner|appellant|plaintiff|claimant|respondent|defendant)|petitioner|appellant|plaintiff|claimant|respondent|defendant|opposite\s+party)\s+(?:argues?|urges?|submits?|contends?|alleges?|asserts?)\b",
+    re.I,
+)
+_CLAUSE_SPLIT_RE = re.compile(r"(?<=[.!?])\s+|\s*;\s*")
 _INLINE_QUAL_CUE_RE = re.compile(
     r"\b(subject\s+to|provided\s+that|unless|except\s+(?:where|when|for|as)|excluding|notwithstanding|contingent\s+upon)\b",
     re.I,
 )
 
 
-def classify_legal_quote_category(quote: str, context: str = "") -> SpeakerRole:
-    """P2-1: Deterministic legal quote classifier separating submissions, quoted args, reasoning & holdings.
+def _party_role_in_text(text: str) -> SpeakerRole | None:
+    if _PARTY_PETITIONER_RE.search(text):
+        return "petitioner_arg"
+    if _PARTY_RESPONDENT_RE.search(text):
+        return "respondent_arg"
+    if _CLIENT_ASSERTION_RE.search(text):
+        return "client_assertion"
+    if _QUOTED_OR_NOT_RELIED_RE.search(text):
+        return "precedent_not_relied_on"
+    return None
 
-    Explicit non-holding markers in the EXACT cited quote take precedence over surrounding court prose
-    so a quoted counsel submission inside a judgment is never misclassified as an actual holding!
+
+def classify_legal_quote_category(quote: str, context: str = "") -> SpeakerRole:
+    """P2-1: Clause-aware deterministic legal quote classifier.
+
+    Separates party submissions, quoted/rejected arguments, judicial reasoning, and holdings:
+    - Quoted-but-rejected / distinguished arguments remain non-holding (`precedent_not_relied_on` or party role).
+    - Composite passages that quote a party's argument in an earlier clause and then **expressly adopt / hold**
+      it in a later standalone court clause (with no intervening rejection) are preserved as `court_holding`!
+    - Quoted counsel submissions inside general court prose *without* express adoption remain party arguments.
     """
     q = (quote or "").strip()
-    if _COURT_HOLDING_RE.search(q) and not (_PARTY_PETITIONER_RE.search(q) or _PARTY_RESPONDENT_RE.search(q) or _QUOTED_OR_NOT_RELIED_RE.search(q)):
-        return "court_holding"
-    if _PARTY_PETITIONER_RE.search(q):
-        return "petitioner_arg"
-    if _PARTY_RESPONDENT_RE.search(q):
-        return "respondent_arg"
-    if _CLIENT_ASSERTION_RE.search(q):
-        return "client_assertion"
-    if _QUOTED_OR_NOT_RELIED_RE.search(q):
+    clauses = [c.strip() for c in _CLAUSE_SPLIT_RE.split(q) if c.strip()] or ([q] if q else [])
+
+    # Track ordered stance across clauses so a later standalone court adoption overrides an earlier quoted argument,
+    # while a later rejection/distinguishing keeps the quote non-holding!
+    last_party_idx = -1
+    last_party_role: SpeakerRole | None = None
+    last_adopt_idx = -1
+    last_reject_idx = -1
+    for i, cl in enumerate(clauses):
+        wrapped = bool(_PARTY_CLAUSE_WRAPPER_RE.search(cl))
+        p_role = _party_role_in_text(cl)
+        if p_role is not None:
+            last_party_idx = i
+            last_party_role = p_role
+        if _REJECTION_DISMISSAL_RE.search(cl) and not wrapped:
+            last_reject_idx = i
+        elif (not wrapped) and (_ADOPTION_HOLDING_RE.search(cl) or (_COURT_HOLDING_RE.search(cl) and p_role is None)):
+            # Count a standalone holding/adoption clause only if it isn't wrapped inside a party attribution.
+            # If preceded by a party clause, require explicit adoption marker OR clean standalone `we hold that` sentence.
+            if last_party_idx < i or _ADOPTION_HOLDING_RE.search(cl) or _COURT_HOLDING_RE.search(cl):
+                last_adopt_idx = i
+
+    # Case 1: Explicit rejection/distinguishing with no subsequent overriding adoption
+    if last_reject_idx >= 0 and last_reject_idx > last_adopt_idx:
+        if last_party_role in {"petitioner_arg", "respondent_arg", "client_assertion"} and not _QUOTED_OR_NOT_RELIED_RE.search(q):
+            return last_party_role
         return "precedent_not_relied_on"
+
+    # Case 2: Express standalone adoption/holding (including composite quotes adopting a prior counsel submission!)
+    if last_adopt_idx >= 0 and last_adopt_idx >= last_party_idx:
+        # Guard against a single sentence that quotes a party argument AND contains an embedded holding phrase without adoption
+        if last_adopt_idx == last_party_idx and not _ADOPTION_HOLDING_RE.search(clauses[last_adopt_idx]):
+            return last_party_role or "unknown"
+        return "court_holding"
+
+    # Case 3: Pure party/client/quoted submission (no standalone adoption)
+    if last_party_role is not None:
+        return last_party_role
+
     if _COURT_REASONING_RE.search(q):
         return "court_reasoning"
+
     # Fall back to tight surrounding context only when quote itself has no explicit cue
     ctx = (context or "").strip()
     if ctx:
-        if _PARTY_PETITIONER_RE.search(ctx) and not _COURT_HOLDING_RE.search(ctx):
+        if _PARTY_PETITIONER_RE.search(ctx) and not _COURT_HOLDING_RE.search(ctx) and not _ADOPTION_HOLDING_RE.search(ctx):
             return "petitioner_arg"
-        if _PARTY_RESPONDENT_RE.search(ctx) and not _COURT_HOLDING_RE.search(ctx):
+        if _PARTY_RESPONDENT_RE.search(ctx) and not _COURT_HOLDING_RE.search(ctx) and not _ADOPTION_HOLDING_RE.search(ctx):
             return "respondent_arg"
-        if _QUOTED_OR_NOT_RELIED_RE.search(ctx) and not _COURT_HOLDING_RE.search(ctx):
+        if _QUOTED_OR_NOT_RELIED_RE.search(ctx) and not _COURT_HOLDING_RE.search(ctx) and not _ADOPTION_HOLDING_RE.search(ctx):
             return "precedent_not_relied_on"
     return "unknown"
 
@@ -322,7 +392,15 @@ class EvidenceVerifier:
                 if cue_l not in (claim_text or "").lower():
                     mq.append(f"inline_qualification_cue:{cue_l}")
             verdict.l2_missing_qualifications = mq
-            verdict.l2_rationale = assessed.rationale + guard_note
+            consistency_note = ""
+            if (
+                verdict.l2_speaker_role == "court_holding"
+                and verdict.l2_stance == "contradicts"
+                and verdict.precedential_authority == "persuasive_or_reasoning"
+                and not re.search(r"\b(?:dicta|obiter|persuasive|reasoning|not\s+binding|distinguished)\b", assessed.rationale or "", re.I)
+            ):
+                consistency_note = " [consistency_warning:holding_contradicts_paired_with_persuasive_authority]"
+            verdict.l2_rationale = assessed.rationale + guard_note + consistency_note
         except (ValidationError, Exception) as exc:
             verdict.l2_checked = False
             verdict.l2_stance = "unverified"

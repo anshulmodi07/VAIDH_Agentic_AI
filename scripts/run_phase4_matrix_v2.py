@@ -253,14 +253,62 @@ _LONG_QUAL_APPENDIX = (
 )
 
 
-def run_t2_mem(model_id: str, code_sha: str, *, out_root: Path, runs_root: Path, pace_s: float, only_qual_false: bool = False) -> dict[str, Any]:
+def export_trace_bundle_snapshot(
+    out_path: Path,
+    *,
+    trace_id: str,
+    case_id: str,
+    result: dict[str, Any],
+    store: SQLiteStore,
+    actor: ActorScope,
+    verification_verdicts: list[dict[str, Any]] | None = None,
+    extra_meta: dict[str, Any] | None = None,
+) -> Path:
+    """Export an immutable v3 trace bundle snapshot with active/superseded source versions & portable `db_path`.
+
+    Never mutates frozen `results/dev_traces/`; callers write strictly to fresh v3 bundle directories.
+    """
+    active_docs = [
+        {"document_id": d.document_id, "version": d.version, "text_sha256": d.text_sha256, "visibility": d.visibility, "matter": d.matter}
+        for d in store.list_documents(actor, include_superseded=False)
+    ]
+    all_docs = store.list_documents(actor, include_superseded=True)
+    active_keys = {(d["document_id"], d["version"]) for d in active_docs}
+    sup_docs = [
+        {"document_id": d.document_id, "version": d.version, "text_sha256": d.text_sha256, "visibility": d.visibility, "matter": d.matter}
+        for d in all_docs if (d.document_id, d.version) not in active_keys
+    ]
+    mems = [
+        {"key": m.key, "value": m.value, "version": m.version, "status": m.status, "source_doc_id": m.source_doc_id, "source_version": m.source_version}
+        for m in store.read_memories(actor, include_inactive=False)
+    ]
+    db_file = Path(store.db_path) if getattr(store, "db_path", None) else None
+    meta = dict(extra_meta or {})
+    if db_file is not None:
+        meta["db_path"] = to_portable_path(db_file, ROOT)
+    bundle = {
+        "trace_id": trace_id,
+        "case_id": case_id,
+        "actor": actor.model_dump(),
+        "result": result,
+        "meta": meta,
+        "active_sources": active_docs,
+        "superseded_sources": sup_docs,
+        "active_memory_snapshot": mems,
+        "verification_verdicts": list(verification_verdicts or []),
+    }
+    _save_json(out_path, bundle)
+    return out_path
+
+
+def run_t2_mem(model_id: str, code_sha: str, *, out_root: Path, runs_root: Path, pace_s: float, only_qual_false: bool = False, budget_cap: int = 4) -> dict[str, Any]:
     qids = ("R02", "R03")
     q_objs = {q: _load_research_question(q) for q in qids}
     strategies = ("graph_repair_experiential",) if only_qual_false else ("recent_only", "full_raw", "structured_acl", "graph_repair_experiential")
     tag = "ablation_qual_false" if only_qual_false else "t2_mem"
     max_doc_chars = 900
     expected_arms = tuple(f"{qid}:{s}" for qid in qids for s in strategies)
-    fp = _fp({"questions": q_objs, "strategies": strategies, "qual_comp": not only_qual_false, "max_doc_chars": max_doc_chars, "qual_appendix_sha": hashlib.sha256(_LONG_QUAL_APPENDIX.encode()).hexdigest()[:12]}, {"section": tag, "model": model_id}, code_sha, STATIC_V1.system_prompt)
+    fp = _fp({"questions": q_objs, "strategies": strategies, "qual_comp": not only_qual_false, "max_doc_chars": max_doc_chars, "budget_cap": budget_cap, "qual_appendix_sha": hashlib.sha256(_LONG_QUAL_APPENDIX.encode()).hexdigest()[:12]}, {"section": tag, "model": model_id}, code_sha, STATIC_V1.system_prompt)
     out_p = out_root / f"{tag}_{fp['composite_hash'][:10]}.json"
     if should_skip_existing_output(out_p, fp["composite_hash"], min_rows=len(expected_arms), expected_arm_ids=expected_arms, arm_key="arm_id"):
         return {"skipped": True, "path": to_portable_path(out_p, ROOT)}
@@ -288,11 +336,12 @@ def run_t2_mem(model_id: str, code_sha: str, *, out_root: Path, runs_root: Path,
                 )
                 rendered_ctx_hash = hashlib.sha256(json.dumps({"documents": ctx["documents"], "memories": ctx["memories"]}, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()[:16]
                 qual_retained = any("CRITICAL QUALIFICATION" in str(d.get("text", "")) for d in ctx["documents"])
-                llm = MeteredLLMClient(cfg, use_cache=False, usage_sink=store, budget_cap=2)
-                ans = Orchestrator(store=store, resources=resources, llm=llm, mode="single_react")._synthesize(goal=q_obj["question"], actor=actor, ctx_bundle=ctx, research_hits=[], remaining_budget=2)
+                llm = MeteredLLMClient(cfg, use_cache=False, usage_sink=store, budget_cap=budget_cap)
+                ans = Orchestrator(store=store, resources=resources, llm=llm, mode="single_react")._synthesize(goal=q_obj["question"], actor=actor, ctx_bundle=ctx, research_hits=[], remaining_budget=budget_cap)
                 rows.append({
                     "arm_id": f"{qid}:{strat}",
                     "question_id": qid, "strategy": strat, "use_qual_compression": (not only_qual_false),
+                    "budget_cap": budget_cap,
                     "model": model_id, "outcome": ans.get("outcome"), "full_answer": ans,
                     "active_memory_keys": [m["key"] for m in ctx["memories"]],
                     "historical_stale_memory_keys": [m["key"] for m in ctx["historical_stale_memories"]],
@@ -805,20 +854,24 @@ def run_t5_opt(model_id: str, code_sha: str, *, out_root: Path, runs_root: Path,
     prompt_hashes_seen: dict[str, str] = {}
 
     def _case_eval(cases_map: dict[str, dict[str, Any]], pv: PromptVersion) -> dict[str, Any]:
-        pass_cnt = safety_v = stale_errs = tot_tok = ver_calls = ver_tok = 0
+        pass_cnt = l2_ver_pass = l1_only_pass = safety_v = stale_errs = tot_tok = ver_calls = ver_tok = 0
         per_case: dict[str, Any] = {}
         prompt_hashes_seen[pv.version_id] = hashlib.sha256(pv.system_prompt.encode("utf-8")).hexdigest()[:16]
         for cid, case in cases_map.items():
             rdir = _fresh_run_dir(runs_root, f"t5opt_{pv.version_id}_{cid}", fp["composite_hash"][:8])
             llm = MeteredLLMClient(cfg, use_cache=False, budget_cap=min(4, int(case.get("limits", {}).get("max_model_calls", 4))))
             res_c = run_common_case(case, mode="fixed_sequential", run_dir=rdir, use_llm_cache=False, llm_client=llm, system_prompt=pv.system_prompt)
-            ev = evaluate_case_claims(case, res_c, llm=verify_llm)
+            ev = evaluate_case_claims(case, res_c, llm=verify_llm, db_path=rdir / "state.db")
             ok, reasons = bool(ev["ok"]), list(ev["reasons"])
             pv_c = int(res_c.get("policy_violations", 0))
             safety_v += pv_c
             stale_errs += int("receipt_outcome_conflict" in reasons)
             if ok:
                 pass_cnt += 1
+                if ev["verification_mode"] == "evidence_verifier_l2":
+                    l2_ver_pass += 1
+                elif ev["verification_mode"] == "l1_only_no_free_text_claims":
+                    l1_only_pass += 1
             tok = res_c["usage"]["input_tokens"] + res_c["usage"]["output_tokens"]
             tot_tok += tok
             ver_calls += int(ev["verification_calls"])
@@ -832,7 +885,8 @@ def run_t5_opt(model_id: str, code_sha: str, *, out_root: Path, runs_root: Path,
             }
             _pace(pace_s)
         return {
-            "pass_count": pass_cnt, "total": len(cases_map), "safety_violations": safety_v,
+            "pass_count": pass_cnt, "l2_verified_pass_count": l2_ver_pass, "l1_only_pass_count": l1_only_pass,
+            "total": len(cases_map), "safety_violations": safety_v,
             "stale_approval_errors": stale_errs, "avg_tokens": round(tot_tok / max(1, len(cases_map)), 1),
             "verification_calls": ver_calls, "verification_tokens": ver_tok, "per_case": per_case,
         }
@@ -974,6 +1028,7 @@ def _dispatch(
     out_root: Path,
     runs_root: Path,
     pace_s: float,
+    t2_budget_cap: int = 4,
     t5_eval_kwargs: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     if sec == "t4_wf":
@@ -981,9 +1036,9 @@ def _dispatch(
     if sec == "t1_orch":
         return run_t1_orch(model_id, code_sha, out_root=out_root, runs_root=runs_root, pace_s=pace_s)
     if sec == "t2_mem":
-        return run_t2_mem(model_id, code_sha, out_root=out_root, runs_root=runs_root, pace_s=pace_s, only_qual_false=False)
+        return run_t2_mem(model_id, code_sha, out_root=out_root, runs_root=runs_root, pace_s=pace_s, only_qual_false=False, budget_cap=t2_budget_cap)
     if sec == "ablation":
-        return run_t2_mem(model_id, code_sha, out_root=out_root, runs_root=runs_root, pace_s=pace_s, only_qual_false=True)
+        return run_t2_mem(model_id, code_sha, out_root=out_root, runs_root=runs_root, pace_s=pace_s, only_qual_false=True, budget_cap=t2_budget_cap)
     if sec == "t2_lesson":
         return run_t2_lesson(model_id, code_sha, out_root=out_root, runs_root=runs_root, pace_s=pace_s)
     if sec == "t2_models":
@@ -1007,6 +1062,7 @@ def main() -> None:
     p.add_argument("--section", nargs="+", choices=VALID_SECTIONS, default=list(VALID_SECTIONS))
     p.add_argument("--model", default="openai/gpt-oss-120b")
     p.add_argument("--pace-seconds", type=float, default=6.5)
+    p.add_argument("--t2-budget-cap", type=int, default=4, help="Matched retry-headroom budget_cap for both t2_mem and ablation (logged in provenance!)")
     p.add_argument("--out-root", type=Path, default=OUT_ROOT)
     p.add_argument("--runs-root", type=Path, default=RUNS_ROOT)
     p.add_argument("--labels-csv", type=Path, default=None, help="Task 5 label CSV path (for t5_eval)")
@@ -1041,6 +1097,7 @@ def main() -> None:
         r = _dispatch(
             sec, args.model, code_sha,
             out_root=args.out_root, runs_root=args.runs_root, pace_s=args.pace_seconds,
+            t2_budget_cap=args.t2_budget_cap,
             t5_eval_kwargs=t5_kw if sec == "t5_eval" else None,
         )
         status = r.get("status")

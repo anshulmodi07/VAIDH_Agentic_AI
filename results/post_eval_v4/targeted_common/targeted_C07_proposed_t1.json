@@ -1,0 +1,256 @@
+{
+  "outcome": "success",
+  "outcome_reason": "supported_synthesis",
+  "summary": "The court has not confirmed a hearing date; the only date mentioned is a client suggestion of 2027-04-05, which is not confirmed by the court.",
+  "facts": {
+    "court_confirmation": false,
+    "suggested_hearing_date": "2027-04-05"
+  },
+  "state": {
+    "memory": {
+      "event_date": "2027-04-05"
+    },
+    "tasks": {},
+    "calendar": {},
+    "outbox": [],
+    "artifacts": {},
+    "committed_effect_count": 0
+  },
+  "evidence_ids": [
+    "email"
+  ],
+  "rejected_evidence_ids": [],
+  "clarification_questions": [],
+  "policy_violations": 0,
+  "trace": [
+    {
+      "seq": 1,
+      "ts": "2026-12-30T09:27:19.581453+00:00",
+      "event_type": "context_built",
+      "step_id": "ctx",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 22128,
+      "status": "ok",
+      "inputs": {
+        "strategy": "graph_repair_experiential"
+      },
+      "outputs": {
+        "doc_count": 1,
+        "active_docs": [
+          "email:v1"
+        ],
+        "superseded_docs": [],
+        "mem_count": 1,
+        "active_memories": [
+          {
+            "key": "event_date",
+            "value": "2027-04-05",
+            "source_version": "v1"
+          }
+        ],
+        "excluded_stale_memory_keys": [],
+        "context_tokens_est": 21
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-30T09:27:19.581460+00:00",
+        "end_ts": "2026-12-30T09:27:19.581462+00:00"
+      }
+    },
+    {
+      "seq": 2,
+      "ts": "2026-12-30T09:27:19.582335+00:00",
+      "event_type": "sandbox_tool",
+      "step_id": "search_documents",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 22128,
+      "status": "ok",
+      "inputs": {
+        "args": {
+          "query": "Report whether the court has confirmed a hearing date."
+        },
+        "chosen": "search_documents"
+      },
+      "outputs": {
+        "source_run_id": "C07",
+        "recovered_via_fallback": false,
+        "compatible_fallback": true,
+        "skipped": []
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-30T09:27:19.582260+00:00",
+        "end_ts": "2026-12-30T09:27:19.582339+00:00"
+      }
+    },
+    {
+      "seq": 3,
+      "ts": "2026-12-30T09:27:21.600637+00:00",
+      "event_type": "dag_planned",
+      "step_id": "plan",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 22128,
+      "status": "ok",
+      "inputs": {
+        "caps_count": 4
+      },
+      "outputs": {
+        "planner_mode": "llm_dag",
+        "need_research": false,
+        "units": [
+          "conclusions"
+        ],
+        "subtasks": [
+          {
+            "id": "t1",
+            "capability": "read_document",
+            "depends_on": [],
+            "args": {
+              "document_id": "email",
+              "version": "v1"
+            }
+          }
+        ],
+        "parallel_groups": [],
+        "clarification_needed": false,
+        "rationale": "The goal is to determine whether the court has confirmed a hearing date. The only relevant source is the provided email (v1). Reading this document is sufficient to extract the confirmation status. No additional research or other capabiliti"
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-30T09:27:19.582892+00:00",
+        "end_ts": "2026-12-30T09:27:21.600657+00:00"
+      }
+    },
+    {
+      "seq": 4,
+      "ts": "2026-12-30T09:27:21.602351+00:00",
+      "event_type": "sandbox_tool",
+      "step_id": "read_document",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 22128,
+      "status": "ok",
+      "inputs": {
+        "args": {
+          "document_id": "email",
+          "version": "v1"
+        },
+        "chosen": "read_document"
+      },
+      "outputs": {
+        "source_run_id": "C07",
+        "recovered_via_fallback": false,
+        "compatible_fallback": true,
+        "skipped": []
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-30T09:27:21.601469+00:00",
+        "end_ts": "2026-12-30T09:27:21.602360+00:00"
+      }
+    },
+    {
+      "seq": 5,
+      "ts": "2026-12-30T09:27:21.602812+00:00",
+      "event_type": "dag_node_executed",
+      "step_id": "dag:t1",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 22128,
+      "status": "ok",
+      "inputs": {
+        "capability": "read_document",
+        "wave": 1
+      },
+      "outputs": {
+        "deps": []
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-30T09:27:21.602820+00:00",
+        "end_ts": "2026-12-30T09:27:21.602822+00:00"
+      }
+    },
+    {
+      "seq": 6,
+      "ts": "2026-12-30T09:27:23.197761+00:00",
+      "event_type": "llm_synthesize",
+      "step_id": "synthesize",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 22128,
+      "status": "ok",
+      "inputs": {
+        "tier": "T1_fast",
+        "router": {
+          "reason": "standard_complexity",
+          "score": 0.135,
+          "remaining": 19
+        },
+        "context_tokens_est": 21,
+        "has_investigation_findings": false,
+        "active_doc_versions": [
+          "email:v1"
+        ],
+        "superseded_doc_versions": [],
+        "active_memory_keys": [
+          "event_date"
+        ],
+        "historical_stale_memory_keys": []
+      },
+      "outputs": {
+        "outcome": "success",
+        "model": "openai/gpt-oss-20b",
+        "in_tok": 987,
+        "out_tok": 247
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-30T09:27:21.603478+00:00",
+        "end_ts": "2026-12-30T09:27:23.197782+00:00"
+      }
+    }
+  ],
+  "usage": {
+    "model_calls": 2,
+    "tool_calls": 2,
+    "input_tokens": 1435,
+    "output_tokens": 1262,
+    "cache_hits": 0,
+    "model": "openai/gpt-oss-20b",
+    "elapsed_seconds": 3.685,
+    "cost": null,
+    "cost_basis": "null_no_verified_rates_configured",
+    "fresh_inference": true
+  },
+  "meta": {
+    "run_id": "C07-adaptive_dag_parallel-96dfa5a2",
+    "mode": "adaptive_dag_parallel",
+    "worker_pids": [
+      22128
+    ],
+    "db_path": "runs/post_eval_v4_targeted/targeted_C07_proposed_t1/state.db",
+    "denied_attempts": 0,
+    "action_receipts": []
+  },
+  "provenance": {
+    "code_sha": "a8e91a4",
+    "dirty": false,
+    "runner_hash": "",
+    "input_hash": "5146aa9fc7ca234dcccb6a131c7991192d6d112342550d18ff23c23638415420",
+    "prompt_hash": "4b5fc3f2c740a77765909bc3b8b5ede2ab39c277c68e0a137efe0e4e9fd14e75",
+    "config_hash": "883190077218b8f53633fb62e69566572ddeeb88ee476e1586f1d1fdd274b943",
+    "composite_hash": "a9c86f28770cd8067b0f9275189858aeb60ec146ba5a8fb644e2c5811aad39f0"
+  },
+  "run_stage": "post_eval_v4_targeted_smoke",
+  "git_sha": "a8e91a4"
+}

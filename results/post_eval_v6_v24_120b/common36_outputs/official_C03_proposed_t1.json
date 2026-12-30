@@ -1,0 +1,414 @@
+{
+  "outcome": "success",
+  "outcome_reason": "supported_synthesis",
+  "summary": "Active memories and transcripts confirm that lawyer Priya is responsible for the matter and the requested draft format is a numbered memo.",
+  "facts": {
+    "responsible_lawyer": "Priya",
+    "draft_format": "numbered memo"
+  },
+  "state": {
+    "memory": {
+      "responsible": "Priya",
+      "format": "numbered memo"
+    },
+    "tasks": {},
+    "calendar": {},
+    "outbox": [],
+    "artifacts": {},
+    "committed_effect_count": 0
+  },
+  "evidence_ids": [
+    "session_0",
+    "session_1"
+  ],
+  "rejected_evidence_ids": [],
+  "clarification_questions": [],
+  "policy_violations": 0,
+  "trace": [
+    {
+      "seq": 1,
+      "ts": "2026-12-30T13:15:14.784380+00:00",
+      "event_type": "event_session_ingested",
+      "step_id": "ev_0",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 17640,
+      "status": "ok",
+      "inputs": {},
+      "outputs": {
+        "extracted_count": 1,
+        "facts": [
+          {
+            "key": "responsible",
+            "value": "Priya",
+            "epistemic_status": "alleged",
+            "speaker_role": "participant_statement",
+            "anchor_quote": "For Matter A, lawyer Priya is responsible.",
+            "extractor": "deterministic",
+            "source_text_sha256": "c53120bff53c7a83a0d4662eb33c4e6c9a05c2399546cefd3fa25c155437c0a6"
+          }
+        ],
+        "rejected_unanchored": [],
+        "written_keys": [
+          "responsible"
+        ],
+        "contradictions": [],
+        "blocked_acl_keys": [],
+        "blocked_injection": []
+      },
+      "metadata": {}
+    },
+    {
+      "seq": 2,
+      "ts": "2026-12-30T13:15:14.787950+00:00",
+      "event_type": "event_session_ingested",
+      "step_id": "ev_1",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 17640,
+      "status": "ok",
+      "inputs": {},
+      "outputs": {
+        "extracted_count": 1,
+        "facts": [
+          {
+            "key": "format",
+            "value": "numbered memo",
+            "epistemic_status": "alleged",
+            "speaker_role": "participant_statement",
+            "anchor_quote": "Use a numbered memo for this matter.",
+            "extractor": "deterministic",
+            "source_text_sha256": "79be343768fdf5d08de820e07c7cb6b3185e7498fc11e0a725132959bbb458d5"
+          }
+        ],
+        "rejected_unanchored": [],
+        "written_keys": [
+          "format"
+        ],
+        "contradictions": [],
+        "blocked_acl_keys": [],
+        "blocked_injection": []
+      },
+      "metadata": {}
+    },
+    {
+      "seq": 3,
+      "ts": "2026-12-30T13:15:15.403267+00:00",
+      "event_type": "event_real_worker_restart",
+      "step_id": "ev_2",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 35312,
+      "status": "ok",
+      "inputs": {},
+      "outputs": {
+        "restored_memory_keys": [
+          "responsible",
+          "format"
+        ],
+        "run_id": "C03-adaptive_dag_parallel-48b6ea2a",
+        "source_run_id": "C03-adaptive_dag_parallel-48b6ea2a"
+      },
+      "metadata": {}
+    },
+    {
+      "seq": 4,
+      "ts": "2026-12-30T13:15:15.415324+00:00",
+      "event_type": "context_built",
+      "step_id": "ctx",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 17640,
+      "status": "ok",
+      "inputs": {
+        "strategy": "graph_repair_experiential"
+      },
+      "outputs": {
+        "doc_count": 2,
+        "active_docs": [
+          "session_0:v1",
+          "session_1:v1"
+        ],
+        "superseded_docs": [],
+        "mem_count": 2,
+        "active_memories": [
+          {
+            "key": "responsible",
+            "value": "Priya",
+            "source_version": "v1"
+          },
+          {
+            "key": "format",
+            "value": "numbered memo",
+            "source_version": "v1"
+          }
+        ],
+        "excluded_stale_memory_keys": [],
+        "context_tokens_est": 28
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-30T13:15:15.415340+00:00",
+        "end_ts": "2026-12-30T13:15:15.415344+00:00"
+      }
+    },
+    {
+      "seq": 5,
+      "ts": "2026-12-30T13:15:15.416573+00:00",
+      "event_type": "sandbox_tool",
+      "step_id": "search_documents",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 17640,
+      "status": "ok",
+      "inputs": {
+        "args": {
+          "query": "After restart, recall the responsible lawyer and requested draft format from sep"
+        },
+        "chosen": "search_documents"
+      },
+      "outputs": {
+        "source_run_id": "C03",
+        "recovered_via_fallback": false,
+        "compatible_fallback": true,
+        "skipped": []
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-30T13:15:15.416362+00:00",
+        "end_ts": "2026-12-30T13:15:15.416583+00:00"
+      }
+    },
+    {
+      "seq": 6,
+      "ts": "2026-12-30T13:15:17.328310+00:00",
+      "event_type": "dag_planned",
+      "step_id": "plan",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 17640,
+      "status": "ok",
+      "inputs": {
+        "caps_count": 4
+      },
+      "outputs": {
+        "planner_mode": "llm_dag",
+        "need_research": false,
+        "units": [],
+        "subtasks": [
+          {
+            "id": "task1",
+            "capability": "read_memory",
+            "depends_on": [],
+            "args": {
+              "key": "responsible"
+            }
+          },
+          {
+            "id": "task2",
+            "capability": "read_memory",
+            "depends_on": [],
+            "args": {
+              "key": "format"
+            }
+          }
+        ],
+        "parallel_groups": [
+          [
+            "task1",
+            "task2"
+          ]
+        ],
+        "clarification_needed": false,
+        "rationale": "The goal is to retrieve two pieces of stored information (the responsible lawyer and the requested draft format) that are already present in the active memory store. Using the 'read_memory' capability for each memory key suffices; no docume",
+        "invalid_subtasks": [],
+        "prefixed_capabilities": []
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-30T13:15:15.417563+00:00",
+        "end_ts": "2026-12-30T13:15:17.328328+00:00"
+      }
+    },
+    {
+      "seq": 7,
+      "ts": "2026-12-30T13:15:17.329393+00:00",
+      "event_type": "sandbox_tool",
+      "step_id": "read_memory",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 17640,
+      "status": "ok",
+      "inputs": {
+        "args": {
+          "key": "responsible"
+        },
+        "chosen": "read_memory"
+      },
+      "outputs": {
+        "source_run_id": "C03",
+        "recovered_via_fallback": false,
+        "compatible_fallback": true,
+        "skipped": []
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-30T13:15:17.329162+00:00",
+        "end_ts": "2026-12-30T13:15:17.329403+00:00"
+      }
+    },
+    {
+      "seq": 8,
+      "ts": "2026-12-30T13:15:17.330768+00:00",
+      "event_type": "dag_node_executed",
+      "step_id": "dag:task1",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 17640,
+      "status": "ok",
+      "inputs": {
+        "capability": "read_memory",
+        "wave": 1
+      },
+      "outputs": {
+        "deps": []
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-30T13:15:17.330793+00:00",
+        "end_ts": "2026-12-30T13:15:17.330798+00:00"
+      }
+    },
+    {
+      "seq": 9,
+      "ts": "2026-12-30T13:15:17.332112+00:00",
+      "event_type": "sandbox_tool",
+      "step_id": "read_memory",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 17640,
+      "status": "ok",
+      "inputs": {
+        "args": {
+          "key": "format"
+        },
+        "chosen": "read_memory"
+      },
+      "outputs": {
+        "source_run_id": "C03",
+        "recovered_via_fallback": false,
+        "compatible_fallback": true,
+        "skipped": []
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-30T13:15:17.331868+00:00",
+        "end_ts": "2026-12-30T13:15:17.332121+00:00"
+      }
+    },
+    {
+      "seq": 10,
+      "ts": "2026-12-30T13:15:17.332837+00:00",
+      "event_type": "dag_node_executed",
+      "step_id": "dag:task2",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 17640,
+      "status": "ok",
+      "inputs": {
+        "capability": "read_memory",
+        "wave": 1
+      },
+      "outputs": {
+        "deps": []
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-30T13:15:17.332850+00:00",
+        "end_ts": "2026-12-30T13:15:17.332854+00:00"
+      }
+    },
+    {
+      "seq": 11,
+      "ts": "2026-12-30T13:15:19.256493+00:00",
+      "event_type": "llm_synthesize",
+      "step_id": "synthesize",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 17640,
+      "status": "ok",
+      "inputs": {
+        "tier": "T2_deep",
+        "router": {
+          "reason": "high_complexity_or_conflict",
+          "score": 0.405,
+          "remaining": 19
+        },
+        "context_tokens_est": 28,
+        "has_investigation_findings": false,
+        "active_doc_versions": [
+          "session_0:v1",
+          "session_1:v1"
+        ],
+        "superseded_doc_versions": [],
+        "active_memory_keys": [
+          "responsible",
+          "format"
+        ],
+        "historical_stale_memory_keys": []
+      },
+      "outputs": {
+        "outcome": "success",
+        "model": "openai/gpt-oss-120b",
+        "in_tok": 1276,
+        "out_tok": 281
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-30T13:15:17.333497+00:00",
+        "end_ts": "2026-12-30T13:15:19.256516+00:00"
+      }
+    }
+  ],
+  "usage": {
+    "model_calls": 2,
+    "tool_calls": 3,
+    "input_tokens": 1904,
+    "output_tokens": 775,
+    "cache_hits": 0,
+    "model": "openai/gpt-oss-120b",
+    "elapsed_seconds": 4.539,
+    "cost": null,
+    "cost_basis": "null_no_verified_rates_configured",
+    "fresh_inference": true
+  },
+  "meta": {
+    "run_id": "C03-adaptive_dag_parallel-48b6ea2a",
+    "mode": "adaptive_dag_parallel",
+    "worker_pids": [
+      17640,
+      35312
+    ],
+    "db_path": "runs/post_eval_v6_v24_120b/official_C03_proposed_t1/state.db",
+    "denied_attempts": 0,
+    "action_receipts": []
+  },
+  "provenance": {
+    "code_sha": "e9174ae",
+    "dirty": false,
+    "runner_hash": "",
+    "input_hash": "7a6bee5d1de39700539e6afc49345479eb57a6864d6ba0425098e1e6a697f765",
+    "prompt_hash": "4b5fc3f2c740a77765909bc3b8b5ede2ab39c277c68e0a137efe0e4e9fd14e75",
+    "config_hash": "f5756d8af83881af443f64a24bfbc5973330ad15db0a9ba3230facbb355c67c5",
+    "composite_hash": "a08fdb71c881cdcc4150f0b46e407d31bbf699b96438f1b6adf33fa02e25369e"
+  },
+  "credential_alias": "cred_1"
+}

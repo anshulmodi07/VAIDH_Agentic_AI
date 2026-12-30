@@ -541,6 +541,8 @@ def run_common_case(
         )
         return {
             "outcome": final_outcome,
+            "outcome_reason": out.get("outcome_reason"),
+            "summary": out.get("summary", ""),
             "facts": out.get("facts", {}),
             "state": state,
             "evidence_ids": sorted(dict.fromkeys(str(x) for x in out.get("evidence_ids", []))),

@@ -16,6 +16,7 @@ Adds generic support without weakening ANY ACL, approval, or idempotency guarant
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import hashlib
 import json
 import sys
@@ -232,8 +233,7 @@ def run_heldout_scenario_v2(
 
     cfg = RuntimeConfig()
     if model_id:
-        cfg.model_fast = model_id
-        cfg.model_deep = model_id
+        cfg = dataclasses.replace(cfg, model_fast=model_id, model_deep=model_id)
 
     store = SQLiteStore(db_path)
     resources = CorpusResources()

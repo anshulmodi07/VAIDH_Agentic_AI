@@ -1,0 +1,42 @@
+{
+  "baseline_t1": {
+    "rc": 0,
+    "passed": 3,
+    "total": 12
+  },
+  "baseline_t2": {
+    "rc": 0,
+    "passed": 1,
+    "total": 2
+  },
+  "baseline_t3": {
+    "rc": 0,
+    "passed": 1,
+    "total": 2
+  },
+  "baseline_t4": {
+    "rc": 0,
+    "passed": 1,
+    "total": 2
+  },
+  "proposed_t1": {
+    "rc": 0,
+    "passed": 3,
+    "total": 12
+  },
+  "proposed_t2": {
+    "rc": 0,
+    "passed": 1,
+    "total": 2
+  },
+  "proposed_t3": {
+    "rc": 0,
+    "passed": 1,
+    "total": 2
+  },
+  "proposed_t4": {
+    "rc": 0,
+    "passed": 1,
+    "total": 2
+  }
+}

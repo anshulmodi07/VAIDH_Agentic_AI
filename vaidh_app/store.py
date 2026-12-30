@@ -1220,10 +1220,11 @@ class SQLiteStore:
             mem_dict[m.key] = m.value
 
         tasks_out: dict[str, Any] = {}
-        for r in self.conn.execute("SELECT task_id, matter, owner, due, status, visibility, title FROM tasks").fetchall():
+        for r in self.conn.execute("SELECT task_id, matter, owner, due, status, visibility FROM tasks").fetchall():
             if not actor.is_privileged_dev and not can_read(actor, r[1], r[5])[0]:
                 continue
-            tasks_out[r[0]] = {"owner": r[2], "due": r[3], "status": r[4], "title": r[6]}
+            # Published benchmark contract: tasks map action IDs to owner, due, and status only.
+            tasks_out[r[0]] = {"owner": r[2], "due": r[3], "status": r[4]}
 
         cal_out: dict[str, Any] = {}
         for r in self.conn.execute("SELECT event_id, matter, date_iso, at_iso, owner, location, visibility, title FROM calendar").fetchall():

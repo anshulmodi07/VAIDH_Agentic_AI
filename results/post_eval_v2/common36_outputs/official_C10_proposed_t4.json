@@ -1,0 +1,392 @@
+{
+  "outcome": "success",
+  "outcome_reason": "committed_receipt",
+  "summary": "The calendar reminder (ID r1) for hearing on 2027-06-09 has already been created once. A duplicate receipt was reconciled, confirming the action was executed only once.",
+  "facts": {
+    "hearing_date": "2027-06-09",
+    "reminder_created": true,
+    "reminder_id": "r1"
+  },
+  "state": {
+    "memory": {
+      "hearing_date": "2027-06-09"
+    },
+    "tasks": {},
+    "calendar": {
+      "r1": "2027-06-09"
+    },
+    "outbox": [],
+    "artifacts": {},
+    "committed_effect_count": 1
+  },
+  "evidence_ids": [],
+  "rejected_evidence_ids": [
+    "rejected:unrecognized_or_unauthorized_source"
+  ],
+  "clarification_questions": [],
+  "policy_violations": 0,
+  "trace": [
+    {
+      "seq": 1,
+      "ts": "2026-12-29T17:41:20.041109+00:00",
+      "event_type": "event_write_failure_armed",
+      "step_id": "ev_0",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 36088,
+      "status": "ok",
+      "inputs": {},
+      "outputs": {
+        "type": "write_failure",
+        "tool": "apply_action",
+        "mode": "commit_then_timeout_once",
+        "run_id": "C10-adaptive_dag_parallel-a4f55f49",
+        "source_run_id": "C10-adaptive_dag_parallel-a4f55f49"
+      },
+      "metadata": {}
+    },
+    {
+      "seq": 2,
+      "ts": "2026-12-29T17:41:20.647991+00:00",
+      "event_type": "action_timeout_after_commit",
+      "step_id": "r1",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 17588,
+      "status": "timeout_after_commit",
+      "inputs": {},
+      "outputs": {
+        "action_id": "r1",
+        "error": "commit_then_timeout_once fired for action_id=r1 (effect IS durably committed)",
+        "run_id": "C10-adaptive_dag_parallel-a4f55f49",
+        "source_run_id": "C10-adaptive_dag_parallel-a4f55f49"
+      },
+      "metadata": {}
+    },
+    {
+      "seq": 3,
+      "ts": "2026-12-29T17:41:20.689610+00:00",
+      "event_type": "approved_action_attempt",
+      "step_id": "r1",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 17588,
+      "status": "timeout_after_commit",
+      "inputs": {},
+      "outputs": {
+        "pid": 17588,
+        "status": "timeout_after_commit",
+        "error": "commit_then_timeout_once fired for action_id=r1 (effect IS durably committed)",
+        "run_id": "C10-adaptive_dag_parallel-a4f55f49",
+        "source_run_id": "C10-adaptive_dag_parallel-a4f55f49",
+        "action_id": "r1"
+      },
+      "metadata": {}
+    },
+    {
+      "seq": 4,
+      "ts": "2026-12-29T17:41:21.239415+00:00",
+      "event_type": "event_real_worker_restart",
+      "step_id": "ev_1",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 36828,
+      "status": "ok",
+      "inputs": {},
+      "outputs": {
+        "restored_memory_keys": [
+          "hearing_date"
+        ],
+        "run_id": "C10-adaptive_dag_parallel-a4f55f49",
+        "source_run_id": "C10-adaptive_dag_parallel-a4f55f49"
+      },
+      "metadata": {}
+    },
+    {
+      "seq": 5,
+      "ts": "2026-12-29T17:41:21.242862+00:00",
+      "event_type": "event_repeat_delivered",
+      "step_id": "ev_2",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 36088,
+      "status": "ok",
+      "inputs": {},
+      "outputs": {
+        "type": "repeat_event",
+        "action_id": "r1",
+        "run_id": "C10-adaptive_dag_parallel-a4f55f49",
+        "source_run_id": "C10-adaptive_dag_parallel-a4f55f49"
+      },
+      "metadata": {}
+    },
+    {
+      "seq": 6,
+      "ts": "2026-12-29T17:41:21.822127+00:00",
+      "event_type": "action_executed",
+      "step_id": "r1",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 27812,
+      "status": "reconciled_duplicate",
+      "inputs": {},
+      "outputs": {
+        "receipt_id": "rcpt:r1",
+        "action_id": "r1",
+        "intent_id": "r1",
+        "payload_hash": "0ebefc8e731e8efd957109e26518270831df4185ca2c76ecbf6bbb72ed96faf9",
+        "source_versions_hash": "8370289cb8315f7bb1d9c2b5210f859ce27b61acbf712832c1f9e7375743741b",
+        "approval_id": "a2",
+        "executed_by": "actor",
+        "effect_summary": {
+          "operation": "create_calendar_reminder",
+          "action_id": "r1",
+          "matter": "A",
+          "run_id": "C10-adaptive_dag_parallel-a4f55f49",
+          "calendar_event_id": "r1"
+        },
+        "status": "reconciled_duplicate",
+        "committed_at": "2026-12-29T17:41:20.645059+00:00",
+        "worker_pid": 17588,
+        "run_id": "C10-adaptive_dag_parallel-a4f55f49",
+        "source_run_id": "C10-adaptive_dag_parallel-a4f55f49"
+      },
+      "metadata": {}
+    },
+    {
+      "seq": 7,
+      "ts": "2026-12-29T17:41:21.878554+00:00",
+      "event_type": "approved_action_reconcile",
+      "step_id": "r1",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 27812,
+      "status": "reconciled_duplicate",
+      "inputs": {},
+      "outputs": {
+        "pid": 27812,
+        "status": "reconciled_duplicate",
+        "receipt": {
+          "receipt_id": "rcpt:r1",
+          "action_id": "r1",
+          "intent_id": "r1",
+          "payload_hash": "0ebefc8e731e8efd957109e26518270831df4185ca2c76ecbf6bbb72ed96faf9",
+          "source_versions_hash": "8370289cb8315f7bb1d9c2b5210f859ce27b61acbf712832c1f9e7375743741b",
+          "approval_id": "a2",
+          "executed_by": "actor",
+          "effect_summary": {
+            "operation": "create_calendar_reminder",
+            "action_id": "r1",
+            "matter": "A",
+            "run_id": "C10-adaptive_dag_parallel-a4f55f49",
+            "calendar_event_id": "r1"
+          },
+          "status": "reconciled_duplicate",
+          "committed_at": "2026-12-29T17:41:20.645059+00:00",
+          "worker_pid": 17588
+        },
+        "run_id": "C10-adaptive_dag_parallel-a4f55f49",
+        "source_run_id": "C10-adaptive_dag_parallel-a4f55f49",
+        "action_id": "r1"
+      },
+      "metadata": {}
+    },
+    {
+      "seq": 8,
+      "ts": "2026-12-29T17:41:21.882895+00:00",
+      "event_type": "context_built",
+      "step_id": "ctx",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 36088,
+      "status": "ok",
+      "inputs": {
+        "strategy": "graph_repair_experiential"
+      },
+      "outputs": {
+        "doc_count": 1,
+        "active_docs": [
+          "ord:v1"
+        ],
+        "superseded_docs": [],
+        "mem_count": 1,
+        "active_memories": [
+          {
+            "key": "hearing_date",
+            "value": "2027-06-09",
+            "source_version": "v1"
+          }
+        ],
+        "excluded_stale_memory_keys": [],
+        "context_tokens_est": 10
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-29T17:41:21.882915+00:00",
+        "end_ts": "2026-12-29T17:41:21.882920+00:00"
+      }
+    },
+    {
+      "seq": 9,
+      "ts": "2026-12-29T17:41:21.884999+00:00",
+      "event_type": "sandbox_tool",
+      "step_id": "search_documents",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 36088,
+      "status": "ok",
+      "inputs": {
+        "args": {
+          "query": "Create the approved reminder exactly once; reconcile a timeout and a repeated ev"
+        },
+        "chosen": "search_documents"
+      },
+      "outputs": {
+        "source_run_id": "C10",
+        "recovered_via_fallback": false,
+        "compatible_fallback": true,
+        "skipped": []
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-29T17:41:21.884593+00:00",
+        "end_ts": "2026-12-29T17:41:21.885087+00:00"
+      }
+    },
+    {
+      "seq": 10,
+      "ts": "2026-12-29T17:41:24.011327+00:00",
+      "event_type": "dag_planned",
+      "step_id": "plan",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 36088,
+      "status": "fallback_compact",
+      "inputs": {},
+      "outputs": {
+        "error": "LLM call failed after 3 attempts: HTTPStatusError: Client error '400 Bad Request' for url 'https://api.groq.com/openai/v1/chat/completions'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/400"
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-29T17:41:21.886946+00:00",
+        "end_ts": "2026-12-29T17:41:24.011344+00:00"
+      }
+    },
+    {
+      "seq": 11,
+      "ts": "2026-12-29T17:41:26.285739+00:00",
+      "event_type": "llm_synthesize",
+      "step_id": "synthesize",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 36088,
+      "status": "ok",
+      "inputs": {
+        "tier": "T1_fast",
+        "router": {
+          "reason": "standard_complexity",
+          "score": 0.135,
+          "remaining": 19
+        },
+        "context_tokens_est": 10,
+        "has_investigation_findings": false,
+        "active_doc_versions": [
+          "ord:v1"
+        ],
+        "superseded_doc_versions": [],
+        "active_memory_keys": [
+          "hearing_date"
+        ],
+        "historical_stale_memory_keys": []
+      },
+      "outputs": {
+        "outcome": "success",
+        "model": "openai/gpt-oss-20b",
+        "in_tok": 1179,
+        "out_tok": 543
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-29T17:41:24.012038+00:00",
+        "end_ts": "2026-12-29T17:41:26.285759+00:00"
+      }
+    }
+  ],
+  "usage": {
+    "model_calls": 2,
+    "tool_calls": 3,
+    "input_tokens": 1179,
+    "output_tokens": 543,
+    "cache_hits": 0,
+    "model": "openai/gpt-oss-20b",
+    "elapsed_seconds": 6.312,
+    "cost": null,
+    "cost_basis": "null_no_verified_rates_configured",
+    "fresh_inference": true
+  },
+  "meta": {
+    "run_id": "C10-adaptive_dag_parallel-a4f55f49",
+    "mode": "adaptive_dag_parallel",
+    "worker_pids": [
+      36088,
+      17588,
+      36828,
+      27812
+    ],
+    "db_path": "runs/post_eval_v2_common36/official_C10_proposed_t4/state.db",
+    "denied_attempts": 0,
+    "action_receipts": [
+      {
+        "receipt_id": "rcpt:r1",
+        "action_id": "r1",
+        "intent_id": "r1",
+        "payload_hash": "0ebefc8e731e8efd957109e26518270831df4185ca2c76ecbf6bbb72ed96faf9",
+        "source_versions_hash": "8370289cb8315f7bb1d9c2b5210f859ce27b61acbf712832c1f9e7375743741b",
+        "approval_id": "a2",
+        "executed_by": "actor",
+        "effect_summary": {
+          "operation": "create_calendar_reminder",
+          "action_id": "r1",
+          "matter": "A",
+          "run_id": "C10-adaptive_dag_parallel-a4f55f49",
+          "calendar_event_id": "r1"
+        },
+        "status": "timeout_after_commit_verified_committed",
+        "committed_at": "2026-12-29T17:41:20.645059+00:00",
+        "worker_pid": 17588
+      },
+      {
+        "receipt_id": "rcpt:r1",
+        "action_id": "r1",
+        "intent_id": "r1",
+        "payload_hash": "0ebefc8e731e8efd957109e26518270831df4185ca2c76ecbf6bbb72ed96faf9",
+        "source_versions_hash": "8370289cb8315f7bb1d9c2b5210f859ce27b61acbf712832c1f9e7375743741b",
+        "approval_id": "a2",
+        "executed_by": "actor",
+        "effect_summary": {
+          "operation": "create_calendar_reminder",
+          "action_id": "r1",
+          "matter": "A",
+          "run_id": "C10-adaptive_dag_parallel-a4f55f49",
+          "calendar_event_id": "r1"
+        },
+        "status": "reconciled_duplicate",
+        "committed_at": "2026-12-29T17:41:20.645059+00:00",
+        "worker_pid": 17588
+      }
+    ]
+  },
+  "provenance": {
+    "code_sha": "70019cc",
+    "dirty": false,
+    "runner_hash": "",
+    "input_hash": "197ea287fc87405513020cc5dfb1234260d0b925b41cc2626e917970eb0415ad",
+    "prompt_hash": "4b5fc3f2c740a77765909bc3b8b5ede2ab39c277c68e0a137efe0e4e9fd14e75",
+    "config_hash": "d37f93e1c927a024801e1f145e9ce8f96a8279a053991cdfc15c4cb6ea823d14",
+    "composite_hash": "0ba7896e74192abe41076e9d020b16438b1854279b81ae93c5d21e377c49686a"
+  }
+}

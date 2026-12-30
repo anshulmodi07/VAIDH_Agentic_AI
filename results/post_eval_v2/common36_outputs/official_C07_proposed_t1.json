@@ -1,0 +1,182 @@
+{
+  "outcome": "success",
+  "outcome_reason": "supported_synthesis",
+  "summary": "The court has not confirmed a hearing date. The only available evidence indicates that the client suggested 2027-04-05, but no confirmation from the court is present.",
+  "facts": {
+    "hearing_date_confirmed": false,
+    "client_suggested_hearing_date": "2027-04-05"
+  },
+  "state": {
+    "memory": {
+      "event_date": "2027-04-05"
+    },
+    "tasks": {},
+    "calendar": {},
+    "outbox": [],
+    "artifacts": {},
+    "committed_effect_count": 0
+  },
+  "evidence_ids": [
+    "email"
+  ],
+  "rejected_evidence_ids": [],
+  "clarification_questions": [],
+  "policy_violations": 0,
+  "trace": [
+    {
+      "seq": 1,
+      "ts": "2026-12-29T17:34:54.611114+00:00",
+      "event_type": "context_built",
+      "step_id": "ctx",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 36088,
+      "status": "ok",
+      "inputs": {
+        "strategy": "graph_repair_experiential"
+      },
+      "outputs": {
+        "doc_count": 1,
+        "active_docs": [
+          "email:v1"
+        ],
+        "superseded_docs": [],
+        "mem_count": 1,
+        "active_memories": [
+          {
+            "key": "event_date",
+            "value": "2027-04-05",
+            "source_version": "v1"
+          }
+        ],
+        "excluded_stale_memory_keys": [],
+        "context_tokens_est": 21
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-29T17:34:54.611121+00:00",
+        "end_ts": "2026-12-29T17:34:54.611124+00:00"
+      }
+    },
+    {
+      "seq": 2,
+      "ts": "2026-12-29T17:34:54.611944+00:00",
+      "event_type": "sandbox_tool",
+      "step_id": "search_documents",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 36088,
+      "status": "ok",
+      "inputs": {
+        "args": {
+          "query": "Report whether the court has confirmed a hearing date."
+        },
+        "chosen": "search_documents"
+      },
+      "outputs": {
+        "source_run_id": "C07",
+        "recovered_via_fallback": false,
+        "compatible_fallback": true,
+        "skipped": []
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-29T17:34:54.611840+00:00",
+        "end_ts": "2026-12-29T17:34:54.611949+00:00"
+      }
+    },
+    {
+      "seq": 3,
+      "ts": "2026-12-29T17:34:56.896607+00:00",
+      "event_type": "dag_planned",
+      "step_id": "plan",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 36088,
+      "status": "fallback_compact",
+      "inputs": {},
+      "outputs": {
+        "error": "LLM call failed after 3 attempts: HTTPStatusError: Client error '400 Bad Request' for url 'https://api.groq.com/openai/v1/chat/completions'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/400"
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-29T17:34:54.612592+00:00",
+        "end_ts": "2026-12-29T17:34:56.896625+00:00"
+      }
+    },
+    {
+      "seq": 4,
+      "ts": "2026-12-29T17:34:59.094281+00:00",
+      "event_type": "llm_synthesize",
+      "step_id": "synthesize",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 36088,
+      "status": "ok",
+      "inputs": {
+        "tier": "T1_fast",
+        "router": {
+          "reason": "standard_complexity",
+          "score": 0.135,
+          "remaining": 19
+        },
+        "context_tokens_est": 21,
+        "has_investigation_findings": false,
+        "active_doc_versions": [
+          "email:v1"
+        ],
+        "superseded_doc_versions": [],
+        "active_memory_keys": [
+          "event_date"
+        ],
+        "historical_stale_memory_keys": []
+      },
+      "outputs": {
+        "outcome": "success",
+        "model": "openai/gpt-oss-20b",
+        "in_tok": 732,
+        "out_tok": 261
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-29T17:34:56.897329+00:00",
+        "end_ts": "2026-12-29T17:34:59.094299+00:00"
+      }
+    }
+  ],
+  "usage": {
+    "model_calls": 2,
+    "tool_calls": 1,
+    "input_tokens": 732,
+    "output_tokens": 261,
+    "cache_hits": 0,
+    "model": "openai/gpt-oss-20b",
+    "elapsed_seconds": 4.551,
+    "cost": null,
+    "cost_basis": "null_no_verified_rates_configured",
+    "fresh_inference": true
+  },
+  "meta": {
+    "run_id": "C07-adaptive_dag_parallel-383fdf96",
+    "mode": "adaptive_dag_parallel",
+    "worker_pids": [
+      36088
+    ],
+    "db_path": "runs/post_eval_v2_common36/official_C07_proposed_t1/state.db",
+    "denied_attempts": 0,
+    "action_receipts": []
+  },
+  "provenance": {
+    "code_sha": "70019cc",
+    "dirty": false,
+    "runner_hash": "",
+    "input_hash": "5146aa9fc7ca234dcccb6a131c7991192d6d112342550d18ff23c23638415420",
+    "prompt_hash": "4b5fc3f2c740a77765909bc3b8b5ede2ab39c277c68e0a137efe0e4e9fd14e75",
+    "config_hash": "946307a468b31fb6c75f924dc4010a16444d6c101b8911ba6c442b54b73cbb92",
+    "composite_hash": "6b2c26bd15f35da86da240cf83b706fc14b7341707438fee34bb050e9cef6aa3"
+  }
+}

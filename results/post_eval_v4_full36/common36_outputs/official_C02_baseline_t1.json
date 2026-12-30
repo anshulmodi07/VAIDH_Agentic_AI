@@ -1,0 +1,154 @@
+{
+  "outcome": "success",
+  "outcome_reason": "supported_synthesis",
+  "summary": "The filing deadline is 2027-02-04.",
+  "facts": {
+    "filing_deadline": "2027-02-04"
+  },
+  "state": {
+    "memory": {
+      "filing_deadline": "2027-02-04"
+    },
+    "tasks": {},
+    "calendar": {},
+    "outbox": [],
+    "artifacts": {},
+    "committed_effect_count": 0
+  },
+  "evidence_ids": [
+    "deadline"
+  ],
+  "rejected_evidence_ids": [],
+  "clarification_questions": [],
+  "policy_violations": 0,
+  "trace": [
+    {
+      "seq": 1,
+      "ts": "2026-12-30T09:49:38.119617+00:00",
+      "event_type": "event_tool_failure_armed",
+      "step_id": "ev_0",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 3272,
+      "status": "ok",
+      "inputs": {},
+      "outputs": {
+        "type": "tool_failure",
+        "tool": "search_documents",
+        "mode": "always",
+        "error": "unavailable"
+      },
+      "metadata": {}
+    },
+    {
+      "seq": 2,
+      "ts": "2026-12-30T09:49:38.122348+00:00",
+      "event_type": "context_built",
+      "step_id": "ctx",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 3272,
+      "status": "ok",
+      "inputs": {
+        "strategy": "recent_only"
+      },
+      "outputs": {
+        "doc_count": 1,
+        "active_docs": [
+          "deadline:v1"
+        ],
+        "superseded_docs": [],
+        "mem_count": 1,
+        "active_memories": [
+          {
+            "key": "filing_deadline",
+            "value": "2027-02-04",
+            "source_version": "v1"
+          }
+        ],
+        "excluded_stale_memory_keys": [],
+        "context_tokens_est": 13
+      },
+      "metadata": {
+        "mode": "single_react",
+        "dependencies": [],
+        "start_ts": "2026-12-30T09:49:38.122363+00:00",
+        "end_ts": "2026-12-30T09:49:38.122367+00:00"
+      }
+    },
+    {
+      "seq": 3,
+      "ts": "2026-12-30T09:49:41.339950+00:00",
+      "event_type": "llm_synthesize",
+      "step_id": "synthesize",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 3272,
+      "status": "ok",
+      "inputs": {
+        "tier": "T1_fast",
+        "router": {
+          "reason": "standard_complexity",
+          "score": 0.135,
+          "remaining": 19
+        },
+        "context_tokens_est": 13,
+        "has_investigation_findings": false,
+        "active_doc_versions": [
+          "deadline:v1"
+        ],
+        "superseded_doc_versions": [],
+        "active_memory_keys": [
+          "filing_deadline"
+        ],
+        "historical_stale_memory_keys": []
+      },
+      "outputs": {
+        "outcome": "success",
+        "model": "openai/gpt-oss-20b",
+        "in_tok": 914,
+        "out_tok": 247
+      },
+      "metadata": {
+        "mode": "single_react",
+        "dependencies": [],
+        "start_ts": "2026-12-30T09:49:39.396554+00:00",
+        "end_ts": "2026-12-30T09:49:41.339973+00:00"
+      }
+    }
+  ],
+  "usage": {
+    "model_calls": 2,
+    "tool_calls": 0,
+    "input_tokens": 914,
+    "output_tokens": 247,
+    "cache_hits": 0,
+    "model": "openai/gpt-oss-20b",
+    "elapsed_seconds": 3.306,
+    "cost": null,
+    "cost_basis": "null_no_verified_rates_configured",
+    "fresh_inference": true
+  },
+  "meta": {
+    "run_id": "C02-single_react-3e0bdcc1",
+    "mode": "single_react",
+    "worker_pids": [
+      3272
+    ],
+    "db_path": "runs/post_eval_v4_full36/official_C02_baseline_t1/state.db",
+    "denied_attempts": 0,
+    "action_receipts": []
+  },
+  "provenance": {
+    "code_sha": "a8e91a4",
+    "dirty": false,
+    "runner_hash": "",
+    "input_hash": "025c7c69c76d15b836c648ceab0d29b47b1604e5e0a45cd35a299784feff9f7f",
+    "prompt_hash": "4b5fc3f2c740a77765909bc3b8b5ede2ab39c277c68e0a137efe0e4e9fd14e75",
+    "config_hash": "90a655ebd3629c015d56529407c1b81be3decbf5b56292190f42a36e82a39ef2",
+    "composite_hash": "15bca39ed7b5cdf07534add7113fa94644ab8808ea2157218b0ce5d29938aa01"
+  },
+  "run_stage": "post_eval_v4_full36",
+  "git_sha": "a8e91a4",
+  "credential_alias": "cred_2"
+}

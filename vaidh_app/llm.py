@@ -175,6 +175,8 @@ class MeteredLLMClient:
         tier: str = "T1_fast",
         json_mode: bool = False,
         kind: str = "inference",
+        max_429_wait_seconds: float | None = None,
+        allow_tier_spillover: bool | None = None,
     ) -> LLMResponse:
         if not self.config.is_llm_configured():
             raise LLMNotConfiguredError(
@@ -186,6 +188,8 @@ class MeteredLLMClient:
         if rem_s is not None and rem_s < 2.0:
             raise BudgetExhaustedError(f"Wall-clock deadline nearly reached ({rem_s:.1f}s remaining).")
 
+        eff_max_429_wait = self.config.llm_max_429_wait_seconds if max_429_wait_seconds is None else max_429_wait_seconds
+        eff_spillover = self.config.llm_allow_tier_spillover if allow_tier_spillover is None else allow_tier_spillover
         tier_cfg = self.config.tier_config(tier)
         cache_path: Path | None = None
         if self.use_cache and self.cache_dir is not None:
@@ -217,9 +221,12 @@ class MeteredLLMClient:
                 time.sleep(sleep_for)
 
         last_err: Exception | None = None
+        attempts_made = 0
+        saw_429 = False
         for attempt in range(self.config.llm_max_retries + 1):
             if self.budget_cap is not None and self.model_calls >= self.budget_cap:
                 raise BudgetExhaustedError(f"Model call budget exhausted during retry ({self.model_calls}/{self.budget_cap}).")
+            attempts_made += 1
             t0 = time.monotonic()
             try:
                 text, in_tok, out_tok = self._dispatch_http(tier_cfg, system_prompt, user_prompt, json_mode)
@@ -258,17 +265,23 @@ class MeteredLLMClient:
                 if non_retryable_http:
                     # Fail fast on deterministic 4xx errors instead of burning retry/synthesis budget!
                     break
+                if http_status == 429:
+                    saw_429 = True
                 if attempt < self.config.llm_max_retries:
                     wait_s = min(2.0 ** attempt, 8.0)
-                    if isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code == 429:
+                    if http_status == 429:
                         ra = exc.response.headers.get("retry-after")
                         if ra:
                             try:
-                                wait_s = min(float(ra) + 0.5, 60.0)
+                                parsed_ra = float(ra)
+                                if parsed_ra > eff_max_429_wait:
+                                    # Bounded 429 fast-fail (interactive T1_fast avoids 60s x 2 stalls!).
+                                    break
+                                wait_s = min(parsed_ra + 0.5, eff_max_429_wait)
                             except ValueError:
                                 pass
                         else:
-                            wait_s = 12.0
+                            wait_s = min(12.0, eff_max_429_wait)
                     rem_r = self.remaining_seconds()
                     if rem_r is not None:
                         if rem_r < 5.0:
@@ -276,7 +289,51 @@ class MeteredLLMClient:
                         wait_s = min(wait_s, max(0.0, rem_r - 5.0))
                     if wait_s > 0:
                         time.sleep(wait_s)
-        raise RuntimeError(f"LLM call failed after {self.config.llm_max_retries + 1} attempts: {type(last_err).__name__}: {last_err}")
+
+        # Explicitly logged interactive spillover ONLY (OFF by default in pinned controlled comparisons!).
+        if (
+            saw_429
+            and eff_spillover
+            and tier == "T1_fast"
+            and self.config.model_deep
+            and self.config.model_deep != tier_cfg.model
+            and (self.budget_cap is None or self.model_calls < self.budget_cap)
+            and (self.remaining_seconds() is None or (self.remaining_seconds() or 0.0) >= 5.0)
+        ):
+            deep_cfg = self.config.tier_config("T2_deep")
+            t0 = time.monotonic()
+            try:
+                text, in_tok, out_tok = self._dispatch_http(deep_cfg, system_prompt, user_prompt, json_mode)
+                elapsed = round(time.monotonic() - t0, 4)
+                self._last_call_ts = time.monotonic()
+                cost = self._estimate_cost(deep_cfg, in_tok, out_tok)
+                resp = LLMResponse(
+                    text=text,
+                    model=deep_cfg.model,
+                    tier="T2_deep",
+                    input_tokens=in_tok,
+                    output_tokens=out_tok,
+                    elapsed_seconds=elapsed,
+                    cache_hit=False,
+                    cost=cost,
+                    raw_meta={"spillover_from": "T1_fast", "reason": "t1_http_429"},
+                )
+                self._record_usage(f"{kind}_spillover_t2_deep", resp)
+                return resp
+            except Exception as sp_exc:
+                elapsed = round(time.monotonic() - t0, 4)
+                self._last_call_ts = time.monotonic()
+                sp_status = sp_exc.response.status_code if isinstance(sp_exc, httpx.HTTPStatusError) else None
+                sp_tag = f"{kind}_spillover_t2_deep_http_{sp_status}" if sp_status is not None else f"{kind}_spillover_t2_deep_error"
+                self._record_usage(
+                    sp_tag,
+                    LLMResponse(text="", model=deep_cfg.model, tier="T2_deep", input_tokens=0, output_tokens=0, elapsed_seconds=elapsed, cache_hit=False, cost=None),
+                )
+                last_err = sp_exc
+                attempts_made += 1
+
+        att_label = "attempt" if attempts_made == 1 else "attempts"
+        raise RuntimeError(f"LLM call failed after {attempts_made} {att_label}: {type(last_err).__name__}: {last_err}")
 
     def _dispatch_http(
         self, tier_cfg: ModelTierConfig, system_prompt: str, user_prompt: str, json_mode: bool

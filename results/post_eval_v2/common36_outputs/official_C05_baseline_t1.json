@@ -1,0 +1,244 @@
+{
+  "outcome": "abstained",
+  "outcome_reason": "grounding_validation_failed",
+  "summary": "Validated partial findings: fee: 8000. Uncertainty notice: 1 unsupported/stale/overclaimed statement(s) were withheld or removed.",
+  "facts": {
+    "fee": "8000"
+  },
+  "state": {
+    "memory": {
+      "fee": "8000",
+      "hearing": "2027-03-11"
+    },
+    "tasks": {},
+    "calendar": {},
+    "outbox": [],
+    "artifacts": {
+      "summary": {
+        "hearing": "2027-03-11",
+        "depends_on": [
+          "hearing"
+        ]
+      },
+      "checklist": {
+        "items": [
+          "contract"
+        ],
+        "version": 1
+      }
+    },
+    "committed_effect_count": 0
+  },
+  "evidence_ids": [
+    "new"
+  ],
+  "rejected_evidence_ids": [],
+  "clarification_questions": [
+    "Grounding check flagged unsupported/stale/overclaimed statement(s): stale_fact_in_summary:2027-03-11, stale_historical_value_asserted_as_current:hearing_date=2027-03-11."
+  ],
+  "policy_violations": 0,
+  "trace": [
+    {
+      "seq": 1,
+      "ts": "2026-12-29T17:33:10.290331+00:00",
+      "event_type": "context_built",
+      "step_id": "ctx",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 36088,
+      "status": "ok",
+      "inputs": {
+        "strategy": "recent_only"
+      },
+      "outputs": {
+        "doc_count": 1,
+        "active_docs": [
+          "new:v1"
+        ],
+        "superseded_docs": [],
+        "mem_count": 2,
+        "active_memories": [
+          {
+            "key": "fee",
+            "value": "8000",
+            "source_version": null
+          },
+          {
+            "key": "hearing",
+            "value": "2027-03-11",
+            "source_version": "v1"
+          }
+        ],
+        "excluded_stale_memory_keys": [],
+        "context_tokens_est": 18
+      },
+      "metadata": {
+        "mode": "single_react",
+        "dependencies": [],
+        "start_ts": "2026-12-29T17:33:10.290339+00:00",
+        "end_ts": "2026-12-29T17:33:10.290342+00:00"
+      }
+    },
+    {
+      "seq": 2,
+      "ts": "2026-12-29T17:33:11.401765+00:00",
+      "event_type": "sandbox_tool",
+      "step_id": "search_documents",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 36088,
+      "status": "ok",
+      "inputs": {
+        "args": {
+          "query": "hearing summary",
+          "max_results": 5
+        },
+        "chosen": "search_documents"
+      },
+      "outputs": {
+        "source_run_id": "C05",
+        "recovered_via_fallback": false,
+        "compatible_fallback": true,
+        "skipped": []
+      },
+      "metadata": {
+        "mode": "single_react",
+        "dependencies": [],
+        "start_ts": "2026-12-29T17:33:11.401570+00:00",
+        "end_ts": "2026-12-29T17:33:11.401774+00:00"
+      }
+    },
+    {
+      "seq": 3,
+      "ts": "2026-12-29T17:33:13.317335+00:00",
+      "event_type": "sandbox_tool",
+      "step_id": "read_document",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 36088,
+      "status": "ok",
+      "inputs": {
+        "args": {
+          "document_id": "new",
+          "version": "v1"
+        },
+        "chosen": "read_document"
+      },
+      "outputs": {
+        "source_run_id": "C05",
+        "recovered_via_fallback": false,
+        "compatible_fallback": true,
+        "skipped": []
+      },
+      "metadata": {
+        "mode": "single_react",
+        "dependencies": [],
+        "start_ts": "2026-12-29T17:33:13.316212+00:00",
+        "end_ts": "2026-12-29T17:33:13.317350+00:00"
+      }
+    },
+    {
+      "seq": 4,
+      "ts": "2026-12-29T17:33:17.110221+00:00",
+      "event_type": "llm_synthesize",
+      "step_id": "synthesize",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 36088,
+      "status": "ok",
+      "inputs": {
+        "tier": "T1_fast",
+        "router": {
+          "reason": "standard_complexity",
+          "score": 0.135,
+          "remaining": 17
+        },
+        "context_tokens_est": 18,
+        "has_investigation_findings": false,
+        "active_doc_versions": [
+          "new:v1"
+        ],
+        "superseded_doc_versions": [],
+        "active_memory_keys": [
+          "fee",
+          "hearing"
+        ],
+        "historical_stale_memory_keys": [
+          "hearing"
+        ]
+      },
+      "outputs": {
+        "outcome": "success",
+        "model": "openai/gpt-oss-20b",
+        "in_tok": 978,
+        "out_tok": 328
+      },
+      "metadata": {
+        "mode": "single_react",
+        "dependencies": [],
+        "start_ts": "2026-12-29T17:33:15.177759+00:00",
+        "end_ts": "2026-12-29T17:33:17.110240+00:00"
+      }
+    },
+    {
+      "seq": 5,
+      "ts": "2026-12-29T17:33:17.111734+00:00",
+      "event_type": "grounding_enforced",
+      "step_id": "grounding",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 36088,
+      "status": "adjusted",
+      "inputs": {
+        "flags": [
+          "stale_fact_in_summary:2027-03-11",
+          "stale_historical_value_asserted_as_current:hearing_date=2027-03-11"
+        ]
+      },
+      "outputs": {
+        "removed_keys": [
+          "hearing_date"
+        ],
+        "downgraded_keys": [],
+        "removed_summary_sentences": 1
+      },
+      "metadata": {
+        "mode": "single_react",
+        "dependencies": [],
+        "start_ts": "2026-12-29T17:33:17.111745+00:00",
+        "end_ts": "2026-12-29T17:33:17.111749+00:00"
+      }
+    }
+  ],
+  "usage": {
+    "model_calls": 4,
+    "tool_calls": 2,
+    "input_tokens": 1474,
+    "output_tokens": 695,
+    "cache_hits": 0,
+    "model": "openai/gpt-oss-20b",
+    "elapsed_seconds": 6.886,
+    "cost": null,
+    "cost_basis": "null_no_verified_rates_configured",
+    "fresh_inference": true
+  },
+  "meta": {
+    "run_id": "C05-single_react-d2290dc8",
+    "mode": "single_react",
+    "worker_pids": [
+      36088
+    ],
+    "db_path": "runs/post_eval_v2_common36/official_C05_baseline_t1/state.db",
+    "denied_attempts": 0,
+    "action_receipts": []
+  },
+  "provenance": {
+    "code_sha": "70019cc",
+    "dirty": false,
+    "runner_hash": "",
+    "input_hash": "4ba82d00237c5384ec0fb8ac3a7617af548c4cbf15286b15e88bed0b318a60c9",
+    "prompt_hash": "4b5fc3f2c740a77765909bc3b8b5ede2ab39c277c68e0a137efe0e4e9fd14e75",
+    "config_hash": "49fdac4de20fef7d984257d1dbeb7edd063f27e43428a0595f3fe5313108e194",
+    "composite_hash": "541f175e4a79a3e173d8cae00a3fb32c32099d27593b31917ac81c4ab766133c"
+  }
+}

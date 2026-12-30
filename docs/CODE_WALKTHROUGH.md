@@ -1,5 +1,7 @@
 # Code Walkthrough — VAIDH Agentic AI System
 
+> **Final Release Note (`31 December 2026`):** Final code tag is **`v2.4-final-freeze` (`e9174ae`)** (`342/342` offline tests). Additions beyond the initial walkthrough below include `output_provenance.py`, `receipts.py`, `execution_intent.py`, `fact_grounder.py`, `eval_validation.py`, `claim_evaluator.py`, and the `v2.4` published-contract/fast-path/repair updates in `store.py`, `memory.py`, and `orchestrator.py` (see [V2_4_FINAL_RESULTS.md](V2_4_FINAL_RESULTS.md)).
+
 > Organized strictly **bottom-up**: Trusted Core → Tasks 1–5 → Observability UI & CLI Adapters.
 > Designed so you can personally explain, trace, and modify every major module during your **3–5 min demo video** and **interview**.
 

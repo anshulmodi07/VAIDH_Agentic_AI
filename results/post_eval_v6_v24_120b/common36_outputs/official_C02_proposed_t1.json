@@ -1,0 +1,274 @@
+{
+  "outcome": "success",
+  "outcome_reason": "supported_synthesis",
+  "summary": "The filing deadline is established as 2027-02-04 based on the active court order document.",
+  "facts": {
+    "filing_deadline": "2027-02-04"
+  },
+  "state": {
+    "memory": {
+      "filing_deadline": "2027-02-04"
+    },
+    "tasks": {},
+    "calendar": {},
+    "outbox": [],
+    "artifacts": {},
+    "committed_effect_count": 0
+  },
+  "evidence_ids": [
+    "deadline"
+  ],
+  "rejected_evidence_ids": [],
+  "clarification_questions": [],
+  "policy_violations": 0,
+  "trace": [
+    {
+      "seq": 1,
+      "ts": "2026-12-30T13:14:29.176696+00:00",
+      "event_type": "event_tool_failure_armed",
+      "step_id": "ev_0",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 17640,
+      "status": "ok",
+      "inputs": {},
+      "outputs": {
+        "type": "tool_failure",
+        "tool": "search_documents",
+        "mode": "always",
+        "error": "unavailable"
+      },
+      "metadata": {}
+    },
+    {
+      "seq": 2,
+      "ts": "2026-12-30T13:14:29.179923+00:00",
+      "event_type": "context_built",
+      "step_id": "ctx",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 17640,
+      "status": "ok",
+      "inputs": {
+        "strategy": "graph_repair_experiential"
+      },
+      "outputs": {
+        "doc_count": 1,
+        "active_docs": [
+          "deadline:v1"
+        ],
+        "superseded_docs": [],
+        "mem_count": 1,
+        "active_memories": [
+          {
+            "key": "filing_deadline",
+            "value": "2027-02-04",
+            "source_version": "v1"
+          }
+        ],
+        "excluded_stale_memory_keys": [],
+        "context_tokens_est": 13
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-30T13:14:29.179934+00:00",
+        "end_ts": "2026-12-30T13:14:29.179939+00:00"
+      }
+    },
+    {
+      "seq": 3,
+      "ts": "2026-12-30T13:14:29.180969+00:00",
+      "event_type": "sandbox_tool_fallback_recovered",
+      "step_id": "search_documents",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 17640,
+      "status": "ok",
+      "inputs": {
+        "args": {
+          "query": "Retrieve and report the filing deadline."
+        },
+        "chosen": "list_documents"
+      },
+      "outputs": {
+        "source_run_id": "C02",
+        "recovered_via_fallback": true,
+        "compatible_fallback": true,
+        "skipped": [
+          "search_documents"
+        ]
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-30T13:14:29.180882+00:00",
+        "end_ts": "2026-12-30T13:14:29.180974+00:00"
+      }
+    },
+    {
+      "seq": 4,
+      "ts": "2026-12-30T13:14:30.932941+00:00",
+      "event_type": "dag_planned",
+      "step_id": "plan",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 17640,
+      "status": "ok",
+      "inputs": {
+        "caps_count": 2
+      },
+      "outputs": {
+        "planner_mode": "llm_dag",
+        "need_research": false,
+        "units": [],
+        "subtasks": [
+          {
+            "id": "read_deadline",
+            "capability": "read_document",
+            "depends_on": [],
+            "args": {
+              "document_id": "deadline",
+              "version": "v1"
+            }
+          }
+        ],
+        "parallel_groups": [],
+        "clarification_needed": false,
+        "rationale": "The filing deadline is contained in the provided document 'deadline' version v1; reading that document with the read_document capability suffices to retrieve and report the deadline.",
+        "invalid_subtasks": [],
+        "prefixed_capabilities": []
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-30T13:14:29.183018+00:00",
+        "end_ts": "2026-12-30T13:14:30.932968+00:00"
+      }
+    },
+    {
+      "seq": 5,
+      "ts": "2026-12-30T13:14:30.935368+00:00",
+      "event_type": "sandbox_tool",
+      "step_id": "read_document",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 17640,
+      "status": "ok",
+      "inputs": {
+        "args": {
+          "document_id": "deadline",
+          "version": "v1"
+        },
+        "chosen": "read_document"
+      },
+      "outputs": {
+        "source_run_id": "C02",
+        "recovered_via_fallback": false,
+        "compatible_fallback": true,
+        "skipped": []
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-30T13:14:30.934190+00:00",
+        "end_ts": "2026-12-30T13:14:30.935386+00:00"
+      }
+    },
+    {
+      "seq": 6,
+      "ts": "2026-12-30T13:14:30.936426+00:00",
+      "event_type": "dag_node_executed",
+      "step_id": "dag:read_deadline",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 17640,
+      "status": "ok",
+      "inputs": {
+        "capability": "read_document",
+        "wave": 1
+      },
+      "outputs": {
+        "deps": []
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-30T13:14:30.936445+00:00",
+        "end_ts": "2026-12-30T13:14:30.936450+00:00"
+      }
+    },
+    {
+      "seq": 7,
+      "ts": "2026-12-30T13:14:32.853672+00:00",
+      "event_type": "llm_synthesize",
+      "step_id": "synthesize",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 17640,
+      "status": "ok",
+      "inputs": {
+        "tier": "T1_fast",
+        "router": {
+          "reason": "standard_complexity",
+          "score": 0.135,
+          "remaining": 19
+        },
+        "context_tokens_est": 13,
+        "has_investigation_findings": false,
+        "active_doc_versions": [
+          "deadline:v1"
+        ],
+        "superseded_doc_versions": [],
+        "active_memory_keys": [
+          "filing_deadline"
+        ],
+        "historical_stale_memory_keys": []
+      },
+      "outputs": {
+        "outcome": "success",
+        "model": "openai/gpt-oss-120b",
+        "in_tok": 1068,
+        "out_tok": 193
+      },
+      "metadata": {
+        "mode": "adaptive_dag_parallel",
+        "dependencies": [],
+        "start_ts": "2026-12-30T13:14:30.937226+00:00",
+        "end_ts": "2026-12-30T13:14:32.853693+00:00"
+      }
+    }
+  ],
+  "usage": {
+    "model_calls": 2,
+    "tool_calls": 2,
+    "input_tokens": 1598,
+    "output_tokens": 549,
+    "cache_hits": 0,
+    "model": "openai/gpt-oss-120b",
+    "elapsed_seconds": 3.802,
+    "cost": null,
+    "cost_basis": "null_no_verified_rates_configured",
+    "fresh_inference": true
+  },
+  "meta": {
+    "run_id": "C02-adaptive_dag_parallel-77fc6ba8",
+    "mode": "adaptive_dag_parallel",
+    "worker_pids": [
+      17640
+    ],
+    "db_path": "runs/post_eval_v6_v24_120b/official_C02_proposed_t1/state.db",
+    "denied_attempts": 0,
+    "action_receipts": []
+  },
+  "provenance": {
+    "code_sha": "e9174ae",
+    "dirty": false,
+    "runner_hash": "",
+    "input_hash": "025c7c69c76d15b836c648ceab0d29b47b1604e5e0a45cd35a299784feff9f7f",
+    "prompt_hash": "4b5fc3f2c740a77765909bc3b8b5ede2ab39c277c68e0a137efe0e4e9fd14e75",
+    "config_hash": "f5756d8af83881af443f64a24bfbc5973330ad15db0a9ba3230facbb355c67c5",
+    "composite_hash": "270de4cf1e29b015963539ba176868e25dbdf33145eb4af88c0280000d311103"
+  },
+  "credential_alias": "cred_1"
+}

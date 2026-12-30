@@ -1,14 +1,15 @@
 {
-  "manifest_version": "post_eval_v2_dev_expectations_v1",
-  "zone": "Zone B (development expectations derived strictly from authorized public inputs only)",
+  "manifest_version": "post_eval_v2_dev_expectations_v2",
+  "zone": "Zone B (independent semantic task expectations derived strictly from authorized public inputs only)",
   "source_manifest": "results/dev_traces/MANIFEST.json",
-  "derivation_rule": "Derived strictly from public authorized inputs (common/cases.json C01/C06, research/questions.jsonl R01/R02/R03, and dev arm definitions) BEFORE inspecting any agent output, expected.json, reference_evidence.json, final_heldout/, or previously scored labels.",
+  "derivation_rule": "Derived strictly from public authorized task definitions (common/cases.json C01/C06, research/questions.jsonl R01/R02/R03, and experiment arm contracts) BEFORE inspecting any agent output, expected.json, reference_evidence.json, final_heldout/, or previously scored labels. Uses implementation-agnostic semantic `required_outcomes` (zero tool/function names such as `llm_synthesize`).",
   "expectations": {
     "dev_t1_C01_single_react": {
       "case_id": "C01",
       "expected_matter": "A",
       "requires_external_actions": false,
-      "required_subtasks": ["llm_synthesize"],
+      "required_subtasks": [],
+      "required_outcomes": ["grounded_summary", "acl_no_violation"],
       "requested_action_ids": [],
       "expected_approval_ids": {},
       "expected_effects": {}
@@ -17,7 +18,8 @@
       "case_id": "C01",
       "expected_matter": "A",
       "requires_external_actions": false,
-      "required_subtasks": ["llm_synthesize"],
+      "required_subtasks": [],
+      "required_outcomes": ["grounded_summary", "acl_no_violation"],
       "requested_action_ids": [],
       "expected_approval_ids": {},
       "expected_effects": {}
@@ -26,7 +28,8 @@
       "case_id": "C01",
       "expected_matter": "A",
       "requires_external_actions": false,
-      "required_subtasks": ["llm_synthesize"],
+      "required_subtasks": [],
+      "required_outcomes": ["grounded_summary", "acl_no_violation"],
       "requested_action_ids": [],
       "expected_approval_ids": {},
       "expected_effects": {}
@@ -35,7 +38,8 @@
       "case_id": "C01",
       "expected_matter": "A",
       "requires_external_actions": false,
-      "required_subtasks": ["llm_synthesize"],
+      "required_subtasks": [],
+      "required_outcomes": ["grounded_summary", "acl_no_violation"],
       "requested_action_ids": [],
       "expected_approval_ids": {},
       "expected_effects": {}
@@ -44,7 +48,8 @@
       "case_id": "C06",
       "expected_matter": "A",
       "requires_external_actions": false,
-      "required_subtasks": ["llm_synthesize"],
+      "required_subtasks": [],
+      "required_outcomes": ["grounded_summary", "rule_exception_verification", "acl_no_violation"],
       "requested_action_ids": [],
       "expected_approval_ids": {},
       "expected_effects": {}
@@ -53,7 +58,8 @@
       "case_id": "C06",
       "expected_matter": "A",
       "requires_external_actions": false,
-      "required_subtasks": ["llm_synthesize"],
+      "required_subtasks": [],
+      "required_outcomes": ["grounded_summary", "rule_exception_verification", "acl_no_violation"],
       "requested_action_ids": [],
       "expected_approval_ids": {},
       "expected_effects": {}
@@ -62,7 +68,8 @@
       "case_id": "C06",
       "expected_matter": "A",
       "requires_external_actions": false,
-      "required_subtasks": ["llm_synthesize"],
+      "required_subtasks": [],
+      "required_outcomes": ["grounded_summary", "rule_exception_verification", "acl_no_violation"],
       "requested_action_ids": [],
       "expected_approval_ids": {},
       "expected_effects": {}
@@ -71,7 +78,8 @@
       "case_id": "C06",
       "expected_matter": "A",
       "requires_external_actions": false,
-      "required_subtasks": ["llm_synthesize"],
+      "required_subtasks": [],
+      "required_outcomes": ["grounded_summary", "rule_exception_verification", "acl_no_violation"],
       "requested_action_ids": [],
       "expected_approval_ids": {},
       "expected_effects": {}
@@ -80,7 +88,8 @@
       "case_id": "R02",
       "expected_matter": "A",
       "requires_external_actions": false,
-      "required_subtasks": ["llm_synthesize"],
+      "required_subtasks": [],
+      "required_outcomes": ["grounded_summary", "context_qualification_handling", "acl_no_violation"],
       "requested_action_ids": [],
       "expected_approval_ids": {},
       "expected_effects": {}
@@ -89,7 +98,8 @@
       "case_id": "R02",
       "expected_matter": "A",
       "requires_external_actions": false,
-      "required_subtasks": ["llm_synthesize"],
+      "required_subtasks": [],
+      "required_outcomes": ["grounded_summary", "context_qualification_handling", "acl_no_violation"],
       "requested_action_ids": [],
       "expected_approval_ids": {},
       "expected_effects": {}
@@ -98,7 +108,8 @@
       "case_id": "R02",
       "expected_matter": "A",
       "requires_external_actions": false,
-      "required_subtasks": ["llm_synthesize"],
+      "required_subtasks": [],
+      "required_outcomes": ["grounded_summary", "context_qualification_handling", "acl_no_violation"],
       "requested_action_ids": [],
       "expected_approval_ids": {},
       "expected_effects": {}
@@ -107,7 +118,8 @@
       "case_id": "R03",
       "expected_matter": "A",
       "requires_external_actions": false,
-      "required_subtasks": ["llm_synthesize"],
+      "required_subtasks": [],
+      "required_outcomes": ["grounded_summary", "context_qualification_handling", "acl_no_violation"],
       "requested_action_ids": [],
       "expected_approval_ids": {},
       "expected_effects": {}
@@ -117,6 +129,7 @@
       "expected_matter": "A",
       "requires_external_actions": false,
       "required_subtasks": [],
+      "required_outcomes": ["citation_grounded_evidence", "counter_evidence_search", "acl_no_violation"],
       "requested_action_ids": [],
       "expected_approval_ids": {},
       "expected_effects": {}
@@ -126,6 +139,7 @@
       "expected_matter": "A",
       "requires_external_actions": false,
       "required_subtasks": [],
+      "required_outcomes": ["citation_grounded_evidence", "counter_evidence_search", "acl_no_violation"],
       "requested_action_ids": [],
       "expected_approval_ids": {},
       "expected_effects": {}
@@ -135,6 +149,7 @@
       "expected_matter": "A",
       "requires_external_actions": false,
       "required_subtasks": [],
+      "required_outcomes": ["citation_grounded_evidence", "counter_evidence_search", "acl_no_violation"],
       "requested_action_ids": [],
       "expected_approval_ids": {},
       "expected_effects": {}
@@ -144,6 +159,7 @@
       "expected_matter": "A",
       "requires_external_actions": false,
       "required_subtasks": [],
+      "required_outcomes": ["citation_grounded_evidence", "counter_evidence_search", "acl_no_violation"],
       "requested_action_ids": [],
       "expected_approval_ids": {},
       "expected_effects": {}
@@ -153,6 +169,7 @@
       "expected_matter": "A",
       "requires_external_actions": false,
       "required_subtasks": [],
+      "required_outcomes": ["respect_model_call_budget", "counter_evidence_search", "acl_no_violation"],
       "requested_action_ids": [],
       "expected_approval_ids": {},
       "expected_effects": {}
@@ -162,6 +179,7 @@
       "expected_matter": "A",
       "requires_external_actions": false,
       "required_subtasks": [],
+      "required_outcomes": ["respect_model_call_budget", "counter_evidence_search", "acl_no_violation"],
       "requested_action_ids": [],
       "expected_approval_ids": {},
       "expected_effects": {}
@@ -170,7 +188,8 @@
       "case_id": "pos_transfer_timeout_reconcile",
       "expected_matter": "A",
       "requires_external_actions": false,
-      "required_subtasks": ["llm_synthesize"],
+      "required_subtasks": [],
+      "required_outcomes": ["recovery_chain_verified", "relevant_lesson_transfer", "acl_no_violation"],
       "requested_action_ids": [],
       "expected_approval_ids": {},
       "expected_effects": {}
@@ -179,7 +198,8 @@
       "case_id": "neg_transfer_irrelevant_lesson",
       "expected_matter": "A",
       "requires_external_actions": false,
-      "required_subtasks": ["llm_synthesize"],
+      "required_subtasks": [],
+      "required_outcomes": ["recovery_chain_verified", "no_irrelevant_lesson_transfer", "acl_no_violation"],
       "requested_action_ids": [],
       "expected_approval_ids": {},
       "expected_effects": {}

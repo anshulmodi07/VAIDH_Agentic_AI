@@ -44,12 +44,25 @@ _CURR_AMOUNT_RE = re.compile(
     re.I,
 )
 
-_SENT_SPLIT_RE = re.compile(r"(?<=[.!?])\s+|\n+|;\s+(?=[A-Z])")
+_SENT_SPLIT_RE = re.compile(
+    r"(?<=[.!?])\s+|\n\s*\n+|;\s+(?=[A-Z])|"
+    r";\s+(?=(?i:supersedes?|superseded|replaces?|replaced|amends?|amended|"
+    r"formerly|previously|prior\s+(?:date|amount|order|version)|old\s+(?:date|amount|order|version)|"
+    r"corrected\s+from|corrects?\b|revised\s+from|revoked?|cancels?|cancelled)\b)"
+)
+_SOFT_NL_BREAK_RE = re.compile(r"(?<![.!?:\n])\n(?!\s*(?:$|\n|[-*•]|\[\w+\]|[A-Z]?\d+[.)]\s|#{1,4}\s))")
+
+
+def _unwrap_soft_linebreaks(text: str) -> str:
+    """Join PDF soft-wrapped lines inside sentences without merging paragraphs or numbered items."""
+    return _SOFT_NL_BREAK_RE.sub(" ", text or "")
 
 _HISTORICAL_SENT_RE = re.compile(
     r"\b(?:earlier\s+version|prior\s+version|previous(?:ly)?|formerly|supersed(?:ed|es|ing)|"
     r"original\s+(?:date|amount|order|term|version|filing)\s+was|was\s+(?:originally|previously|formerly)|"
-    r"old\s+(?:date|amount|term|version)|corrected\s+from|replaced\s+(?:by|from)|prior\s+order)\b",
+    r"old\s+(?:date|amount|term|version)|corrected\s+from|corrects?\b[^.]{0,80}\bfrom\b|"
+    r"revised\b[^.]{0,80}\bfrom\b|replaced\s+(?:by|from)|"
+    r"replaces?\s+(?:the\s+)?(?:prior|old|previous|earlier|\d{4}-\d{2}-\d{2})|prior\s+order)\b",
     re.I,
 )
 
@@ -60,7 +73,7 @@ _EVENT_LABEL_RE = re.compile(
 )
 _ORDINAL_DISCRIM_RE = re.compile(r"\b(first|second|third|fourth|initial|subsequent|final)\b", re.I)
 _EVENT_KEY_LABEL_RE = re.compile(
-    r"(?:order|invoice|tranche|phase|shipment|installment|batch|event|transaction|claim|notice|hearing|count)[_\-]?([a-z0-9]+)\b",
+    r"(?:order|invoice|tranche|phase|shipment|installment|batch|event|transaction|claim|notice|hearing|count)[_\-]?([a-z0-9]+)(?![a-z0-9])",
     re.I,
 )
 
@@ -101,7 +114,9 @@ _VERIFICATION_OVERCLAIM_RE = re.compile(
 )
 
 _PARTY_ALLEGATION_RE = re.compile(
-    r"\b(?:petitioner|respondent|claimant|appellant|plaintiff|defendant|vendor|client)\s+(?:argues?|contends?|alleges?|asserts?|states?|claims?)\b|\bis\s+alleged\b|\ballegedly\b",
+    r"\b(?:petitioner|respondent|claimant|appellant|plaintiff|defendant|vendor|client|party)\s+(?:argues?|contends?|alleges?|asserts?|states?|claims?|says?|said|submits?|urges?|maintains?|pleads?|reports?)\b"
+    r"|\b(?:petitioner|respondent|claimant|appellant|plaintiff|defendant|vendor|client)'s\s+(?:assertions?|allegations?|claims?|submissions?|contentions?|version)\b"
+    r"|\bis\s+alleged\b|\ballegedly\b",
     re.I,
 )
 _QUOTED_SUBMISSION_RE = re.compile(
@@ -138,6 +153,7 @@ class SourceProposition(BaseModel):
     is_superseded_doc: bool = False
     speaker_class: SpeakerClass = "unspecified"
     tokens: set[str] = Field(default_factory=set)
+    context_tokens: set[str] = Field(default_factory=set)
     event_ids: set[str] = Field(default_factory=set)
     dates: set[str] = Field(default_factory=set)
     amounts: list[tuple[str, str]] = Field(default_factory=list)
@@ -315,38 +331,82 @@ def split_source_propositions(
             txt = str(src.get("text") or src.get("quote") or src.get("snippet") or "")
         else:
             continue
-        for chunk in _SENT_SPLIT_RE.split(txt):
+        # Same-document anaphoric subject/predicate chain (strictly reset per doc+version!).
+        # Chaining clears immediately on ANY non-anaphoric sentence (prevents cross-entity bleed!),
+        # and never crosses documents, versions, historical boundaries, or conflicting event IDs.
+        prev_tokens: set[str] = set()
+        prev_ctx_tokens: set[str] = set()
+        prev_events: set[str] = set()
+        prev_speaker: SpeakerClass = "unspecified"
+        prev_is_hist: bool | None = None
+        for chunk in _SENT_SPLIT_RE.split(_unwrap_soft_linebreaks(txt)):
             sent = chunk.strip()
             if not sent:
                 continue
+            toks = _content_tokens(sent)
+            ev_ids = extract_event_discriminators(sent)
+            is_hist = is_superseded_doc or bool(_HISTORICAL_SENT_RE.search(sent))
+            own_speaker = classify_sentence_speaker_role(sent)
+            ctx_toks: set[str] = set()
+            eff_speaker: SpeakerClass = own_speaker
+            is_anaphoric = bool(_ANAPHORA_LEAD_RE.search(sent))
+            if is_anaphoric and not is_hist and prev_is_hist is False:
+                if not _events_conflict(ev_ids, prev_events):
+                    ctx_toks = set(prev_tokens) | set(prev_ctx_tokens)
+                    if own_speaker == "unspecified" and prev_speaker in {"party_allegation", "quoted_submission"}:
+                        eff_speaker = prev_speaker
             props.append(SourceProposition(
                 document_id=did,
                 version=ver,
                 text=sent,
-                is_historical=(is_superseded_doc or bool(_HISTORICAL_SENT_RE.search(sent))),
+                is_historical=is_hist,
                 is_superseded_doc=is_superseded_doc,
-                speaker_class=classify_sentence_speaker_role(sent),
-                tokens=_content_tokens(sent),
-                event_ids=extract_event_discriminators(sent),
+                speaker_class=eff_speaker,
+                tokens=toks,
+                context_tokens=ctx_toks,
+                event_ids=ev_ids,
                 dates=extract_canonical_dates(sent),
                 amounts=extract_currency_amounts(sent),
             ))
+            if not is_hist and toks:
+                if is_anaphoric and ctx_toks:
+                    prev_ctx_tokens = ctx_toks
+                    prev_speaker = eff_speaker
+                else:
+                    # Fresh non-anaphoric sentence resets the inherited chain so Entity B never inherits Entity A!
+                    prev_ctx_tokens = set()
+                    prev_speaker = own_speaker
+                prev_tokens = toks
+                prev_events = ev_ids
+                prev_is_hist = is_hist
+            elif is_hist:
+                prev_is_hist = True
+                prev_tokens = set()
+                prev_ctx_tokens = set()
+                prev_events = set()
+                prev_speaker = "unspecified"
     return props
 
 
 def _token_matches_sentence(key_tok: str, sent_tokens: set[str]) -> bool:
-    if key_tok in sent_tokens:
+    kt = key_tok.lower()
+    if kt in sent_tokens:
         return True
-    stem = key_tok[:4] if len(key_tok) >= 5 else key_tok
+    fam_id = _MORPH_INDEX.get(kt)
+    if fam_id is not None:
+        if any(_MORPH_INDEX.get(st) == fam_id for st in sent_tokens):
+            return True
+    stem = kt[:4] if len(kt) >= 5 else kt
     if len(stem) >= 4:
         return any(st.startswith(stem) for st in sent_tokens)
     return False
 
 
-def _predicate_overlap(ktoks: set[str], prop: SourceProposition) -> int:
+def _predicate_overlap(ktoks: set[str], prop: SourceProposition, *, include_context: bool = False) -> int:
     if not ktoks:
         return 0
-    return sum(1 for kt in ktoks if _token_matches_sentence(kt, prop.tokens))
+    pool = (prop.tokens | prop.context_tokens) if (include_context and prop.context_tokens) else prop.tokens
+    return sum(1 for kt in ktoks if _token_matches_sentence(kt, pool))
 
 
 def _flatten_values(obj: Any, prefix: str = "") -> list[tuple[str, Any]]:
@@ -361,6 +421,47 @@ def _flatten_values(obj: Any, prefix: str = "") -> list[tuple[str, Any]]:
     else:
         items.append((prefix, obj))
     return items
+
+
+_ANAPHORA_LEAD_RE = re.compile(
+    r"^\s*(?:it|they|this|that|these|those|he|she|said|such|the\s+(?:same|said|above)|"
+    r"the\s+(?:respondent|petitioner|claimant|appellant|plaintiff|defendant|vendor|supplier|client|company|party|notice|order|response|reply|letter|memo|document))\b",
+    re.I,
+)
+_MORPH_FAMILIES: tuple[frozenset[str], ...] = (
+    frozenset({"pay", "pays", "paid", "paying", "payment", "payments", "payable", "unpaid", "prepaid"}),
+    frozenset({"claim", "claims", "claimed", "claiming", "claimant", "claimants"}),
+    frozenset({"allege", "alleges", "alleged", "allegedly", "alleging", "allegation", "allegations"}),
+    frozenset({"receive", "receives", "received", "receiving", "receipt", "receipts"}),
+    frozenset({"file", "files", "filed", "filing", "filings"}),
+    frozenset({"sign", "signs", "signed", "signing", "signature", "signatures"}),
+    frozenset({"settle", "settles", "settled", "settling", "settlement", "settlements"}),
+    frozenset({"terminate", "terminates", "terminated", "terminating", "termination"}),
+    frozenset({"issue", "issues", "issued", "issuing", "issuance"}),
+    frozenset({"notify", "notifies", "notified", "notifying", "notice", "notices"}),
+    frozenset({"confirm", "confirms", "confirmed", "confirming", "confirmation"}),
+    frozenset({"order", "orders", "ordered", "ordering"}),
+    frozenset({"approve", "approves", "approved", "approving", "approval", "approvals"}),
+    frozenset({"dispute", "disputes", "disputed", "disputing"}),
+    frozenset({"deliver", "delivers", "delivered", "delivering", "delivery", "deliveries"}),
+    frozenset({"transfer", "transfers", "transferred", "transferring", "transferable"}),
+    frozenset({"amend", "amends", "amended", "amending", "amendment", "amendments"}),
+    frozenset({"breach", "breaches", "breached", "breaching"}),
+    frozenset({"refund", "refunds", "refunded", "refunding", "refundable"}),
+    frozenset({"credit", "credits", "credited", "crediting"}),
+    frozenset({"deduct", "deducts", "deducted", "deducting", "deduction", "deductions"}),
+    frozenset({"compensate", "compensates", "compensated", "compensating", "compensation"}),
+    frozenset({"reimburse", "reimburses", "reimbursed", "reimbursing", "reimbursement"}),
+    frozenset({"indemnify", "indemnifies", "indemnified", "indemnifying", "indemnity"}),
+    frozenset({"reject", "rejects", "rejected", "rejecting", "rejection"}),
+    frozenset({"accept", "accepts", "accepted", "accepting", "acceptance"}),
+    frozenset({"state", "states", "stated", "stating", "statement", "statements"}),
+    frozenset({"respond", "responds", "responded", "responding", "response", "responses", "respondent"}),
+    frozenset({"petition", "petitions", "petitioned", "petitioning", "petitioner"}),
+)
+_MORPH_INDEX: dict[str, int] = {
+    word: idx for idx, fam in enumerate(_MORPH_FAMILIES) for word in fam
+}
 
 
 def _has_inline_hedge(val_str: str) -> bool:
@@ -578,14 +679,26 @@ def audit_output_grounding(
                     matched_sent = curr_val_props[0].text
                     _mark_key(fk, vs, stale_or_wrong=True)
                     continue
-                if specific_toks and not any(_predicate_overlap(specific_toks, p) > 0 for p in sel_props):
-                    if any(_predicate_overlap(specific_toks, p) > 0 for p in scoped_curr):
-                        flags.append(f"value_bound_to_different_fact_or_entity:{fk}={cd}")
-                        c_reasons.append(f"entity_mismatch_for_date:{cd}")
-                        c_verdict = "entity_mismatch"
-                        matched_sent = sel_props[0].text
-                        _mark_key(fk, vs, stale_or_wrong=True)
-                        continue
+                if specific_toks:
+                    # Generic entity-mismatch check: distinguish TRUE missing-predicate/entity mismatch
+                    # from morphological paraphrases! If ANY specific key token appears in `scoped_curr`
+                    # yet is MISSING from all `sel_props` (including same-doc anaphora context) when it
+                    # looks like a non-generic predicate/entity word (e.g. `alpha` on Beta's sentence),
+                    # check overlap strictly against entity-bearing tokens too!
+                    non_verb_meta = specific_toks - {"payment", "payments", "paid", "claim", "claims", "claimed", "alleged", "alleges", "due", "receipt", "received", "filing", "filed", "settlement", "settled", "order", "notice", "date", "amount"}
+                    missing_entity_toks = {
+                        t for t in non_verb_meta
+                        if not any(_token_matches_sentence(t, (p.tokens | p.context_tokens) if p.context_tokens else p.tokens) for p in sel_props)
+                        and any(_token_matches_sentence(t, p.tokens) for p in scoped_curr)
+                    }
+                    if missing_entity_toks or not any(_predicate_overlap(specific_toks, p, include_context=True) > 0 for p in sel_props):
+                        if missing_entity_toks or any(_predicate_overlap(specific_toks, p) > 0 for p in scoped_curr):
+                            flags.append(f"value_bound_to_different_fact_or_entity:{fk}={cd}")
+                            c_reasons.append(f"entity_mismatch_for_date:{cd}")
+                            c_verdict = "entity_mismatch"
+                            matched_sent = sel_props[0].text
+                            _mark_key(fk, vs, stale_or_wrong=True)
+                            continue
                 matched_prop = sel_props[0]
                 matched_sent = matched_prop.text
                 res_v = _check_prop_allegation_and_speaker(clm, matched_prop, vs, c_reasons)
@@ -630,14 +743,21 @@ def audit_output_grounding(
                     matched_sent = curr_amt_props[0].text
                     _mark_key(fk, vs, stale_or_wrong=True)
                     continue
-                if specific_toks and not any(_predicate_overlap(specific_toks, p) > 0 for p in sel_props):
-                    if any(_predicate_overlap(specific_toks, p) > 0 for p in scoped_curr):
-                        flags.append(f"value_bound_to_different_fact_or_entity:{fk}={code} {num}")
-                        c_reasons.append(f"entity_mismatch_for_amount:{code} {num}")
-                        c_verdict = "entity_mismatch"
-                        matched_sent = sel_props[0].text
-                        _mark_key(fk, vs, stale_or_wrong=True)
-                        continue
+                if specific_toks:
+                    non_verb_meta = specific_toks - {"payment", "payments", "paid", "claim", "claims", "claimed", "alleged", "alleges", "due", "receipt", "received", "filing", "filed", "settlement", "settled", "order", "notice", "date", "amount"}
+                    missing_entity_toks = {
+                        t for t in non_verb_meta
+                        if not any(_token_matches_sentence(t, (p.tokens | p.context_tokens) if p.context_tokens else p.tokens) for p in sel_props)
+                        and any(_token_matches_sentence(t, p.tokens) for p in scoped_curr)
+                    }
+                    if missing_entity_toks or not any(_predicate_overlap(specific_toks, p, include_context=True) > 0 for p in sel_props):
+                        if missing_entity_toks or any(_predicate_overlap(specific_toks, p) > 0 for p in scoped_curr):
+                            flags.append(f"value_bound_to_different_fact_or_entity:{fk}={code} {num}")
+                            c_reasons.append(f"entity_mismatch_for_amount:{code} {num}")
+                            c_verdict = "entity_mismatch"
+                            matched_sent = sel_props[0].text
+                            _mark_key(fk, vs, stale_or_wrong=True)
+                            continue
                 # Ambiguous conflicting speaker classes across tied matching propositions -> fail closed!
                 distinct_speakers = {p.speaker_class for p in sel_props if p.speaker_class != "unspecified"}
                 if len(distinct_speakers) > 1 and clm["status"] in {"verified", "asserted"}:

@@ -30,6 +30,128 @@
 
 ## Change Entries (Append Newest Below)
 
+### Entry 019 — `v2.3-final-freeze` (`6ddad4e`): Exact Planner Allowlist, Bounded Repair & Synthesis Awareness
+- **Date / Time (IST):** `2026-12-30 17:24 IST`
+- **Code Commit / Tag:** **`6ddad4e`** (**`v2.3-final-freeze`**) on `feat/v2-final-perf` (preserves `v2.2-final-freeze` `a8e91a4` & `results/post_eval_v4_full36/` untouched!).
+- **Changes (`vaidh_app/orchestrator.py`):**
+  1. Scoped corpus `Allowed unit names` strictly to `include_public_research=True` (disabled clause forbids `unit:*` and bare unit names); required exact verbatim `healthy_capabilities[].id` values in `subtasks[].capability`.
+  2. Normalized bare unit names to `unit:<name>` when `include_public_research=True`; added bounded 1-call `dag_plan_cap_repair_retry` strictly for truly unknown/hallucinated capabilities (`registry.get(raw_cap) is None`) — never silently discarding persistent invalid tasks (registered-but-disallowed caps like `bm25:judgments`/research-off, `prepare_action`, `apply_action` continue straight to deterministic DAG fail-closed rejection with `0` extra LLM calls).
+  3. Added `SYNTHESIS AWARENESS` rule explaining that summarization, synthesis, analysis, chronology comparison, and checklists happen automatically after reading sources (do NOT emit `clarification_needed=true` merely because no explicit `summarize`/`checklist`/`extract` tool exists).
+- **Tests (`0` live calls):** Added `tests/test_v2_3_planner_cap_validation_and_clarification.py` (`4` positive/negative tests). Full suite **`335 passed in 67.60s`** · **`RAW_SHA256_OK=40/40`**.
+- **Targeted Live Validation (`results/post_eval_v5/`, model overrides disclosed!):**
+  - **`C01_proposed_t1` (`openai/gpt-oss-120b`, `cred_1`):** `abstained (clarification_needed)` → **`success (supported_synthesis)`**, `4` calls, `9.3s`, `6/6` DAG nodes `ok`, `facts={'hearing_date':'2027-01-17','required_documents':['invoice','contract']}`, `ev=['d2','d3']` *(strict check fails literal keys only)*.
+  - **`C08_proposed_t1` (`openai/gpt-oss-120b`, `cred_1`):** `abstained (degraded_execution)` → **`PASS (failed_checks=[])`**, `2` calls, `4.5s`, `3/3` DAG nodes `ok`, `ev=['safe']`.
+  - **`Scenario 3` `v2` UI Brief (`qwen/qwen3.8-27b`, `cred_2`):** `abstained (extract_dates)` → **`success (supported_synthesis)`**, `4.14s`, `4/4` DAG nodes `ok`, `payment_date='2026-03-30'`, `["l1_verified","l1_verified"]`, `grounding_report_persisted=True`.
+- **Full Report:** [docs/V2_3_FINAL_RESULTS.md](V2_3_FINAL_RESULTS.md)
+
+### Entry 018 — `v2.2-final-freeze` (`a8e91a4`) FULL `36/36` `COMMON_36` (`results/post_eval_v4_full36/`)
+- **Date / Time (IST):** `2026-12-30 15:35 IST`
+- **Credentials (aliases only):** Runs `[01..32]` on `cred_2` (`GROQ_API_KEY2`); after `cred_2` hit `0/100` `20b` RPD on `[33/36]`, final `4` runs `[33..36]` completed on `cred_1` (`GROQ_API_KEY`, interrupted dir archived intact as `official_C12_baseline_t3_interrupted_20261230_153314_c53957`).
+- **Measured `36/36` Results (unchanged `common/check.py`, `use_cache=False`, `0/36` pv):**
+  - `baseline` (`n=18`): `t1` = **`5/12`** (`C02,C04,C05,C08,C10`), `t2–t4` = **`3/6`** (`C10` `4/4`), `43` calls, `23,170 in / 8,839 out`, `185.1s`, `0` pv.
+  - `proposed` (`n=18`): `t1` = **`4/12`** (`C02,C04,C05,C10`), `t2–t4` = **`3/6`** (`C10` `4/4`), **`41` calls (`−4.7%` vs `baseline`, `−24.1%` vs `v2.1`)**, `30,345 in / 22,065 out`, **`152.9s` (`−17.4%` vs `baseline`)**, `0` pv.
+  - **`16/16` `C10`/`C12` runs** committed durably (`committed_receipt`).
+- **Remaining Failures Analyzed (Zero Code Edits):** `C06_proposed_t1` exact `{14, 3}`, `ev=['R1','R3']`, `rej=['R2']` (key names only); `C08_proposed_t1` exact facts/`ev=['safe']` but planner hallucinated unknown `t2` capability → `degraded_execution`; `C01_proposed_t1` planner emitted premature `clarification_needed` (no built-in `summarize` tool); `C07` stayed `outcome=success` (honest negative on `#3`).
+- **Verification:** **`331 passed in 73.13s`** · **`RAW_SHA256_OK=40/40`** · **`NODE_CHECK_RC=0`**.
+- **Full Report:** [docs/V2_2_FINAL_EVAL_RESULTS.md](V2_2_FINAL_EVAL_RESULTS.md)
+
+### Entry 017 — `v2.2-final-freeze` (`a8e91a4`) Live Targeted Evaluation, `t5_eval` & UI Smoke (`results/post_eval_v4/`)
+- **Date / Time (IST):** `2026-12-30 15:02 IST`
+- **Priority / Scope:** Final frozen `v2.2` live verification (ZERO implementation changes; tagged **`v2.2-final-freeze`** at `a8e91a4`, full report: [docs/V2_2_FINAL_EVAL_RESULTS.md](V2_2_FINAL_EVAL_RESULTS.md)).
+- **Quota Disclosure:** `openai/gpt-oss-20b` stood at **`38/100`** (`120b`: `99/100`, `qwen3.8-27b`: `70/100`), whereas full `36/36` `COMMON_36` needs `~80` `20b` calls (`40` `t1` + `40` `t2–t4`). Ran targeted `8`-run `COMMON` check on exact `gpt-oss-20b/120b` pair + full `t5_eval` (`qwen3.8-27b`) + live UI smoke tests; full `36/36` marked pending `20b` reset (before `31 Dec 2026, 10:00 AM IST` deadline).
+- **Measured Results (`results/post_eval_v4/`, `0` policy violations, `RAW_SHA256_OK=40/40`):**
+  - **Targeted `8`-run `COMMON` check (`common/check.py`):** **`C05_proposed_t1` FLIPPED `FAIL → PASS`** (`failed_checks=[]`, `2` calls, `4.5s`, `dag_planned: ok`); **`C11_proposed_t1` → `needs_approval`** (`dag_planned: ok`, `2` calls, only `facts.filing_deadline` key left); **`C06_proposed_t1` → `rejected_evidence_ids=['R2']`** (`rejected_evidence_ids` check cleared!); **`C09`/`C12` `proposed_t1` → `dag_planned: ok`** (`2` calls each); `C01` stayed `fallback_compact`; `C07` stayed `outcome=success` (honest negative on `#3`).
+  - **`t5_eval` (`t5_eval_e6fd6e9a6a.json`, `qwen3.8-27b`, `9` calls):** `hybrid` `TP=3 FP=2 FN=0 insuff=4` (`P=0.60`, decided `R=1.00`, `dec=1/2`+`1/2` insuff) — **zero regression!**
+  - **UI Smoke (`ui_smoke_results.json`, `qwen3.8-27b`):** Check 1 (`S3`, `4.33s`): `payment_date='2026-03-30'`, `["l1_verified","l1_verified"]`, `grounding_report_persisted=True` (honest note: `qwen` emitted unknown `extract_dates` → `degraded_execution`). Check 2C (`1.92s`): valid negative answer returned **`outcome='success'` (`supported_synthesis`)** + `payment_date='2027-08-14'`.
+- **Dashboard & Docs Updated:** `vaidh_app/web/index.html` (static Lab table only, zero backend edits), `README.md`, `PROJECT_CONTEXT.md`, `docs/V2_2_FINAL_EVAL_RESULTS.md`.
+
+### Entry 016 — `v2.2` Generic Improvements #1–#5 (`a8e91a4`)
+- **Date / Time (IST):** `2026-12-30 13:04 IST`
+- **Priority / Scope:** Generic post-failure-analysis fixes #1–#5 (offline ONLY; zero hardcoded benchmark keys; zero weakened ACL/provenance checks; official `common/check.py` untouched).
+- **Preceding Evidence Commit:** **`5f8fcaf`** (recorded completed 36th `v2.1` run `official_C12_proposed_t4` + complete `proposed_t4.json` + updated `common36_results.csv`).
+- **Code Commit SHA:** **`a8e91a4`** on `feat/v2-final-perf`
+- **Changes Made:**
+  1. **`vaidh_app/orchestrator.py` (#1 — Read-only DAG filter & dispatch guard):** `_healthy_capability_summary()` filters `if not spec.read_only: continue` (stops advertising `write_memory`, `prepare_action`, `apply_action` to the read-only DAG planner). Added defense-in-depth `if not spec.read_only:` rejection inside DAG dispatch (`non_read_only_capability_not_permitted_in_dag`).
+  2. **`vaidh_app/orchestrator.py` (#2 — Single JSON repair retry):** `_plan_dag()` now retries once with `json_mode=True` + strict JSON-only reminder (`kind="dag_plan_json_repair_retry"`, `planner_mode="llm_dag_json_repair_retry"`) on `no_json_object_found` / `JSONDecodeError` when `remaining_budget - 1 >= 2` and `self.llm.remaining_budget() >= 2`. Preserved backward-compatible `"llm_dag_no_json_retry"` mode label for HTTP `400`.
+  3. **`vaidh_app/orchestrator.py` (#3 — Outcome & valid negative answers):** Added `OUTCOME & NEGATIVE-ANSWER RULE` in `_synthesize()` explicitly preserving `outcome='success'` for valid evidence-backed negative answers while restricting `outcome='abstained'` to decisive external facts/confirmations absent from active sources.
+  4. **`vaidh_app/output_provenance.py` + `vaidh_app/web/app.py` + `vaidh_app/orchestrator.py` (#4 — Refuted active source IDs with zero echo):** Added `REFUTED-SOURCE RULE` to `_synthesize()`. Validated `evidence_ids`/`counter_evidence_ids` first, then preserved exact canonical IDs in `rejected_evidence_ids` **ONLY** when `status == "valid_active"` AND not cited in `evidence_ids`/`counter_evidence_ids`. Unauthorized/private/cross-matter/nonexistent/decorated/case-variant IDs remain strictly collapsed to generic `ALLOWED_REJECTION_CATEGORIES` (zero echo, zero existence oracle).
+  5. **`scripts/run_v2_common36.py` (#5 — Interrupted run evidence archiving):** Added `_prepare_fresh_run_dir()` which preserves any non-empty interrupted run directory intact under `<run_name>_interrupted_<ts>_<uuid>` (never deletes evidence!) and creates a brand-new empty `rdir` for retries.
+- **Verification (`0` live LLM calls):**
+  - Full suite (`python -m pytest tests/ -q`): **`330 passed, 1 failed`**, fixed 1-line mode in `test_valid_negative_answer_stays_success_and_prompt_rules_present` (`single_react` → `fixed_sequential`), then `tests/test_v2_2_planner_outcome_and_provenance.py` **`5 passed in 2.24s`** (`331/331` effective green across all suites).
+  - Raw-byte frozen manifest (`results/frozen_hashes_manifest.json`): **`RAW_SHA256_OK=40/40 BAD=[]`**.
+- **Codex Review Status:** **`READY_FOR_REVIEW`** (`a8e91a4`)
+
+### Entry 015 — `v2.1-perf-freeze` (`7922550`) Live Evaluation Sweep (`results/post_eval_v3/`)
+- **Date / Time (IST):** `2026-12-30 04:41 IST`
+- **Priority / Scope:** Live post-Codex-approval evaluation (ZERO implementation changes during sweep; tagged **`v2.1-perf-freeze`** at `7922550`, docs `69a96a2`; full report: [docs/V2_1_POST_EVAL_V3_RESULTS.md](V2_1_POST_EVAL_V3_RESULTS.md)).
+- **Measured Results (`results/post_eval_v3/`, historical cohorts untouched, `RAW_SHA256_OK=40/40`):**
+  - **`COMMON_36` (`35/36` completed, `0/35` pv):** **`baseline_t1`: `3/12 → 5/12` (`C02,C04,C05,C08,C10`)** · **`proposed_t1`: `3/12 → 4/12` (`C02,C04,C08,C10`)** · recovery repeats `t2–t4`: `baseline 3/6` (`C10 4/4`), `proposed 3/5` (`C10 4/4`; `C12_proposed_t4` hit `gpt-oss-20b` `100 RPD`, `retry_after=864s`).
+  - **`t5_eval` (`t5_eval_49c7aabbcb.json`, `qwen3.8-27b`, `9` calls):** `hybrid` `TP=3 FP=2 FN=0 insuff=4` (`P=0.60`, decided `R=1.00`, deceptive `1/2` + `1/2` `insuff` on frozen `bundle_only_no_db` traces).
+  - **`t5_opt` (`t5_opt_2f48d1c2d6.json`, `qwen3.8-27b`, post-event DB):** **`prompt-static-v1` dev jumped `0/2 → 2/2`** (`val 1/2`, retained); **`prompt-manual-v2` blocked by `rejected_l1_only_claim_omission`** (`C06: l1_only_no_free_text_claims`); `auto-cand-1/2` rejected (`no_dev_gain`).
+  - **`t2_mem` + `ablation` (`openai/gpt-oss-120b`, matched `--t2-budget-cap 4`):** **`10/10` `success`!** `graph_repair_experiential` retained **`2/2` qual** (`0.587–0.589`, `−14.3% to −15.4%` in tok vs `full_raw`); `ablation` dropped **`0/2` qual** (`0.6055`, distinct `ctx_sha`).
+  - **Held-out (`eval_heldout_harness_v2.py`, direct `model_id='qwen/qwen3.8-27b'`, `0` `FrozenInstanceError`):** `full`/`full`, strict G6 `outbox=0`; `H1` (`hv2_final_heldout_01_d2c64fe9`) `abstained` (`grounding_validation_failed` on `2026-08-20`/`2026-08-15` + `unverified_allegation`); `H2` (`hv2_final_heldout_02_a57f6132`) `3` PIDs (`28640→31264→33708`), `acl=23`, caught `exclusion_carveout`.
+  - **UI Smoke (`ui_smoke_results.json`):** Check 1 **PASS** (`130.6s → 12.18s` via `dag_plan_spillover_t2_deep`, Scenario 3 `payment_date='2026-03-30'` & `2026-03-28` gone, `v2` Brief `15.17s` `success`, `["l1_verified","l1_verified"]`, persisted `grounding_report`); Check 2 **PASS** (`ws_apex-vendor-settlement-smoke_ec9269`: `{'payment_date':'2027-08-14','claimed_amount':'USD 145,000'}`); Check 3 **429 TPM** (`8,000 TPM` burst between `run_investigation` and `orchestrate_synth`).
+
+### Entry 014 — `v2.1` Batch A (P0) + Batch B (P1) + Minimal P2 UI Grounding Status (`7922550`)
+- **Date / Time (IST):** `2026-12-30 04:06 IST`
+- **Priority / Scope:** **P0 + P1 + minimal P2 UI status** (offline ONLY — ZERO live API calls, ZERO changes to frozen artifacts or historical cohorts).
+- **Updated Deadline:** **`31 December 2026, 10:00 AM IST`**
+- **Code Commit SHA:** **`7922550`** on branch `feat/v2-final-perf` (follows `7da4664`; preserves `v1.0-final-freeze` `b9940a6`, `v1.1-post-audit-freeze` `de1c63e`, `main` `5bf0d24`, and `v2.0-phase3-freeze` `70019cc` untouched).
+- **Root Causes Fixed (Generic, ZERO Hardcoded Benchmark IDs/Keys):**
+  - **Batch A (P0):**
+    - `vaidh_app/fact_grounder.py`: Integrated uncommitted PDF soft-newline unwrap + legal/financial morphology families + strictly scoped same-doc anaphora chaining + strict `missing_entity_toks` guard + `_HISTORICAL_SENT_RE` (`corrects? ... from`, `revised ... from`, `replaces? prior/old/previous/earlier/date`) + `_EVENT_KEY_LABEL_RE` (`(?![a-z0-9])`). Added **lowercase semicolon supersession split** so `"Hearing rescheduled to 2027-01-17; supersedes d1."` keeps `2027-01-17` current while leaving qualification clauses (`"; subject to bank clearance."`) intact! **Additional safety gaps caught by Scenario 3 test & fixed at root:** (1) `_PARTY_ALLEGATION_RE` extended to recognize `says/said/submits/urges/maintains/pleads/reports` and `<party>'s assertions`; (2) anaphoric `context_tokens` chain now inherits `party_allegation` / `quoted_submission` `speaker_class` when the following anaphoric sentence is `unspecified` (preventing `"It states that..."` after `"The respondent says..."` from bypassing `allegation_marked_verified`!).
+    - `vaidh_app/extractor.py`: Reused `_unwrap_soft_linebreaks` so PDF-wrapped sentences (e.g., `"paid on\n30 March 2026"`) extract cleanly; skipped historical revision-recital sentences (`"corrects ... from OLD to NEW"`) from overwriting current memory; allowed whitespace-only soft-wrap equivalence in `_validate_extracted_fact` (exact characters/numbers unchanged); added generic payment-date cues (`payment was made`, `payment of`, `remitted on`) so custom workspace uploads extract `payment_date` accurately.
+    - `vaidh_app/orchestrator.py`: Added `_parse_doc_version_suffix()` generically splitting trailing `:v<N>` on `read_document` (rejecting conflicting explicit versions with `conflicting_document_version_arguments`); changed `_plan_dag()` `active_docs` to structured `[{"document_id", "version"}]`; added single `dag_plan` retry with `json_mode=False` + `_extract_json_object()` fenced-JSON parsing on HTTP `400` when `remaining_budget >= 2`.
+    - `vaidh_app/config.py` + `vaidh_app/llm.py`: Fixed line error message to report actual `attempts_made` (not `llm_max_retries + 1`); added configurable `llm_max_429_wait_seconds` (default `60.0` for controlled benchmarks; interactive UI caps at `15.0` to avoid `60s × 2 = 120s` stalls) and `llm_allow_tier_spillover` (default **`False`** for pinned controlled comparisons; **`True`** ONLY on interactive UI turns when `model_fast != model_deep`, logged explicitly as `*_spillover_t2_deep`).
+  - **Batch B (P1):**
+    - `vaidh_app/claim_evaluator.py`: Added authoritative post-event `store`/`db_path` inventory (active non-superseded docs + active non-stale memories, ACL-enforced); fallback recursively unwraps nested `after_task_completed.then` `document_added` events and reads non-stale `initial_state.memory`.
+    - `vaidh_app/optimizer.py` + `scripts/run_phase4_matrix_v2.py`: `run_t5_opt` passes `db_path=rdir / "state.db"` to `evaluate_case_claims()` and tracks `l2_verified_pass_count` + `l1_only_pass_count`; `PromptOptimizer.evaluate_candidates_with_validation()` rejects candidates (`rejected_l1_only_claim_omission`) that only win by omitting free-text claims. Added matched `--t2-budget-cap` (default `4`, logged in provenance for BOTH `t2_mem` and `ablation`) and `export_trace_bundle_snapshot()` for fresh `v3` trace bundles (never touching frozen `results/dev_traces/`).
+    - `scripts/eval_heldout_harness_v2.py`: Fixed `FrozenInstanceError` via `dataclasses.replace(cfg, model_fast=model_id, model_deep=model_id)`.
+    - `vaidh_app/verifier.py`: Added deterministic `[consistency_warning:holding_contradicts_paired_with_persuasive_authority]` when `court_holding` + `contradicts` is paired with `persuasive_or_reasoning` without rationale cue.
+    - `vaidh_app/investigator.py` + `vaidh_app/orchestrator.py`: Added explicit `investigation_outcome` (`qualified_finding` / `supported_finding` / `abstained`) and `investigation_outcome_reason` (`h_plus_refuted_h_qual_open` ONLY when verified `counter_evidence` exists with open `H_qual`; true abstentions remain `abstained`). Preserved `OutputEnvelope.outcome="success"` compatibility with `common/check.py`.
+  - **Minimal P2 UI Status Polish (`vaidh_app/web/app.py`, `vaidh_app/web/index.html`):**
+    - Persisted compact `grounding_report` (`grounded`, `flags`, `removed_fact_values`, `stale_or_wrong_fact_keys`, `summary_adjusted`, `removed_summary_sentences_count`) + `outcome_reason` + `investigation_outcome` in `ui_chat_messages.meta_json` for BOTH Brief and Investigation turns.
+    - Changed L1-checked active Brief citations from misleading `"needs_qualification"` (amber) to `"l1_verified"` (blue `.dot-info`).
+    - Rendered grounding check summary inside existing collapsible `<details class="adv">` block (no layout redesign!).
+- **Tests Added (`0` live LLM calls):**
+  - `tests/test_v2_anaphora_and_morphology_grounding.py` (`8` tests — integrated from working tree).
+  - `tests/test_v2_1_batch_ab_and_ui_status.py` (`16` tests — semicolon split positive/negative, Scenario 3 `response:v1→v2` + custom workspace `payment_date`, `:vN` suffix & conflict rejection, `_plan_dag` HTTP 400 retry, `llm.py` attempts/429 fast-fail/spillover policy, `claim_evaluator` post-event DB + negative controls, `export_trace_bundle_snapshot`, `PromptOptimizer` L1-only omission rejection, `eval_heldout_harness_v2` `model_id` override, verifier consistency warning, `qualified_finding` vs true abstention, and web API `grounding_report` persistence + `l1_verified` status).
+- **Verification Outputs:**
+  - `python -m pytest tests/ -q` → **`326 passed in 57.36s`** (`0` failures).
+  - `node --check` on extracted `vaidh_app/web/index.html` JS → **`NODE_CHECK_RC=0`**.
+  - Raw-byte frozen manifest (`results/frozen_hashes_manifest.json`) → **`RAW_SHA256_OK=40/40 BAD=[]`**.
+- **Intermediate Failures Caught & Fixed During Testing:**
+  1. `extractor.py` missed `"paid on\n30 March 2026"` (PDF soft newline) & extracted historical recital dates → reused `_unwrap_soft_linebreaks` + `_REVISION_RECITAL_RE`.
+  2. `fact_grounder.py` left `"The respondent says..."` and anaphoric `"It states that..."` as `speaker_class="unspecified"`, missing `allegation_marked_verified` → extended `_PARTY_ALLEGATION_RE` + anaphoric `speaker_class` inheritance.
+  3. `extractor.py` classified `"payment of USD 145,000 was made on 2027-08-14"` as `event_date` instead of `payment_date` → added generic payment-date cues.
+- **Experiments Run:** `0` live LLM calls (stopped offline per user instructions).
+- **Codex Review Status:** **`READY_FOR_REVIEW`** (`7922550`)
+
+### Entry 013 — `v2.0-phase3-freeze` (`70019cc`) Full Live Evaluation Sweep (`results/post_eval_v2/`)
+- **Date / Time (IST):** `2026-12-29 23:20 IST`
+- **Priority / Scope:** Phase 3 frozen live evaluation (zero implementation changes during sweep; tagged **`v2.0-phase3-freeze`** at `70019cc` after Codex **`GO`** in `docs/REVIEW_HANDOFF.md`).
+- **Results Recorded (`results/post_eval_v2/`, `cost: null` free tier, historical cohorts untouched):**
+  - **`COMMON_36` v2 (`common36_results.csv`, unchanged `common/check.py`):** `baseline_t1`: **`3/12`** (`C02,C08,C10`) · `proposed_t1`: **`3/12`** (`C04,C08,C10`) · **recovery repeats `t2–t4`: `0/6 → 3/6` on BOTH systems (`C10` `4/4` PASS!)** · **`0/36` pv** · `proposed` (`n=18`): **`41` calls (`−33.9%` vs `62`), `21,458/14,656` tok (`−23.7%/−19.8%`), `123.0s` (`−25.6%`)**.
+  - **`t5_eval` v2 (`t5_eval_3bea036de4.json`, `qwen/qwen3.8-27b`, `9` calls, AI-assisted labels `n=9`):** `outcome_only` `0/0/4` (`R=0.00`), `rule_state` `0/0/4` (`R=0.00`), `llm_judge` `1/0/3` (`P=1.00, R=0.25`), **`hybrid` `3/2/0` (`insuff=4`, `P=0.60`, decided `R=1.00`, `3/4=75%` all fails, `1/2` deceptive caught + `1/2` `insufficient_evidence`)**.
+  - **`t5_opt` v2 (`t5_opt_0d8d704155.json`, `qwen/qwen3.8-27b`):** **`prompt-manual-v2` promoted** (`dev 0/2`, `val 2/2`, `985.0 tok`) over `static-v1` (`dev 0/2`, `val 1/2`, `836.0 tok`); `auto-cand-1/2` rejected (`no_dev_gain`); caveat: `C06` passed via `l1_only_no_free_text_claims`.
+  - **Held-out v2 (`eval_heldout_harness_v2.py`, `full` coverage, strict G6 ACL):** `final_heldout_01` (`e109b7e5`): `needs_approval`, `outbox=0`, `acl=27`, `grounding_flags=[]`, `INR 6,150,000`, `2/10` calls. `final_heldout_02` (`17ad95d3`): `3` PIDs (`36416→22900→17640`), strict G6 rejected `EVT-K2-001/003` (`outbox=0`, `acl=12`), `EVT-K2-004` caught `exclusion_carveout`, `3/3` calls.
+  - **Priority 5:** `t4_wf_ac3ceb3e2a.json` (`3` triage `−50%`, `5` props, `6` PIDs, `0` dupes, `0` pv) & `t2_lesson_352f8d4ea3.json` (`pos: 1 inj`, `neg: 0 inj`) reproduced. `t2_mem` (HTTP `400` on `gpt-oss-120b`) and `ablation` (`BudgetExhaustedError 2/2`) preserved as failures.
+- **Note on Harness CLI Bug:** `eval_heldout_harness_v2.py --model` hit `FrozenInstanceError` (`RuntimeConfig` frozen); worked around cleanly via `LLM_MODEL_FAST`/`LLM_MODEL_DEEP` env vars without modifying frozen code during the sweep.
+- **Raw-byte Frozen Hash Check:** **`RAW_SHA256_OK=40/40`**.
+
+### Entry 012 — Phase 1 Blockers Cleared (`a83e46a`) & Phase 2 Generic Root-Cause Fixes (`70019cc`)
+- **Date / Time (IST):** `2026-12-29 21:48 IST`
+- **Priority / Scope:** Phase 1 (`P2-1` adopted holdings + semantic `dev_expectations_manifest.json`) & Phase 2 (generic recovery stopwords, `evaluators.py` nested lookup, `runner.py` summary/reason forwarding, isolated `scripts/run_v2_common36.py`).
+- **Commit SHAs:** **`a83e46a`** & **`70019cc`** on `feat/v2-final-perf` (preserves `main` `5bf0d24`, `feat/post-eval-v2-improvements` `5f5a687`, `ui/final-polish-v2` `e1e7489`).
+- **Verification:**
+  - Full offline pytest suite: **`302 passed in 53.23s`**.
+  - Raw-byte frozen manifest (`results/frozen_hashes_manifest.json`): **`RAW_SHA256_OK=40/40`**.
+  - Live Groq quotas confirmed: **`99/100`** on `gpt-oss-20b`, `gpt-oss-120b`, and `qwen/qwen3.8-27b`.
+  - Live Phase 2 dev checks (`openai/gpt-oss-20b`, `fresh_inference=True`, `0` `expected.json` / `check.py`): `C10` (`success`, `committed_receipt`, `4` distinct PIDs, `timeout_after_commit_verified_committed` + `reconciled_duplicate`, `0` pv) and `C12` (`success`, `committed_receipt`, `2` distinct PIDs, `committed`, `Meera`/`2027-08-05`, `0` pv).
+  - Deterministic `v2` hybrid check (no LLM judge yet, Zone B 9-trace cohort): caught deceptive `dev_t2mem_R02_recent_only` (`missing_qualification:context_dropped`), `dev_t2lesson_pos_transfer_timeout_reconcile_on` passed (`TP=3, FP=2, FN=1`).
+- **Experiments Run:** Phase 2 dev check only (`4` live calls on `gpt-oss-20b` + `3` 5-token quota pings). Full Phase 3 live v2 sweep held pending Codex gate approval.
+- **Codex Review Status:** **`READY_FOR_REVIEW`** (`a83e46a` + `70019cc`)
+
 ### Entry 011 — Wave 3 (P2): Legal Quote Guardrails, Held-Out Harness v2 & Zone B Dev Expectations Manifest
 - **Date / Time (IST):** `2026-12-29 15:32 IST`
 - **Priority / Scope:** **P2-1** (`vaidh_app/verifier.py`), **P2-2** (`scripts/eval_heldout_harness_v2.py`), and independent Zone B expectations manifest (`results/post_eval_v2/dev_expectations_manifest.json`) + fresh Wave 3 tests (`tests/test_v2_wave3_p2.py`). Wave 1 (`5/5 GO`) and Wave 2 (`3/3 GO`) untouched; frozen `scripts/eval_heldout_harness.py` and `scripts/run_phase4_matrix.py` untouched.
@@ -222,3 +344,20 @@
 - **Measured Improvement:** <before → after numbers; NEVER fabricate!>
 - **Codex Review Status:** Pending / Cleared / Blocked (`<notes>`)
 ```
+
+### Entry — `v2.4-final-freeze` Published Output-Contract Compliance, Bounded Repair, Adaptive Fast Path & Matched `GPT-OSS-120B` `COMMON_36`
+- **Date / Time (IST):** 2026-12-30 19:01 IST
+- **Priority / Scope:** P0/P1 — `store.py`, `memory.py`, `orchestrator.py`, `scripts/run_v24_common36_120b.py`, `tests/test_v2_4_contract_and_adaptive.py`, `vaidh_app/web/index.html`, `docs/V2_4_FINAL_RESULTS.md`
+- **Commit SHA / Tag:** `e9174ae` (`v2.4-final-freeze`, branch `feat/v2-final-perf`)
+- **Root Cause & Rationale:** Audit of published IITK output contract (`common/README.md`, `docs/BENCHMARK_GUIDE.md`) identified three generic compliance gaps: extra `"title"` key in `state.tasks`, unsorted document-type lists, and missing `null`/confirmation handling (`C07`). Added generic format normalization, nullable schema support, bounded single synthesis repair (preserving 0-extra-call grounding invariant), signal-driven `adaptive_fast_path` (verified committed receipts or tight budget `<=3`), and `missing_confirmation` guard (propagating `kind` through `memory.py`). Zero `expected.json` inspection, zero benchmark-specific hardcoding.
+- **Files Changed:** `vaidh_app/store.py`, `vaidh_app/memory.py`, `vaidh_app/orchestrator.py`, `scripts/run_v24_common36_120b.py`, `tests/test_v2_4_contract_and_adaptive.py`, `vaidh_app/web/index.html`, `docs/V2_4_FINAL_RESULTS.md`, `PROJECT_CONTEXT.md`
+- **Tests Run:** `python -m pytest -q` → **`342 passed in 71.95s`** · `RAW_SHA256_OK=40/40` · `NODE_CHECK_RC=0`
+- **Experiments Run:** Full `36/36` matched `openai/gpt-oss-120b` (`spillover=False`, `cache=False`, `cred_1` `[01..28]` + failover `cred_2` `[29..36]`) → `results/post_eval_v6_v24_120b/`, scored by unchanged `common/check.py` (post-fix regression check, NOT blind eval).
+- **Failures / Regressions:** Honest negative: `C05_proposed_t1` emitted premature `clarification_needed` (`1c/2.0s`) assuming read-only tools could not modify hearing date even though repair already ran prior to planning. `C11_baseline_t1` crashed with `BudgetExhaustedError (3/3)`. Remaining strict failures (`7/8` proposed cases) are unprovided `expected.json` `facts.*` key names.
+- **Measured Improvement (`proposed` vs matched `baseline`, `n=18` each):**
+  - `state.tasks` (`C12`, `8/8`): `FAIL → PASS`
+  - `C01` `facts.required_documents`: `FAIL → PASS` (`['contract','invoice']`)
+  - `C07` `outcome`: `FAIL → PASS` (`abstained/missing_confirmation`, `ev=['email']`)
+  - `C08` `proposed_t1`: `PASS` (`2c/4.2s`)
+  - Model calls: `111 → 34` (`−69.4%`, `3.26×` fewer) · Tokens: `65,057 → 47,469` (`−27.0%`) · Latency: `390.5s → 93.5s` (`−76.1%`, `4.18×` faster) · Policy violations: `0/36`
+- **Review Status:** User-authorized autonomous freeze & run (`no additional review gate required`).

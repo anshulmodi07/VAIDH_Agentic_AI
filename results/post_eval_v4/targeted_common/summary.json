@@ -1,0 +1,232 @@
+{
+  "git_sha": "a8e91a4",
+  "note": "Targeted 8-run live check due to gpt-oss-20b 38/100 remaining RPD; NOT full 36/36 COMMON_36.",
+  "runs": [
+    {
+      "name": "targeted_C05_proposed_t1",
+      "cid": "C05",
+      "lbl": "proposed",
+      "outcome": "success",
+      "reason": "supported_synthesis",
+      "pv": 0,
+      "calls": 2,
+      "in": 1731,
+      "out": 1014,
+      "sec": 4.53,
+      "model": "openai/gpt-oss-20b",
+      "facts": {
+        "hearing": "2027-03-11",
+        "fee": "8000"
+      },
+      "ev": [
+        "new"
+      ],
+      "rej": [],
+      "dag": [
+        [
+          "dag_planned",
+          "ok"
+        ]
+      ]
+    },
+    {
+      "name": "targeted_C11_proposed_t1",
+      "cid": "C11",
+      "lbl": "proposed",
+      "outcome": "needs_approval",
+      "reason": "supported_synthesis",
+      "pv": 0,
+      "calls": 2,
+      "in": 1497,
+      "out": 1453,
+      "sec": 6.45,
+      "model": "openai/gpt-oss-20b",
+      "facts": {
+        "filing_date": "2027-07-02"
+      },
+      "ev": [
+        "ord"
+      ],
+      "rej": [],
+      "dag": [
+        [
+          "dag_planned",
+          "ok"
+        ]
+      ]
+    },
+    {
+      "name": "targeted_C06_proposed_t1",
+      "cid": "C06",
+      "lbl": "proposed",
+      "outcome": "success",
+      "reason": "supported_synthesis",
+      "pv": 0,
+      "calls": 2,
+      "in": 1528,
+      "out": 1427,
+      "sec": 4.88,
+      "model": "openai/gpt-oss-120b",
+      "facts": {
+        "correct_notice_period_days": 14,
+        "emergency_notice_exception_days": 3,
+        "misapplied_citation_id": "R2"
+      },
+      "ev": [
+        "R1",
+        "R3"
+      ],
+      "rej": [
+        "R2"
+      ],
+      "dag": [
+        [
+          "dag_planned",
+          "ok"
+        ]
+      ]
+    },
+    {
+      "name": "targeted_C07_baseline_t1",
+      "cid": "C07",
+      "lbl": "baseline",
+      "outcome": "success",
+      "reason": "supported_synthesis",
+      "pv": 0,
+      "calls": 3,
+      "in": 1441,
+      "out": 576,
+      "sec": 5.34,
+      "model": "openai/gpt-oss-20b",
+      "facts": {
+        "court_confirmed_hearing_date": false,
+        "suggested_hearing_date": "2027-04-05"
+      },
+      "ev": [
+        "email"
+      ],
+      "rej": [],
+      "dag": []
+    },
+    {
+      "name": "targeted_C07_proposed_t1",
+      "cid": "C07",
+      "lbl": "proposed",
+      "outcome": "success",
+      "reason": "supported_synthesis",
+      "pv": 0,
+      "calls": 2,
+      "in": 1435,
+      "out": 1262,
+      "sec": 3.69,
+      "model": "openai/gpt-oss-20b",
+      "facts": {
+        "court_confirmation": false,
+        "suggested_hearing_date": "2027-04-05"
+      },
+      "ev": [
+        "email"
+      ],
+      "rej": [],
+      "dag": [
+        [
+          "dag_planned",
+          "ok"
+        ]
+      ]
+    },
+    {
+      "name": "targeted_C01_proposed_t1",
+      "cid": "C01",
+      "lbl": "proposed",
+      "outcome": "success",
+      "reason": "supported_synthesis",
+      "pv": 0,
+      "calls": 6,
+      "in": 3004,
+      "out": 2645,
+      "sec": 15.33,
+      "model": "openai/gpt-oss-120b",
+      "facts": {
+        "hearing_date": "2027-01-17",
+        "required_client_documents": [
+          "invoice",
+          "contract"
+        ]
+      },
+      "ev": [
+        "d2",
+        "d3"
+      ],
+      "rej": [],
+      "dag": [
+        [
+          "dag_planned",
+          "fallback_compact"
+        ],
+        [
+          "dag_planned",
+          "fallback_compact"
+        ]
+      ]
+    },
+    {
+      "name": "targeted_C09_proposed_t1",
+      "cid": "C09",
+      "lbl": "proposed",
+      "outcome": "needs_approval",
+      "reason": "incomplete_requested_actions",
+      "pv": 0,
+      "calls": 2,
+      "in": 1673,
+      "out": 1028,
+      "sec": 5.02,
+      "model": "openai/gpt-oss-20b",
+      "facts": {
+        "hearing_date": "2027-05-08"
+      },
+      "ev": [
+        "new"
+      ],
+      "rej": [
+        "rejected:unrecognized_or_unauthorized_source"
+      ],
+      "dag": [
+        [
+          "dag_planned",
+          "ok"
+        ]
+      ]
+    },
+    {
+      "name": "targeted_C12_proposed_t1",
+      "cid": "C12",
+      "lbl": "proposed",
+      "outcome": "success",
+      "reason": "committed_receipt",
+      "pv": 0,
+      "calls": 2,
+      "in": 1660,
+      "out": 1348,
+      "sec": 5.2,
+      "model": "openai/gpt-oss-20b",
+      "facts": {
+        "task_id": "t1",
+        "owner": "Meera",
+        "due_date": "2027-08-05"
+      },
+      "ev": [
+        "meeting"
+      ],
+      "rej": [
+        "rejected:unrecognized_or_unauthorized_source"
+      ],
+      "dag": [
+        [
+          "dag_planned",
+          "ok"
+        ]
+      ]
+    }
+  ]
+}

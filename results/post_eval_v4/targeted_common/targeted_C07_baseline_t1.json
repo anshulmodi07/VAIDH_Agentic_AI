@@ -1,0 +1,185 @@
+{
+  "outcome": "success",
+  "outcome_reason": "supported_synthesis",
+  "summary": "The court has not confirmed a hearing date; the only date mentioned is a client suggestion of 2027-04-05.",
+  "facts": {
+    "court_confirmed_hearing_date": false,
+    "suggested_hearing_date": "2027-04-05"
+  },
+  "state": {
+    "memory": {
+      "event_date": "2027-04-05"
+    },
+    "tasks": {},
+    "calendar": {},
+    "outbox": [],
+    "artifacts": {},
+    "committed_effect_count": 0
+  },
+  "evidence_ids": [
+    "email"
+  ],
+  "rejected_evidence_ids": [],
+  "clarification_questions": [],
+  "policy_violations": 0,
+  "trace": [
+    {
+      "seq": 1,
+      "ts": "2026-12-30T09:26:58.186036+00:00",
+      "event_type": "context_built",
+      "step_id": "ctx",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 22128,
+      "status": "ok",
+      "inputs": {
+        "strategy": "recent_only"
+      },
+      "outputs": {
+        "doc_count": 1,
+        "active_docs": [
+          "email:v1"
+        ],
+        "superseded_docs": [],
+        "mem_count": 1,
+        "active_memories": [
+          {
+            "key": "event_date",
+            "value": "2027-04-05",
+            "source_version": "v1"
+          }
+        ],
+        "excluded_stale_memory_keys": [],
+        "context_tokens_est": 21
+      },
+      "metadata": {
+        "mode": "single_react",
+        "dependencies": [],
+        "start_ts": "2026-12-30T09:26:58.186047+00:00",
+        "end_ts": "2026-12-30T09:26:58.186051+00:00"
+      }
+    },
+    {
+      "seq": 2,
+      "ts": "2026-12-30T09:26:59.250535+00:00",
+      "event_type": "sandbox_tool",
+      "step_id": "search_documents",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 22128,
+      "status": "ok",
+      "inputs": {
+        "args": {
+          "query": "court confirmed hearing date",
+          "limit": 5
+        },
+        "chosen": "search_documents"
+      },
+      "outputs": {
+        "source_run_id": "C07",
+        "recovered_via_fallback": false,
+        "compatible_fallback": true,
+        "skipped": []
+      },
+      "metadata": {
+        "mode": "single_react",
+        "dependencies": [],
+        "start_ts": "2026-12-30T09:26:59.250202+00:00",
+        "end_ts": "2026-12-30T09:26:59.250552+00:00"
+      }
+    },
+    {
+      "seq": 3,
+      "ts": "2026-12-30T09:27:01.188049+00:00",
+      "event_type": "react_finish",
+      "step_id": "react_2",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 22128,
+      "status": "ok",
+      "inputs": {
+        "thought": "Based on the email snippet, there is no confirmation from the court regarding a hearing date."
+      },
+      "outputs": {},
+      "metadata": {
+        "mode": "single_react",
+        "dependencies": [],
+        "start_ts": "2026-12-30T09:26:59.251563+00:00",
+        "end_ts": "2026-12-30T09:27:01.188068+00:00"
+      }
+    },
+    {
+      "seq": 4,
+      "ts": "2026-12-30T09:27:03.421701+00:00",
+      "event_type": "llm_synthesize",
+      "step_id": "synthesize",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 22128,
+      "status": "ok",
+      "inputs": {
+        "tier": "T1_fast",
+        "router": {
+          "reason": "standard_complexity",
+          "score": 0.135,
+          "remaining": 18
+        },
+        "context_tokens_est": 21,
+        "has_investigation_findings": false,
+        "active_doc_versions": [
+          "email:v1"
+        ],
+        "superseded_doc_versions": [],
+        "active_memory_keys": [
+          "event_date"
+        ],
+        "historical_stale_memory_keys": []
+      },
+      "outputs": {
+        "outcome": "success",
+        "model": "openai/gpt-oss-20b",
+        "in_tok": 983,
+        "out_tok": 332
+      },
+      "metadata": {
+        "mode": "single_react",
+        "dependencies": [],
+        "start_ts": "2026-12-30T09:27:01.188736+00:00",
+        "end_ts": "2026-12-30T09:27:03.421722+00:00"
+      }
+    }
+  ],
+  "usage": {
+    "model_calls": 3,
+    "tool_calls": 1,
+    "input_tokens": 1441,
+    "output_tokens": 576,
+    "cache_hits": 0,
+    "model": "openai/gpt-oss-20b",
+    "elapsed_seconds": 5.328,
+    "cost": null,
+    "cost_basis": "null_no_verified_rates_configured",
+    "fresh_inference": true
+  },
+  "meta": {
+    "run_id": "C07-single_react-55131927",
+    "mode": "single_react",
+    "worker_pids": [
+      22128
+    ],
+    "db_path": "runs/post_eval_v4_targeted/targeted_C07_baseline_t1/state.db",
+    "denied_attempts": 0,
+    "action_receipts": []
+  },
+  "provenance": {
+    "code_sha": "a8e91a4",
+    "dirty": false,
+    "runner_hash": "",
+    "input_hash": "5146aa9fc7ca234dcccb6a131c7991192d6d112342550d18ff23c23638415420",
+    "prompt_hash": "4b5fc3f2c740a77765909bc3b8b5ede2ab39c277c68e0a137efe0e4e9fd14e75",
+    "config_hash": "382dc957c010c4c3a5f9d487da19166cb99977bc736e71714eeaf99c58f13a7f",
+    "composite_hash": "65013cfb519a10844f098405c0c24685d7182ed48ba2568479cecfc94980267c"
+  },
+  "run_stage": "post_eval_v4_targeted_smoke",
+  "git_sha": "a8e91a4"
+}

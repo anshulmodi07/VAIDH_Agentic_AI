@@ -1,0 +1,48 @@
+{
+  "git_sha": "7922550",
+  "check1_scenario3_and_spillover": {
+    "run_id": "ui_session_20261230_043548_6ea74e",
+    "v1_http": 200,
+    "v1_elapsed_s": 12.18,
+    "v1_outcome": "abstained",
+    "v1_outcome_reason": "degraded_execution",
+    "v1_citation_statuses": [
+      "l1_verified",
+      "l1_verified"
+    ],
+    "v1_spillover_events": [
+      "dag_plan_spillover_t2_deep"
+    ],
+    "add_v2_http": 200,
+    "active_memories_after_v2": {
+      "claimed_amount:po-2026-17": "INR 480,000",
+      "payment_date": "2026-03-30",
+      "event_date": "2026-03-29"
+    },
+    "v2_http": 200,
+    "v2_elapsed_s": 15.17,
+    "v2_outcome": "success",
+    "v2_outcome_reason": "supported_synthesis",
+    "v2_latest_alleged_payment_date": "2026-03-30",
+    "v2_citation_statuses": [
+      "l1_verified",
+      "l1_verified"
+    ],
+    "v2_grounding_report_persisted": true,
+    "v2_unverified_allegation_notice_surfaced": true
+  },
+  "check2_custom_workspace_payment_date": {
+    "create_http": 200,
+    "upload_http": 200,
+    "run_id": "ws_apex-vendor-settlement-smoke_ec9269",
+    "active_memories": {
+      "payment_date": "2027-08-14",
+      "claimed_amount": "USD 145,000"
+    }
+  },
+  "check3_nodues_investigation": {
+    "status": "http_429_tpm_8000_burst",
+    "model_override": "qwen/qwen3.8-27b",
+    "note": "Both 120b and qwen3.8-27b hit Groq 8,000 TPM cap between run_investigation and orchestrate_synth when interactive max_429_wait_seconds=15s fast-failed after 2 attempts (55s total). Recorded honestly as remaining interactive TPM limitation."
+  }
+}

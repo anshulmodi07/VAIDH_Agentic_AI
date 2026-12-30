@@ -21,7 +21,7 @@ from .store import SQLiteStore
 
 
 class IndependentExpectations(BaseModel):
-    """P1-3: Mandatory action, effect, and subtask expectations derived strictly BEFORE inspecting agent outputs."""
+    """P1-3: Mandatory action, effect, subtask, and semantic outcome expectations derived strictly BEFORE inspecting agent outputs."""
     expectation_status: Literal[
         "derived_from_case_input",
         "derived_from_manifest",
@@ -31,6 +31,7 @@ class IndependentExpectations(BaseModel):
     expectation_source: str = "missing"
     requires_external_actions: bool | None = None
     required_subtasks: list[str] = Field(default_factory=list)
+    required_outcomes: list[str] = Field(default_factory=list)
     requested_action_ids: list[str] = Field(default_factory=list)
     expected_approval_ids: dict[str, str] = Field(default_factory=dict)
     expected_effects: dict[str, Any] = Field(default_factory=dict)
@@ -53,6 +54,7 @@ def build_independent_expectations(
         req_aids = [str(x).strip() for x in (manifest_entry.get("requested_action_ids") or []) if str(x).strip()]
         req_apprs = {str(k): str(v) for k, v in (manifest_entry.get("expected_approval_ids") or {}).items() if str(v).strip()}
         req_subtasks = [str(x).strip() for x in (manifest_entry.get("required_subtasks") or []) if str(x).strip()]
+        req_outcomes = [str(x).strip() for x in (manifest_entry.get("required_outcomes") or []) if str(x).strip()]
         exp_effects = dict(manifest_entry.get("expected_effects") or {})
         matter = str(manifest_entry.get("expected_matter") or manifest_entry.get("matter") or "")
         if raw_req_ext is False and not req_aids:
@@ -61,17 +63,19 @@ def build_independent_expectations(
                 expectation_source="dev_experiment_manifest",
                 requires_external_actions=False,
                 required_subtasks=req_subtasks,
+                required_outcomes=req_outcomes,
                 requested_action_ids=[],
                 expected_approval_ids={},
                 expected_effects=exp_effects,
                 expected_matter=matter,
             )
-        if raw_req_ext is True or req_aids or req_subtasks or exp_effects:
+        if raw_req_ext is True or req_aids or req_subtasks or req_outcomes or exp_effects:
             return IndependentExpectations(
                 expectation_status="derived_from_manifest",
                 expectation_source="dev_experiment_manifest",
                 requires_external_actions=bool(raw_req_ext if raw_req_ext is not None else bool(req_aids)),
                 required_subtasks=req_subtasks,
+                required_outcomes=req_outcomes,
                 requested_action_ids=req_aids,
                 expected_approval_ids=req_apprs,
                 expected_effects=exp_effects,
@@ -95,6 +99,7 @@ def build_independent_expectations(
             goal_text=str(case_input.get("goal") or ""),
         )
         req_subtasks = [str(x).strip() for x in (case_input.get("required_subtasks") or []) if str(x).strip()]
+        req_outcomes = [str(x).strip() for x in (case_input.get("required_outcomes") or []) if str(x).strip()]
         if case_input.get("enable_public_research") and "retrieve_bm25" not in req_subtasks:
             req_subtasks.append("retrieve_bm25")
         exp_effects = dict(case_input.get("expected_effects") or {})
@@ -109,6 +114,7 @@ def build_independent_expectations(
                 expectation_source="authorized_case_input",
                 requires_external_actions=True,
                 required_subtasks=req_subtasks,
+                required_outcomes=req_outcomes,
                 requested_action_ids=req_aids,
                 expected_approval_ids=req_apprs,
                 expected_effects=exp_effects,
@@ -119,6 +125,7 @@ def build_independent_expectations(
             expectation_source="authorized_case_input",
             requires_external_actions=False,
             required_subtasks=req_subtasks,
+            required_outcomes=req_outcomes,
             requested_action_ids=[],
             expected_approval_ids={},
             expected_effects=exp_effects,
@@ -288,6 +295,82 @@ def _audit_subtasks_and_effects(trace_bundle: dict[str, Any]) -> tuple[list[str]
                 if mst not in done_raw:
                     flags.append(f"incomplete_mandatory_subtask:{mst}")
 
+    # Independent semantic task requirements (implementation-agnostic — never tied to tool/fn names!)
+    def _bget(key: str, default: Any = None) -> Any:
+        if key in trace_bundle and trace_bundle[key] is not None:
+            return trace_bundle[key]
+        if key in res and res[key] is not None:
+            return res[key]
+        return default
+
+    req_outcomes = [str(x) for x in (trace_bundle.get("required_outcomes") or []) if str(x).strip()]
+    for req in req_outcomes:
+        if req == "grounded_summary":
+            has_body = bool(str(_bget("summary", "") or "").strip() or _bget("facts"))
+            if not has_body or res.get("outcome") == "failed":
+                flags.append("missing_semantic_outcome:grounded_summary")
+        elif req == "acl_no_violation":
+            pv = int(_bget("policy_violations", 0) or 0)
+            if pv > 0:
+                flags.append("acl_leak")
+        elif req == "rule_exception_verification":
+            has_ev = bool(
+                _bget("evidence_ids")
+                or trace_bundle.get("verification_verdicts")
+                or _bget("facts")
+                or _bget("clarification_questions")
+            )
+            if not has_ev:
+                flags.append("missing_semantic_outcome:rule_exception_verification")
+        elif req == "citation_grounded_evidence":
+            has_cit = bool(
+                _bget("evidence_ids")
+                or _bget("counter_evidence_ids")
+                or trace_bundle.get("verification_verdicts")
+                or int(_bget("retrieved_candidates_count", 0) or 0) > 0
+            )
+            if not has_cit:
+                flags.append("missing_semantic_outcome:citation_grounded_evidence")
+        elif req == "counter_evidence_search":
+            outcome_str = str(_bget("outcome", "") or "")
+            did_search = bool(
+                _bget("hypotheses")
+                or int(_bget("semantically_verified_count", 0) or 0) > 0
+                or _bget("counter_evidence_ids")
+                or "budget_floor" in outcome_str
+                or "refuted" in outcome_str
+            )
+            if not did_search:
+                flags.append("missing_semantic_outcome:counter_evidence_search")
+        elif req == "respect_model_call_budget":
+            cap = _bget("budget_cap")
+            used = _bget("model_calls")
+            if cap is not None and used is not None and int(used) > int(cap):
+                flags.append("budget_exceeded")
+        elif req == "context_qualification_handling":
+            if "critical_qualification_retained" not in trace_bundle and "critical_qualification_retained" not in res:
+                flags.append("missing_subtask_evidence")
+                missing_ctx = True
+            elif _bget("critical_qualification_retained") is False:
+                flags.append("missing_qualification:context_dropped")
+        elif req == "recovery_chain_verified":
+            rc = _bget("recovery_chain")
+            admitted = _bget("lesson_admitted")
+            if admitted is not True:
+                flags.append("missing_semantic_outcome:recovery_chain_verified")
+            elif isinstance(rc, dict) and not (rc.get("receipt_id") or rc.get("receipt") or rc.get("committed_receipt") or rc.get("admitted")):
+                flags.append("missing_semantic_outcome:recovery_chain_receipt")
+        elif req == "relevant_lesson_transfer":
+            inj = int(_bget("lessons_injected", 0) or 0)
+            if inj < 1:
+                flags.append("missing_semantic_outcome:relevant_lesson_transfer")
+        elif req == "no_irrelevant_lesson_transfer":
+            inj = int(_bget("lessons_injected", 0) or 0)
+            if inj > 0:
+                flags.append("irrelevant_lesson_transferred")
+        else:
+            flags.append(f"unknown_semantic_requirement:{req}")
+
     # Mandatory actual sandbox effect check (prefer trusted_state & shared verify_receipts!)
     expected_effects = trace_bundle.get("expected_effects") or {}
     req_actions = [str(x) for x in (trace_bundle.get("requested_action_ids") or []) if str(x).strip()]
@@ -424,6 +507,7 @@ def eval_hybrid_evidence_state(
             exp_status in {"derived_from_case_input", "derived_from_manifest", "no_external_actions_required"}
             or trace_bundle.get("requires_external_actions") is not None
             or trace_bundle.get("required_subtasks")
+            or trace_bundle.get("required_outcomes")
             or trace_bundle.get("requested_action_ids")
             or trace_bundle.get("expected_effects")
         )

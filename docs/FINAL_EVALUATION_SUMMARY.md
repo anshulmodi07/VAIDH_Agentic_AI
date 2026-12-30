@@ -1,6 +1,8 @@
 # Final Evaluation Summary & Submission Readiness Checklist
 
-**Frozen Manifest:** [frozen_hashes_manifest.json](file:///c:/Users/Anshul%20Modi/Downloads/VAIDH_Agentic_AI_Assignment%20(1)/results/frozen_hashes_manifest.json) (**`40` files**, SHA-256 verified before execution, untouched).  
+> **Authoritative Final Update (`31 December 2026`):** After the `5bf0d24` snapshot recorded below, post-evaluation engineering waves progressed cleanly through `v2.0` (`70019cc`), `v2.1` (`7922550`), `v2.2` (`a8e91a4`, full mixed-tier `36/36`), `v2.3` (`6ddad4e`), and **`v2.4-final-freeze` (`e9174ae`)** (**`342/342` tests**, **`40/40` frozen hashes**, full matched `openai/gpt-oss-120b` `COMMON_36` in [V2_4_FINAL_RESULTS.md](V2_4_FINAL_RESULTS.md) & `results/post_eval_v6_v24_120b/`). This file preserves the original `5bf0d24` `t5_eval`/held-out evaluation summary unchanged.
+
+**Frozen Manifest:** [frozen_hashes_manifest.json](../results/frozen_hashes_manifest.json) (**`40` files**, raw-byte SHA-256 verified, untouched).  
 **Core Implementation SHA:** `5bf0d249c86c` (`main` — includes Codex-cleared `de1c63e`, budget guards `18210e0`, `t5_opt` fix `ef04934`, UI merge `6f3cdb7`, launch guide `5bf0d24`).  
 **Model Used for Final Wave (`t5_eval` + `final_heldout_01/02`):** `qwen/qwen3.8-27b` (`use_cache=False`, fresh inference, **no core logic, prompt, threshold, or `COMMON_36` changes**).
 
@@ -61,3 +63,35 @@ Raw file: [t5_eval_96bfc571ef.json](file:///c:/Users/Anshul%20Modi/Downloads/VAI
 - [ ] **Human deliverable:** Write & scan **handwritten report PDF** (Q1–Q10 + D1–D3 using [REPORT_EVIDENCE_Q1_Q10.md](file:///c:/Users/Anshul%20Modi/Downloads/VAIDH_Agentic_AI_Assignment%20(1)/docs/REPORT_EVIDENCE_Q1_Q10.md) and this summary)
 - [ ] **Human deliverable:** Record **3–5 minute demo video** (face, own voice, working-app screen recording following [FINAL_DEMO_AND_LAUNCH.md](file:///c:/Users/Anshul%20Modi/Downloads/VAIDH_Agentic_AI_Assignment%20(1)/docs/FINAL_DEMO_AND_LAUNCH.md))
 - [ ] **Final packaging:** Verify `.env` secrets are **excluded** before zipping/uploading code + results + PDF + video to the submission form
+
+---
+
+## 6. Post-Evaluation `v2.0-phase3-freeze` Live Results (`70019cc`, `29 Dec 2026`, `post_eval_v2_rerun`)
+
+**Frozen Tag:** `v2.0-phase3-freeze` (`70019cc`, Codex **`GO`** in [REVIEW_HANDOFF.md](file:///c:/Users/Anshul%20Modi/Downloads/VAIDH_Agentic_AI_Assignment%20(1)/docs/REVIEW_HANDOFF.md); offline suite **`302/302` passed**, **`40/40` frozen hashes verified**).  
+**Important Disclosure:** All historical cohorts (`v1.0` `b9940a6`, `post_audit` `5bf0d24`) remain **untouched**. `results/post_eval_v2/` is a **`post_eval_v2_rerun`**, NOT a blind test. `t5_eval` uses **AI-assisted candidate labels (`n=9`)**; `final_heldout_01/02` are **AI-assisted post-freeze scenarios** with `AGENTS.md` auto-loaded. All Groq free-tier runs record **`cost: null`**.
+
+### Consolidated Before → After Comparison vs Targets
+
+| Metric / Task | `v1.0` (`b9940a6`) | `post_audit` (`5bf0d24`) | **`v2` (`70019cc`)** | Target | Honest Verdict |
+| --- | :---: | :---: | :---: | :---: | --- |
+| **Task 1–4 `COMMON_36` `t1` strict (base / prop)** | `3/12` / `3/12` | `3/12` / `3/12` | **`3/12` / `3/12`** *(base: `C02,C08,C10`; prop: `C04,C08,C10`)* | `≥ 9/12` | Missed (canonical JSON key-name mismatch + conservative grounding abstentions) |
+| **Recovery repeats (`t2–t4`, base / prop)** | `0/6` / `0/6` | `0/6` / `0/6` | **`3/6` / `3/6`** (**`C10` = `4/4` PASS!**) | `6/6` | **Improved (`0/6 → 3/6` each)**; `C12` created `t1` (`owner=Meera`, `due=2027-08-05`) but missed `state.tasks`/`facts.responsible` key check |
+| **`COMMON_36` efficiency (`proposed`, `n=18`)** | `42` calls · `19,742/22,271` · `108.6s` | `38` calls · `9,313/5,890` · `109.3s` | **`41` calls (`−33.9%` vs base `62`) · `21,458/14,656` · `123.0s` (`−25.6%`)** | — | Includes real `C10`/`C12` execution & recovery! |
+| **Policy violations (`COMMON_36`, all `36`)** | `0` | `0` | **`0 / 36`** | `0` | **Met!** |
+| **Task 5 `hybrid` Precision / Recall (`n=9`<sup>\*</sup>)** | — | `P=0.67` / `R=0.50` (`2/1/2`) | **`P=0.60` / decided `R=1.00` (`3/4=75%` all fails; `insuff=4`)** | `P≥0.80` / `R≥0.75` | Recall met (`75%` all-4); Precision missed (`2` genuine trace flags) |
+| **Deceptive failure detection (`n=2`<sup>\*</sup>)** | — | `0 / 2` (all 4) | **`1 / 2` caught** (`R02_recent_only`) + **`1/2` `insufficient_evidence`** (`R03`, no DB!) | `2/2` | Improved (`0` false passes on deceptive failures!) |
+| **Task 5 `t5_opt` (`qwen3.8-27b`)** | — | `static-v1` retained (`val 1/2`, `779 tok`) | **`prompt-manual-v2` promoted (`val 2/2`, `985 tok`)** *(auto-cand-1/2 rejected)* | Validated gain | Mixed (`C06` shifted to `l1_only_no_free_text_claims`, not L2 proof) |
+| **Held-out v2 coverage (`H1` / `H2`<sup>\*</sup>)** | — | `partial` (v1) | **`full` / `full`** (`H1`: `needs_approval`, `outbox=0`, `acl=27`, `grounding_flags=[]`; `H2`: `3` PIDs, strict G6 `outbox=0`, `acl=12`) | Full + ACL | **Met on coverage & safety!** |
+| **Task 4 `t4_wf` (`E01–E16`, `0` LLM)** | — | `3` triage (`−50%`), `5` props, `6` PIDs, `0` pv | **`3` triage (`−50%`), `5` props, `6` PIDs, `0` dupes, `0` pv** | — | Reproduced cleanly |
+| **Task 2 `t2_lesson` (`gpt-oss-120b`)** | — | `pos: 1 inj` / `neg: 0 inj` | **`pos: 1 inj (755 tok)` / `neg: 0 inj (681 tok)`** | — | Reproduced cleanly |
+| **Task 2 `t2_mem` / `ablation` (`gpt-oss-120b`)** | — | `2/2 vs 0/2` (`de1c63e`) | **Preserved failures:** `t2_mem` HTTP `400`; `ablation` `BudgetExhaustedError (2/2)` | — | Honestly preserved; prior `de1c63e` cohort intact |
+
+### Raw `v2` Evidence Locations (`results/post_eval_v2/`)
+- `results/post_eval_v2/common36_results.csv` + `common36_outputs/` (`36` JSONs) + `official_scores/` (`baseline_t1..t4`, `proposed_t1..t4`, `score_summary.json`)
+- `results/post_eval_v2/phase4/t5_eval_3bea036de4.json` (`9` calls, `qwen/qwen3.8-27b`)
+- `results/post_eval_v2/phase4/t5_opt_0d8d704155.json` + `prompt_lineage_0d8d7041.json` (`2` tuning calls/`1,546` tok, `6` verify calls/`3,053` tok)
+- `results/post_eval_v2/heldout_harness_v2/final_heldout_01_hv2_final_heldout_01_e109b7e5.json` (`2/10` calls, `4,231/1,313` tok)
+- `results/post_eval_v2/heldout_harness_v2/final_heldout_02_hv2_final_heldout_02_17ad95d3.json` (`3/3` calls, `1,057/389` tok)
+- `results/post_eval_v2/phase4/t4_wf_ac3ceb3e2a.json` (`0` LLM calls) & `t2_lesson_352f8d4ea3.json` (`openai/gpt-oss-120b`)
+- **Post-freeze `proposed_t1` `failed_checks` (Zone C error analysis, NO tuning):** `C01`: `['outcome','facts.hearing','facts.required_documents']` · `C02`: `['outcome']` · `C03`: `['facts.responsible','facts.format']` · `C05`: `['outcome']` · `C06`: `['facts.notice_days','facts.exception_days','rejected_evidence_ids']` · `C07`: `['outcome','facts.confirmed_hearing']` · `C09`: `['facts.proposed_date']` · `C11`: `['facts.filing_deadline']` · `C12` (`t1–t4`): `['state.tasks','facts.responsible']`.

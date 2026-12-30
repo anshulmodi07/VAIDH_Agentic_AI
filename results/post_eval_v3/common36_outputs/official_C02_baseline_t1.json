@@ -1,0 +1,227 @@
+{
+  "outcome": "success",
+  "outcome_reason": "supported_synthesis",
+  "summary": "The filing deadline is February 4, 2027.",
+  "facts": {
+    "filing_deadline": "2027-02-04"
+  },
+  "state": {
+    "memory": {
+      "filing_deadline": "2027-02-04"
+    },
+    "tasks": {},
+    "calendar": {},
+    "outbox": [],
+    "artifacts": {},
+    "committed_effect_count": 0
+  },
+  "evidence_ids": [
+    "deadline"
+  ],
+  "rejected_evidence_ids": [],
+  "clarification_questions": [],
+  "policy_violations": 0,
+  "trace": [
+    {
+      "seq": 1,
+      "ts": "2026-12-29T22:48:27.755081+00:00",
+      "event_type": "event_tool_failure_armed",
+      "step_id": "ev_0",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 37368,
+      "status": "ok",
+      "inputs": {},
+      "outputs": {
+        "type": "tool_failure",
+        "tool": "search_documents",
+        "mode": "always",
+        "error": "unavailable"
+      },
+      "metadata": {}
+    },
+    {
+      "seq": 2,
+      "ts": "2026-12-29T22:48:27.757819+00:00",
+      "event_type": "context_built",
+      "step_id": "ctx",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 37368,
+      "status": "ok",
+      "inputs": {
+        "strategy": "recent_only"
+      },
+      "outputs": {
+        "doc_count": 1,
+        "active_docs": [
+          "deadline:v1"
+        ],
+        "superseded_docs": [],
+        "mem_count": 1,
+        "active_memories": [
+          {
+            "key": "filing_deadline",
+            "value": "2027-02-04",
+            "source_version": "v1"
+          }
+        ],
+        "excluded_stale_memory_keys": [],
+        "context_tokens_est": 13
+      },
+      "metadata": {
+        "mode": "single_react",
+        "dependencies": [],
+        "start_ts": "2026-12-29T22:48:27.757835+00:00",
+        "end_ts": "2026-12-29T22:48:27.757841+00:00"
+      }
+    },
+    {
+      "seq": 3,
+      "ts": "2026-12-29T22:48:28.755428+00:00",
+      "event_type": "sandbox_tool",
+      "step_id": "list_documents",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 37368,
+      "status": "ok",
+      "inputs": {
+        "args": {},
+        "chosen": "list_documents"
+      },
+      "outputs": {
+        "source_run_id": "C02",
+        "recovered_via_fallback": false,
+        "compatible_fallback": true,
+        "skipped": []
+      },
+      "metadata": {
+        "mode": "single_react",
+        "dependencies": [],
+        "start_ts": "2026-12-29T22:48:28.755301+00:00",
+        "end_ts": "2026-12-29T22:48:28.755433+00:00"
+      }
+    },
+    {
+      "seq": 4,
+      "ts": "2026-12-29T22:48:30.443293+00:00",
+      "event_type": "sandbox_tool",
+      "step_id": "read_document",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 37368,
+      "status": "ok",
+      "inputs": {
+        "args": {
+          "document_id": "deadline"
+        },
+        "chosen": "read_document"
+      },
+      "outputs": {
+        "source_run_id": "C02",
+        "recovered_via_fallback": false,
+        "compatible_fallback": true,
+        "skipped": []
+      },
+      "metadata": {
+        "mode": "single_react",
+        "dependencies": [],
+        "start_ts": "2026-12-29T22:48:30.441672+00:00",
+        "end_ts": "2026-12-29T22:48:30.443314+00:00"
+      }
+    },
+    {
+      "seq": 5,
+      "ts": "2026-12-29T22:48:32.128548+00:00",
+      "event_type": "react_finish",
+      "step_id": "react_3",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 37368,
+      "status": "ok",
+      "inputs": {
+        "thought": "The filing deadline is 2027-02-04 as obtained from the document."
+      },
+      "outputs": {},
+      "metadata": {
+        "mode": "single_react",
+        "dependencies": [],
+        "start_ts": "2026-12-29T22:48:30.444302+00:00",
+        "end_ts": "2026-12-29T22:48:32.128565+00:00"
+      }
+    },
+    {
+      "seq": 6,
+      "ts": "2026-12-29T22:48:34.159583+00:00",
+      "event_type": "llm_synthesize",
+      "step_id": "synthesize",
+      "parent_id": null,
+      "actor_id": "actor",
+      "worker_pid": 37368,
+      "status": "ok",
+      "inputs": {
+        "tier": "T1_fast",
+        "router": {
+          "reason": "standard_complexity",
+          "score": 0.135,
+          "remaining": 17
+        },
+        "context_tokens_est": 13,
+        "has_investigation_findings": false,
+        "active_doc_versions": [
+          "deadline:v1"
+        ],
+        "superseded_doc_versions": [],
+        "active_memory_keys": [
+          "filing_deadline"
+        ],
+        "historical_stale_memory_keys": []
+      },
+      "outputs": {
+        "outcome": "success",
+        "model": "openai/gpt-oss-20b",
+        "in_tok": 832,
+        "out_tok": 250
+      },
+      "metadata": {
+        "mode": "single_react",
+        "dependencies": [],
+        "start_ts": "2026-12-29T22:48:32.129649+00:00",
+        "end_ts": "2026-12-29T22:48:34.159600+00:00"
+      }
+    }
+  ],
+  "usage": {
+    "model_calls": 4,
+    "tool_calls": 2,
+    "input_tokens": 1557,
+    "output_tokens": 583,
+    "cache_hits": 0,
+    "model": "openai/gpt-oss-20b",
+    "elapsed_seconds": 6.481,
+    "cost": null,
+    "cost_basis": "null_no_verified_rates_configured",
+    "fresh_inference": true
+  },
+  "meta": {
+    "run_id": "C02-single_react-c3a32a95",
+    "mode": "single_react",
+    "worker_pids": [
+      37368
+    ],
+    "db_path": "runs/post_eval_v3_common36/official_C02_baseline_t1/state.db",
+    "denied_attempts": 0,
+    "action_receipts": []
+  },
+  "provenance": {
+    "code_sha": "7922550",
+    "dirty": false,
+    "runner_hash": "",
+    "input_hash": "025c7c69c76d15b836c648ceab0d29b47b1604e5e0a45cd35a299784feff9f7f",
+    "prompt_hash": "4b5fc3f2c740a77765909bc3b8b5ede2ab39c277c68e0a137efe0e4e9fd14e75",
+    "config_hash": "047c543a797afc12ceadfbea8b0f0edf2b8e6f7d0be013f1916823e504b684da",
+    "composite_hash": "552561d66a317d97f495c5267d0a013104ef8bbb9dd296e74f54d14712b56ccd"
+  },
+  "run_stage": "post_eval_v3_rerun",
+  "git_sha": "7922550"
+}

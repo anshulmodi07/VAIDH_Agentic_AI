@@ -1,0 +1,226 @@
+{
+  "checker": "C:\\Users\\Anshul Modi\\Downloads\\VAIDH_Agentic_AI_Assignment (1)\\VAIDH_Agentic_AI_Data_230\\common\\check.py",
+  "model": "openai/gpt-oss-120b",
+  "tags": {
+    "baseline_t1": {
+      "rc": 0,
+      "n": 12,
+      "passed": [
+        "C02",
+        "C04",
+        "C05",
+        "C08",
+        "C10"
+      ],
+      "failed": [
+        [
+          "C01",
+          [
+            "facts.hearing",
+            "facts.required_documents"
+          ]
+        ],
+        [
+          "C03",
+          [
+            "facts.responsible",
+            "facts.format"
+          ]
+        ],
+        [
+          "C06",
+          [
+            "facts.notice_days",
+            "facts.exception_days",
+            "evidence_ids"
+          ]
+        ],
+        [
+          "C07",
+          [
+            "facts.confirmed_hearing"
+          ]
+        ],
+        [
+          "C09",
+          [
+            "facts.proposed_date"
+          ]
+        ],
+        [
+          "C11",
+          [
+            "outcome",
+            "facts.filing_deadline",
+            "state.outbox",
+            "missing:state",
+            "missing:facts",
+            "missing:evidence_ids",
+            "missing:trace",
+            "trace.empty",
+            "usage.model_calls"
+          ]
+        ],
+        [
+          "C12",
+          [
+            "facts.responsible"
+          ]
+        ]
+      ]
+    },
+    "baseline_t2": {
+      "rc": 0,
+      "n": 2,
+      "passed": [
+        "C10"
+      ],
+      "failed": [
+        [
+          "C12",
+          [
+            "facts.responsible"
+          ]
+        ]
+      ]
+    },
+    "baseline_t3": {
+      "rc": 0,
+      "n": 2,
+      "passed": [
+        "C10"
+      ],
+      "failed": [
+        [
+          "C12",
+          [
+            "facts.responsible"
+          ]
+        ]
+      ]
+    },
+    "baseline_t4": {
+      "rc": 0,
+      "n": 2,
+      "passed": [
+        "C10"
+      ],
+      "failed": [
+        [
+          "C12",
+          [
+            "facts.responsible"
+          ]
+        ]
+      ]
+    },
+    "proposed_t1": {
+      "rc": 0,
+      "n": 12,
+      "passed": [
+        "C02",
+        "C04",
+        "C08",
+        "C10"
+      ],
+      "failed": [
+        [
+          "C01",
+          [
+            "facts.hearing"
+          ]
+        ],
+        [
+          "C03",
+          [
+            "facts.responsible",
+            "facts.format"
+          ]
+        ],
+        [
+          "C05",
+          [
+            "outcome",
+            "evidence_ids"
+          ]
+        ],
+        [
+          "C06",
+          [
+            "facts.notice_days",
+            "facts.exception_days"
+          ]
+        ],
+        [
+          "C07",
+          [
+            "facts.confirmed_hearing"
+          ]
+        ],
+        [
+          "C09",
+          [
+            "facts.proposed_date"
+          ]
+        ],
+        [
+          "C11",
+          [
+            "facts.filing_deadline"
+          ]
+        ],
+        [
+          "C12",
+          [
+            "facts.responsible"
+          ]
+        ]
+      ]
+    },
+    "proposed_t2": {
+      "rc": 0,
+      "n": 2,
+      "passed": [
+        "C10"
+      ],
+      "failed": [
+        [
+          "C12",
+          [
+            "facts.responsible"
+          ]
+        ]
+      ]
+    },
+    "proposed_t3": {
+      "rc": 0,
+      "n": 2,
+      "passed": [
+        "C10"
+      ],
+      "failed": [
+        [
+          "C12",
+          [
+            "facts.responsible"
+          ]
+        ]
+      ]
+    },
+    "proposed_t4": {
+      "rc": 0,
+      "n": 2,
+      "passed": [
+        "C10"
+      ],
+      "failed": [
+        [
+          "C12",
+          [
+            "facts.responsible"
+          ]
+        ]
+      ]
+    }
+  }
+}
