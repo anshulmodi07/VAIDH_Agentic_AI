@@ -1,7 +1,5 @@
 # VAIDH — Agentic Legal-Matter AI System
 
-**IIT Kanpur Exploration Lab — Agentic AI Developer Assignment**  
-**Submission Deadline:** `31 December 2026, 10:00 AM IST`  
 **Final Frozen Release:** `v2.4-final-freeze` (`e9174ae`) · **Latest Docs/Results:** `feat/v2-final-perf` / `main`  
 **Offline Verification:** **`342/342` passing tests** · **`40/40` frozen artifact SHA-256 hashes** · **`0/36` policy violations**
 
