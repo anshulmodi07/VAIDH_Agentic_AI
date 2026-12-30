@@ -34,4 +34,4 @@ post_eval_v3_rerun,7922550,C12,baseline,single_react,4,completed,success,committ
 post_eval_v3_rerun,7922550,C12,proposed,adaptive_dag_parallel,1,completed,success,committed_receipt,0,3,1484,1382,7.295,openai/gpt-oss-20b,1
 post_eval_v3_rerun,7922550,C12,proposed,adaptive_dag_parallel,2,completed,success,committed_receipt,0,4,1484,1396,12.084,openai/gpt-oss-20b,1
 post_eval_v3_rerun,7922550,C12,proposed,adaptive_dag_parallel,3,completed,success,committed_receipt,0,4,1485,1530,16.676,openai/gpt-oss-20b,1
-post_eval_v3_rerun,7922550,C12,proposed,adaptive_dag_parallel,4,quota_429_pending_reset,missing_quota_429,groq_gpt_oss_20b_100_rpd_exhausted,0,0,0,0,0.0,openai/gpt-oss-20b,0
+post_eval_v3_rerun,7922550,C12,proposed,adaptive_dag_parallel,4,completed,abstained,incomplete_requested_actions,0,2,1690,1399,5.572,openai/gpt-oss-20b,1
