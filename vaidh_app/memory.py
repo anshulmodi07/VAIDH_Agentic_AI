@@ -462,7 +462,7 @@ def build_context_bundle(
         docs_sel = docs[-2:]
         mems_sel = mems[-3:]
         doc_blocks = [
-            {"document_id": d.document_id, "version": d.version, "supersedes": d.supersedes, "status": "active", "text": d.text[:max_doc_chars], "mode": "recent_window"}
+            {"document_id": d.document_id, "version": d.version, "kind": d.kind, "supersedes": d.supersedes, "status": "active", "text": d.text[:max_doc_chars], "mode": "recent_window"}
             for d in docs_sel
         ]
         lessons_out: list[dict[str, Any]] = []
@@ -470,7 +470,7 @@ def build_context_bundle(
     elif strategy == "full_raw":
         mems_sel = mems
         doc_blocks = [
-            {"document_id": d.document_id, "version": d.version, "supersedes": d.supersedes, "status": "active", "text": d.text, "mode": "full_raw"}
+            {"document_id": d.document_id, "version": d.version, "kind": d.kind, "supersedes": d.supersedes, "status": "active", "text": d.text, "mode": "full_raw"}
             for d in docs
         ]
         lessons_out = []
@@ -480,7 +480,7 @@ def build_context_bundle(
         doc_blocks = []
         for d in docs:
             comp = naive_truncate_compress(d.text, max_chars=max_doc_chars)
-            doc_blocks.append({"document_id": d.document_id, "version": d.version, "supersedes": d.supersedes, "status": "active", **comp})
+            doc_blocks.append({"document_id": d.document_id, "version": d.version, "kind": d.kind, "supersedes": d.supersedes, "status": "active", **comp})
         lessons_out = []
     # Strategy 4: graph_repair_experiential (full proposed — with single-component ablation toggles!)
     else:
@@ -499,7 +499,7 @@ def build_context_bundle(
                 )
             else:
                 comp = naive_truncate_compress(d.text, max_chars=max_doc_chars)
-            doc_blocks.append({"document_id": d.document_id, "version": d.version, "supersedes": d.supersedes, "status": "active", "authority_rank": d.authority_rank, **comp})
+            doc_blocks.append({"document_id": d.document_id, "version": d.version, "kind": d.kind, "supersedes": d.supersedes, "status": "active", "authority_rank": d.authority_rank, **comp})
         lessons_out = []
         if enable_lessons:
             gate = ExperientialLessonGate(store)
