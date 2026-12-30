@@ -30,6 +30,16 @@
 
 ## Change Entries (Append Newest Below)
 
+### Entry 017 — `v2.2-final-freeze` (`a8e91a4`) Live Targeted Evaluation, `t5_eval` & UI Smoke (`results/post_eval_v4/`)
+- **Date / Time (IST):** `2026-12-30 15:02 IST`
+- **Priority / Scope:** Final frozen `v2.2` live verification (ZERO implementation changes; tagged **`v2.2-final-freeze`** at `a8e91a4`, full report: [docs/V2_2_FINAL_EVAL_RESULTS.md](V2_2_FINAL_EVAL_RESULTS.md)).
+- **Quota Disclosure:** `openai/gpt-oss-20b` stood at **`38/100`** (`120b`: `99/100`, `qwen3.8-27b`: `70/100`), whereas full `36/36` `COMMON_36` needs `~80` `20b` calls (`40` `t1` + `40` `t2–t4`). Ran targeted `8`-run `COMMON` check on exact `gpt-oss-20b/120b` pair + full `t5_eval` (`qwen3.8-27b`) + live UI smoke tests; full `36/36` marked pending `20b` reset (before `31 Dec 2026, 10:00 AM IST` deadline).
+- **Measured Results (`results/post_eval_v4/`, `0` policy violations, `RAW_SHA256_OK=40/40`):**
+  - **Targeted `8`-run `COMMON` check (`common/check.py`):** **`C05_proposed_t1` FLIPPED `FAIL → PASS`** (`failed_checks=[]`, `2` calls, `4.5s`, `dag_planned: ok`); **`C11_proposed_t1` → `needs_approval`** (`dag_planned: ok`, `2` calls, only `facts.filing_deadline` key left); **`C06_proposed_t1` → `rejected_evidence_ids=['R2']`** (`rejected_evidence_ids` check cleared!); **`C09`/`C12` `proposed_t1` → `dag_planned: ok`** (`2` calls each); `C01` stayed `fallback_compact`; `C07` stayed `outcome=success` (honest negative on `#3`).
+  - **`t5_eval` (`t5_eval_e6fd6e9a6a.json`, `qwen3.8-27b`, `9` calls):** `hybrid` `TP=3 FP=2 FN=0 insuff=4` (`P=0.60`, decided `R=1.00`, `dec=1/2`+`1/2` insuff) — **zero regression!**
+  - **UI Smoke (`ui_smoke_results.json`, `qwen3.8-27b`):** Check 1 (`S3`, `4.33s`): `payment_date='2026-03-30'`, `["l1_verified","l1_verified"]`, `grounding_report_persisted=True` (honest note: `qwen` emitted unknown `extract_dates` → `degraded_execution`). Check 2C (`1.92s`): valid negative answer returned **`outcome='success'` (`supported_synthesis`)** + `payment_date='2027-08-14'`.
+- **Dashboard & Docs Updated:** `vaidh_app/web/index.html` (static Lab table only, zero backend edits), `README.md`, `PROJECT_CONTEXT.md`, `docs/V2_2_FINAL_EVAL_RESULTS.md`.
+
 ### Entry 016 — `v2.2` Generic Improvements #1–#5 (`a8e91a4`)
 - **Date / Time (IST):** `2026-12-30 13:04 IST`
 - **Priority / Scope:** Generic post-failure-analysis fixes #1–#5 (offline ONLY; zero hardcoded benchmark keys; zero weakened ACL/provenance checks; official `common/check.py` untouched).

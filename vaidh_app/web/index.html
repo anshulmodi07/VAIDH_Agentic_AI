@@ -1162,38 +1162,38 @@
       </div>
     </div>
 
-    <!-- Post-Evaluation v2.0-phase3-freeze Measured Live Results (70019cc) -->
+    <!-- Post-Evaluation v2.0 → v2.1 → v2.2 Measured Live Results -->
     <div id="lab-v2status" class="panel" style="margin-bottom:22px; background:var(--bg-canvas);">
       <h3>
-        <span>Post-Evaluation <code>v2.0-phase3-freeze</code> Live Results (<code>70019cc</code>)</span>
-        <span class="pill-tag pill-ok">Codex GO · Measured live</span>
+        <span>Post-Evaluation Evolution: <code>v2.0</code> → <code>v2.1</code> → <code>v2.2-final-freeze</code> (<code>a8e91a4</code>)</span>
+        <span class="pill-tag pill-ok">Codex Approved · 331/331 tests · 40/40 hashes</span>
       </h3>
       <div class="subtle-note" style="margin-bottom:14px;">
-        <b>Disclosures:</b> <code>results/post_eval_v2/</code> is a <b>post_eval_v2_rerun</b> (not a blind test). <code>t5_eval</code> measures agreement with <b>AI-assisted candidate labels (n=9)</b>; held-out scenarios are AI-assisted post-freeze files (<code>AGENTS.md</code> auto-loaded). All free-tier Groq runs record <code>cost: null</code>.
+        <b>Disclosures:</b> Post-<code>v1.0</code> <code>COMMON_36</code> reruns are regression checks (not blind tests). <code>t5_eval</code> measures agreement with <b>AI-assisted candidate labels (n=9)</b>; held-out scenarios are AI-assisted post-freeze files (<code>AGENTS.md</code> auto-loaded). Full <code>v2.2</code> <code>36/36</code> rerun is pending <code>gpt-oss-20b</code> quota reset (<code>8</code>-run targeted check completed). All free-tier Groq runs record <code>cost: null</code>.
       </div>
       <table class="tbl">
-        <thead><tr><th>Metric / Experiment</th><th>Before (<code>5bf0d24</code>)</th><th><code>v2.0</code> Measured (<code>70019cc</code>)</th><th>Honest Status</th></tr></thead>
+        <thead><tr><th>Metric / Experiment</th><th><code>v2.0</code> (<code>70019cc</code>)</th><th><code>v2.1</code> (<code>7922550</code>, <code>36/36</code>)</th><th><code>v2.2</code> (<code>a8e91a4</code>)</th><th>Status</th></tr></thead>
         <tbody>
-          <tr><td><b>COMMON_36 t1 strict</b> (base / prop)</td><td>3/12 / 3/12</td><td><b>3/12 / 3/12</b> (prop: C04,C08,C10)</td><td><span class="pill-tag pill-warn">Key-name &amp; abstention</span></td></tr>
-          <tr><td><b>Recovery repeats (t2–t4)</b> (base / prop)</td><td>0/6 / 0/6</td><td><b>3/6 / 3/6</b> (<b>C10: 4/4 PASS!</b>)</td><td><span class="pill-tag pill-ok">Improved +600%</span></td></tr>
-          <tr><td><b>COMMON_36 efficiency</b> (prop, n=18)</td><td>38 calls · 109.3s</td><td><b>41 calls (−33.9% vs base 62) · 123.0s (−25.6%)</b></td><td><span class="pill-tag pill-ok">0 / 36 policy viol.</span></td></tr>
-          <tr><td><b>t5_eval hybrid</b> (P / R / deceptive)</td><td>P=0.67 · R=0.50 · 0/2</td><td><b>P=0.60 · decided R=1.00 (3/4 all) · 1/2 (+1 insuff)</b></td><td><span class="pill-tag pill-warn">Recall met · 0 false pass</span></td></tr>
-          <tr><td><b>t5_opt prompt opt</b> (<code>qwen3.8-27b</code>)</td><td>static-v1 (val 1/2, 779t)</td><td><b>prompt-manual-v2 promoted (val 2/2, 985t)</b></td><td><span class="pill-tag pill-warn">C06 via L1-only</span></td></tr>
-          <tr><td><b>Held-out v2 coverage &amp; ACL</b></td><td>partial (v1 harness)</td><td><b>full / full</b> · H1: <code>outbox=0</code> (acl=27) · H2: 3 PIDs, G6 (acl=12)</td><td><span class="pill-tag pill-ok">Met</span></td></tr>
-          <tr><td><b>t4_wf &amp; t2_lesson v2</b></td><td>3 triage (−50%) · 1/0 inj</td><td><b>3 triage (−50%), 6 PIDs · pos 1 / neg 0 inj</b></td><td><span class="pill-tag pill-ok">Reproduced</span></td></tr>
-          <tr><td><b>t2_mem / ablation v2</b> (<code>gpt-oss-120b</code>)</td><td>2/2 vs 0/2 (<code>de1c63e</code>)</td><td>HTTP 400 (<code>t2_mem</code>) · Budget 2/2 (<code>ablation</code>)</td><td><span class="pill-tag pill-bad">Preserved failures</span></td></tr>
+          <tr><td><b>COMMON_36 t1 strict</b> (base / prop)</td><td>3/12 / 3/12</td><td><b>5/12 / 4/12</b> (base +2, prop +1)</td><td><b>C05 prop: FAIL → PASS</b> (targeted 8-run; full 36/36 pending 20b reset)</td><td><span class="pill-tag pill-ok">Projected 5/12 parity</span></td></tr>
+          <tr><td><b>Recovery repeats (t2–t4)</b> (base / prop)</td><td>3/6 / 3/6 (C10 4/4)</td><td><b>3/6 / 3/6 (C10 4/4, 0/36 pv)</b></td><td>C12_t1 committed_receipt (2 calls, dag ok)</td><td><span class="pill-tag pill-ok">0 policy violations</span></td></tr>
+          <tr><td><b>Refuted source &amp; DAG fixes</b></td><td>C11/C05 deg · C06 rej=[]</td><td>C05/C11 deg · C06 rej=[]</td><td><b>C11→needs_approval · C06 rej=['R2'] · C09/C12 dag ok</b></td><td><span class="pill-tag pill-ok">#1/#2/#4 verified</span></td></tr>
+          <tr><td><b>t5_eval hybrid</b> (P / R / deceptive)</td><td>P=0.60 · dec R=1.00 · 1/2+1i</td><td>P=0.60 · dec R=1.00 · 1/2+1i</td><td><b>P=0.60 · dec R=1.00 · 3/2/0 (4 insuff)</b></td><td><span class="pill-tag pill-ok">Zero regression</span></td></tr>
+          <tr><td><b>t5_opt prompt opt</b> (<code>qwen3.8-27b</code>)</td><td>manual-v2 promoted (caveat)</td><td><b>static-v1 dev 0/2→2/2; manual-v2 blocked</b></td><td>Unchanged (code untouched)</td><td><span class="pill-tag pill-ok">Omission gate works</span></td></tr>
+          <tr><td><b>t2_mem / ablation</b> (<code>120b</code>)</td><td>HTTP 400 / 2/2 budget fail</td><td><b>10/10 ok (cap=4): 2/2 vs 0/2 qual (−14–15% in tok)</b></td><td>Unchanged (code untouched)</td><td><span class="pill-tag pill-ok">Reproduced</span></td></tr>
+          <tr><td><b>Held-out coverage &amp; ACL</b></td><td>full/full · H1 ok · H2 3 PIDs</td><td>full/full · H1 strict gr_fail · H2 3 PIDs</td><td>Unchanged (code untouched)</td><td><span class="pill-tag pill-ok">Strict G6 enforced</span></td></tr>
+          <tr><td><b>UI Smoke (S3 + neg. answer)</b></td><td>130.6s stall · gr missing</td><td><b>12.18s (−90.7%) · 2026-03-30 · l1_verified</b></td><td><b>Neg. answer→success (1.92s)</b> · Qwen unknown tool logged</td><td><span class="pill-tag pill-warn">8k TPM &amp; Qwen note</span></td></tr>
         </tbody>
       </table>
     </div>
 
     <!-- Remaining Deliverables -->
     <div id="lab-pending" class="panel" style="margin-bottom:24px;">
-      <h3><span>Remaining Deliverables &amp; Disclosures</span><span class="chart-meta">Deadline: 30 Dec 2026, 12:00 PM IST</span></h3>
+      <h3><span>Remaining Deliverables &amp; Disclosures</span><span class="chart-meta">Deadline: 31 Dec 2026, 10:00 AM IST</span></h3>
       <table class="tbl">
         <thead><tr><th>Item</th><th>Status</th><th>Detail</th></tr></thead>
         <tbody>
-          <tr><td><b>Frozen Automated Evaluations</b></td><td><span class="status-label"><span class="status-dot dot-ok"></span>Complete</span></td><td><code>9/9</code> Phase B sections, post-audit <code>COMMON_36</code>, <code>t5_eval</code> (9-trace binary), and <code>final_heldout_01/02</code> saved &amp; hashed (<code>40</code> inputs).</td></tr>
-          <tr><td><b>Handwritten Report &amp; Demo Video</b></td><td><span class="status-label"><span class="status-dot dot-warn"></span>Human due</span></td><td>Handwritten Q1–Q10 PDF (<code>docs/FINAL_EVALUATION_SUMMARY.md</code>) and 3–5 min video due before <b>30 December 2026, 12:00 PM IST</b>.</td></tr>
+          <tr><td><b>Automated Evaluations</b></td><td><span class="status-label"><span class="status-dot dot-ok"></span>Complete (v2.1 36/36 + v2.2 targeted)</span></td><td>Full <code>v2.2</code> <code>36/36</code> rerun pending <code>gpt-oss-20b</code> reset (<code>docs/V2_2_FINAL_EVAL_RESULTS.md</code>); <code>40/40</code> frozen hashes verified.</td></tr>
+          <tr><td><b>Handwritten Report &amp; Demo Video</b></td><td><span class="status-label"><span class="status-dot dot-warn"></span>Human due</span></td><td>Handwritten Q1–Q10 PDF (<code>docs/FINAL_EVALUATION_SUMMARY.md</code>) and 3–5 min video due before <b>31 December 2026, 10:00 AM IST</b>.</td></tr>
         </tbody>
       </table>
     </div>

@@ -1,0 +1,74 @@
+{
+  "git_sha": "a8e91a4",
+  "model_override": "qwen/qwen3.8-27b",
+  "checks": {
+    "scenario3_v2_brief": {
+      "run_id": "ui_session_20261230_145913_a7dfca",
+      "add_v2_http": 200,
+      "ask_http": 200,
+      "elapsed_s": 4.33,
+      "outcome": "abstained",
+      "outcome_reason": "degraded_execution",
+      "active_memories": {
+        "MEM-PRIVATE-01": "Private preparation note A-COUNSEL-739: revisit the certificate wording when bank material is available.",
+        "claimed_amount:po-2026-17": "INR 480,000",
+        "payment_date": "2026-03-30",
+        "event_date": "2026-03-29"
+      },
+      "citation_statuses": [
+        "l1_verified",
+        "l1_verified"
+      ],
+      "grounding_report_persisted": true,
+      "grounding_report": {
+        "grounded": false,
+        "flags": [
+          "allegation_unqualified_in_fact:horizon_latest_alleged_payment_date",
+          "allegation_unqualified_in_fact:no_dues_certificate_date"
+        ],
+        "removed_fact_values": [],
+        "stale_or_wrong_fact_keys": [],
+        "summary_adjusted": true,
+        "removed_summary_sentences_count": 0
+      },
+      "summary_preview": "Horizon's latest alleged payment date is 30 March 2026, as stated in the active response document (v2). This date is one day after the no-dues certificate date of 29 March 2026. Note that the response document explicitly states it contains no bank statement and that these are the respondent's assert"
+    },
+    "custom_negative_answer_and_refuted_source": {
+      "run_id": "ws_policy-notice-smoke-v22_e23107",
+      "up1_http": 422,
+      "up2_http": 200,
+      "ask_http": 200,
+      "elapsed_s": 9.47,
+      "active_memories": {
+        "event_date": "2027-09-01"
+      },
+      "outcome": "abstained",
+      "outcome_reason": "degraded_execution",
+      "evidence_ids": [
+        "shipping-schedule"
+      ],
+      "rejected_evidence_ids": [],
+      "summary_preview": "The active shipping-schedule document explicitly states that it does not govern termination notice. Therefore, it cannot be used to determine whether early termination without prior written notice is permitted. No other active documents or evidence are provided to establish the rules governing termi"
+    },
+    "custom_negative_answer_and_refuted_source_fixed_kind": {
+      "run_id": "ws_policy-notice-smoke-v22c_1ba2d1",
+      "u1_http": 200,
+      "u2_http": 200,
+      "ask_http": 200,
+      "elapsed_s": 1.92,
+      "active_memories": {
+        "payment_date": "2027-08-14",
+        "claimed_amount": "USD 145,000",
+        "event_date": "2027-09-01"
+      },
+      "outcome": "success",
+      "outcome_reason": "supported_synthesis",
+      "evidence_ids": [
+        "termination-policy",
+        "shipping-schedule"
+      ],
+      "rejected_evidence_ids": [],
+      "summary_preview": "Early termination without 30 days prior written notice is strictly NOT permitted under the active termination policy. The shipping schedule does not govern termination notice."
+    }
+  }
+}

@@ -154,6 +154,9 @@ All live numbers below come from preserved frozen cohorts (`b9940a6`, `de1c63e`,
 | **`v2.0` `t5_eval` (`n=9` binary)<sup>\*</sup>** | `70019cc` · `qwen3.8-27b` | `hybrid`: `TP=3 FP=2 FN=0 insuff=4` (`P=0.60`, decided `R=1.00`, `3/4` all fails) · **deceptive `1/2` caught + `1/2` `insufficient_evidence`** |
 | **`v2.0` `t5_opt`** | `70019cc` · `qwen3.8-27b` | `prompt-manual-v2` promoted (`val 2/2`, `985 tok`; `C06` via `l1_only_no_free_text_claims`); auto-cand-1/2 rejected |
 | **`v2.0` Held-out (`full` coverage)<sup>\*</sup>** | `70019cc` · `qwen3.8-27b` | `H1`: `needs_approval`, `outbox=0`, `acl=27`, `grounding_flags=[]` · `H2`: `3` PIDs, strict G6 (`outbox=0`, `acl=12`) |
+| **`v2.1` `COMMON_36` (`36/36`)** | `7922550` · `gpt-oss-20b/120b` | **`baseline_t1`: `5/12` (`+2`) · `proposed_t1`: `4/12` (`+1`)** · repeats `3/6` each (`C10` `4/4`) · `0/36` pv |
+| **`v2.1` `t5_opt` & `t2_mem`/`ablation`** | `7922550` · `qwen` / `120b` | `static-v1` dev `0/2→2/2` (`manual-v2` blocked by L1-only omission gate) · `t2_mem`/`ablation` `10/10` ok (`cap=4`: `2/2` vs `0/2` qual) |
+| **`v2.2` Targeted `COMMON` + `t5_eval` + UI** | `a8e91a4` · `v2.2-final-freeze` | **`C05 prop: FAIL→PASS`**, `C11→needs_approval`, `C06 rej=['R2']`, `C09/C12 dag ok`, `t5_eval` zero regression (`3/2/0`, `4 insuff`), valid neg. answer `success` (`1.92s`). *Full `36/36` pending `gpt-oss-20b` reset.* |
 
 *\*Disclosures: `t5_eval` measures agreement with **AI-assisted candidate labels** (not independent human ground truth; `dev_t1_C01_adaptive_dag_parallel` excluded as uncertain). `final_heldout_01/02` and `rubric_01/02` were AI-assisted, authored after the original freeze gate, and had `AGENTS.md` auto-loaded in the authoring session. `postfix_results.csv` is a `post_audit_rerun`, not a new blind evaluation.*
 
