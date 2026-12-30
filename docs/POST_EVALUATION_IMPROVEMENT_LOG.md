@@ -30,6 +30,20 @@
 
 ## Change Entries (Append Newest Below)
 
+### Entry 019 — `v2.3-final-freeze` (`6ddad4e`): Exact Planner Allowlist, Bounded Repair & Synthesis Awareness
+- **Date / Time (IST):** `2026-12-30 17:24 IST`
+- **Code Commit / Tag:** **`6ddad4e`** (**`v2.3-final-freeze`**) on `feat/v2-final-perf` (preserves `v2.2-final-freeze` `a8e91a4` & `results/post_eval_v4_full36/` untouched!).
+- **Changes (`vaidh_app/orchestrator.py`):**
+  1. Scoped corpus `Allowed unit names` strictly to `include_public_research=True` (disabled clause forbids `unit:*` and bare unit names); required exact verbatim `healthy_capabilities[].id` values in `subtasks[].capability`.
+  2. Normalized bare unit names to `unit:<name>` when `include_public_research=True`; added bounded 1-call `dag_plan_cap_repair_retry` strictly for truly unknown/hallucinated capabilities (`registry.get(raw_cap) is None`) — never silently discarding persistent invalid tasks (registered-but-disallowed caps like `bm25:judgments`/research-off, `prepare_action`, `apply_action` continue straight to deterministic DAG fail-closed rejection with `0` extra LLM calls).
+  3. Added `SYNTHESIS AWARENESS` rule explaining that summarization, synthesis, analysis, chronology comparison, and checklists happen automatically after reading sources (do NOT emit `clarification_needed=true` merely because no explicit `summarize`/`checklist`/`extract` tool exists).
+- **Tests (`0` live calls):** Added `tests/test_v2_3_planner_cap_validation_and_clarification.py` (`4` positive/negative tests). Full suite **`335 passed in 67.60s`** · **`RAW_SHA256_OK=40/40`**.
+- **Targeted Live Validation (`results/post_eval_v5/`, model overrides disclosed!):**
+  - **`C01_proposed_t1` (`openai/gpt-oss-120b`, `cred_1`):** `abstained (clarification_needed)` → **`success (supported_synthesis)`**, `4` calls, `9.3s`, `6/6` DAG nodes `ok`, `facts={'hearing_date':'2027-01-17','required_documents':['invoice','contract']}`, `ev=['d2','d3']` *(strict check fails literal keys only)*.
+  - **`C08_proposed_t1` (`openai/gpt-oss-120b`, `cred_1`):** `abstained (degraded_execution)` → **`PASS (failed_checks=[])`**, `2` calls, `4.5s`, `3/3` DAG nodes `ok`, `ev=['safe']`.
+  - **`Scenario 3` `v2` UI Brief (`qwen/qwen3.8-27b`, `cred_2`):** `abstained (extract_dates)` → **`success (supported_synthesis)`**, `4.14s`, `4/4` DAG nodes `ok`, `payment_date='2026-03-30'`, `["l1_verified","l1_verified"]`, `grounding_report_persisted=True`.
+- **Full Report:** [docs/V2_3_FINAL_RESULTS.md](V2_3_FINAL_RESULTS.md)
+
 ### Entry 018 — `v2.2-final-freeze` (`a8e91a4`) FULL `36/36` `COMMON_36` (`results/post_eval_v4_full36/`)
 - **Date / Time (IST):** `2026-12-30 15:35 IST`
 - **Credentials (aliases only):** Runs `[01..32]` on `cred_2` (`GROQ_API_KEY2`); after `cred_2` hit `0/100` `20b` RPD on `[33/36]`, final `4` runs `[33..36]` completed on `cred_1` (`GROQ_API_KEY`, interrupted dir archived intact as `official_C12_baseline_t3_interrupted_20261230_153314_c53957`).
