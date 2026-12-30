@@ -1,0 +1,23 @@
+# Preserve exact byte-for-byte line endings for the 40 frozen evaluation inputs
+# referenced in results/frozen_hashes_manifest.json across Windows, Linux, and macOS.
+
+# 30 frozen artifacts hashed with LF line endings
+final_heldout/COMPATIBILITY_REPORT.md text eol=lf
+final_heldout/final_heldout_*.json text eol=lf
+final_heldout/rubric_*.json text eol=lf
+results/dev_traces/dev_*.json text eol=lf
+scripts/eval_heldout_harness.py text eol=lf
+scripts/freeze_and_hash.py text eol=lf
+scripts/run_official_common36.py text eol=lf
+scripts/run_phase4_matrix.py text eol=lf
+scripts/validate_heldout_compat.py text eol=lf
+
+# 10 frozen artifacts hashed with CRLF line endings
+final_heldout/compat/*.json text eol=crlf
+labels/eval_cohorts/cohort_exclusions_and_flags.json text eol=crlf
+labels/eval_cohorts/task5_trace_labels_binary.csv text eol=crlf
+labels/templates/task2_qualification_labels.csv text eol=crlf
+labels/templates/task3_claim_labels.csv text eol=crlf
+labels/templates/task4_window_labels.csv text eol=crlf
+labels/templates/task5_trace_labels.csv text eol=crlf
+results/dev_traces/MANIFEST.json text eol=crlf
